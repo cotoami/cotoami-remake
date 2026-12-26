@@ -20,32 +20,48 @@ object MermaidRenderer {
     )
   }
 
-  // Mermaid's theme and configuration are global. Serialize initialization
-  // and rendering, including work requested by other Coto views.
-  private var queue = Future.successful(())
+  def render(source: String, dark: Boolean): Future[String] =
+    cached(source, dark) {
+      enqueue {
+        validate(source)
+        draw(source, dark)
+      }
+    }
+
+  // Cache in-flight requests too, so multiple views share the same render.
+  private val cacheLimit = 24
   private val cache =
     mutable.LinkedHashMap.empty[(String, Boolean), Future[String]]
-  private var sequence = 0
 
-  def render(source: String, dark: Boolean): Future[String] = {
+  private def cached(source: String, dark: Boolean)(
+      render: => Future[String]
+  ): Future[String] = {
     val key = (source, dark)
     cache.getOrElse(
       key, {
-        val result = queue.flatMap { _ =>
-          validate(source)
-          draw(source, dark)
-        }
+        val result = render
         cache(key) = result
-        if (cache.size > 24) cache.remove(cache.head._1)
-        queue = result.transform { outcome =>
-          if (outcome.isFailure && cache.get(key).contains(result))
-            cache.remove(key)
-          scala.util.Success(())
+        if (cache.size > cacheLimit) cache.remove(cache.head._1)
+        result.failed.foreach { _ =>
+          // The entry may have been evicted and replaced while rendering.
+          if (cache.get(key).contains(result)) cache.remove(key)
         }
         result
       }
     )
   }
+
+  // Mermaid's theme and configuration are global. Serialize initialization
+  // and rendering, but let subsequent requests proceed after a failure.
+  private var queue = Future.successful(())
+
+  private def enqueue(render: => Future[String]): Future[String] = {
+    val result = queue.flatMap(_ => render)
+    queue = result.transform(_ => scala.util.Success(()))
+    result
+  }
+
+  private var sequence = 0
 
   private def draw(source: String, dark: Boolean): Future[String] = {
     Mermaid.initialize(
