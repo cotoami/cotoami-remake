@@ -2,7 +2,6 @@ package marubinotto.components
 
 import scala.concurrent.Future
 import scala.scalajs.js
-import scala.scalajs.js.Dynamic.{literal => jso}
 import scala.util.{Failure, Success}
 import org.scalajs.dom
 import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits._
@@ -19,11 +18,10 @@ object MermaidDiagram {
   }
   import RenderState._
 
+  private case class Props(source: String, dark: Boolean)
+
   def apply(source: String, dark: Boolean): ReactNode =
-    React.createElement(
-      component,
-      jso(source = source, dark = dark, key = source)
-    )
+    component(Props(source, dark)).withKey(source)
 
   private def useDiagram(
       container: DomRef[dom.html.Div],
@@ -68,10 +66,10 @@ object MermaidDiagram {
     state
   }
 
-  private val component = React.component[js.Dynamic] { props =>
-    val source = props.source.asInstanceOf[String]
+  private val component = FunctionalComponent[Props] { props =>
+    val source = props.source
     val container = useDomRef[dom.html.Div]()
-    val state = useDiagram(container, source, props.dark.asInstanceOf[Boolean])
+    val state = useDiagram(container, source, props.dark)
     val (showCode, toggle) = useState(false)
     val (expanded, expand) = useState(false)
     val (message, report) = useState("")
