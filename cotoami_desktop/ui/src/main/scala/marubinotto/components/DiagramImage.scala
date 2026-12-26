@@ -42,23 +42,15 @@ private case class DiagramImage(svg: String) {
             new dom.BlobPropertyBag { `type` = "image/svg+xml" }
           )
         )
-    image.flatMap { blob =>
-      if (core.isTauri()) blob.arrayBuffer().toFuture.flatMap { buffer =>
-        val bytes = js.Dynamic.global.Array.from(new Uint8Array(buffer))
-        core.invoke[Unit](
-          "save_diagram",
-          js.Dynamic.literal(format = format, data = bytes)
-        ).toFuture
-      }
-      else {
-        val link = dom.document.createElement("a").asInstanceOf[dom.html.Anchor]
-        link.href = dom.URL.createObjectURL(blob)
-        link.download = "diagram." + format
-        link.click()
-        dom.window.setTimeout(() => dom.URL.revokeObjectURL(link.href), 30000)
-        Future.successful(())
-      }
-    }
+    for {
+      blob <- image
+      buffer <- blob.arrayBuffer().toFuture
+      bytes = js.Dynamic.global.Array.from(new Uint8Array(buffer))
+      _ <- core.invoke[Unit](
+        "save_diagram",
+        js.Dynamic.literal(format = format, data = bytes)
+      ).toFuture
+    } yield ()
   }
 }
 
