@@ -9,6 +9,7 @@
     "main"
   ],
   "permissions": [
+    "allow-save-diagram",
     "updater:default"
   ]
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-diagram"
+description = "Enables the save_diagram command without any pre-configured scope."
+commands.allow = ["save_diagram"]
+
+[[permission]]
+identifier = "deny-save-diagram"
+description = "Denies the save_diagram command without any pre-configured scope."
+commands.deny = ["save_diagram"]

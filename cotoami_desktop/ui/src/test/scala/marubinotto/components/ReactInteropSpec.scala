@@ -58,6 +58,37 @@ class ReactInteropSpec extends AnyFunSuite {
     assert(wasCleared)
   }
 
+  test("Mermaid rejects configuration overrides and oversized sources") {
+    import marubinotto.libs.mermaid.MermaidRenderer.validate
+    validate("flowchart LR\nA --- B")
+    Seq(
+      "  ---\nconfig: {}\n---\nflowchart LR",
+      "flowchart LR\n%%{init: {}}%%",
+      "x" * 50001
+    ).foreach(source => intercept[IllegalArgumentException](validate(source)))
+  }
+
+  test("only Mermaid fences use the diagram viewer") {
+    val rendered = markup(
+      Markdown(Seq.empty, Seq.empty, js.Dynamic.literal(pre = Markdown.Pre))(
+        """~~~mermaid
+          |flowchart LR
+          |A --> B
+          |~~~
+          |
+          |~~~scala
+          |val x = 1
+          |~~~
+          |
+          |`mermaid`
+          |""".stripMargin
+      )
+    )
+    assert(rendered.contains("mermaid-diagram"))
+    assert(rendered.contains("""<pre><code class="language-scala">val x = 1"""))
+    assert(rendered.contains("<code>mermaid</code>"))
+  }
+
   test("react-markdown custom components exchange native React nodes") {
     val components =
       js.Dynamic.literal(a = React.component[js.Dynamic] { props =>

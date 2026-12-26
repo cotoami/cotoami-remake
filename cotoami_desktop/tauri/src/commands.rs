@@ -146,3 +146,26 @@ impl OperatingAs {
         Ok(())
     }
 }
+
+#[tauri::command]
+pub async fn save_diagram(app: AppHandle, format: String, data: Vec<u8>) -> Result<(), String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    if !matches!(format.as_str(), "png" | "svg") {
+        return Err("Unsupported diagram format".into());
+    }
+    let Some(file) = app
+        .dialog()
+        .file()
+        .add_filter(format.to_uppercase(), &[format.as_str()])
+        .set_file_name(format!("diagram.{format}"))
+        .blocking_save_file()
+    else {
+        return Ok(());
+    };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    if path.extension().and_then(|ext| ext.to_str()) != Some(format.as_str()) {
+        return Err(format!("Expected a .{format} file"));
+    }
+    std::fs::write(path, data).map_err(|e| e.to_string())
+}

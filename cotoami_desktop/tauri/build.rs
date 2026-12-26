@@ -3,6 +3,7 @@ fn main() {
         tauri_build::Attributes::new().app_manifest(
             tauri_build::AppManifest::new().commands(&[
                 "show_window",
+                "save_diagram",
                 "open_browser_window",
                 "browser_attach",
                 "browser_resize",

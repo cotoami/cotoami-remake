@@ -54,6 +54,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::show_window,
+            commands::save_diagram,
             commands::browser::open_browser_window,
             commands::browser::browser_attach,
             commands::browser::browser_resize,

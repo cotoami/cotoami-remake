@@ -6,6 +6,7 @@ import scala.scalajs.js.annotation.JSImport
 @js.native
 @JSImport("@tauri-apps/api/core", JSImport.Namespace)
 object core extends js.Object {
+  def isTauri(): Boolean = js.native
 
   /** Convert a device file path to an URL that can be loaded by the webview.
     *

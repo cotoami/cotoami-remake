@@ -289,7 +289,11 @@ object PartsCoto {
           js.Tuple2(rehypePlugins.ExternalLinks, jso(target = "_blank")),
           js.Tuple2(
             rehypePlugins.Highlight,
-            jso(languages = lowlight.all, detect = false)
+            jso(
+              languages = lowlight.all,
+              detect = false,
+              plainText = js.Array("mermaid")
+            )
           )
         ),
         components = markdownComponents(onBrowserUrl)
@@ -309,6 +313,7 @@ object PartsCoto {
       context: Context
   ) = js.Dynamic
     .literal(
+      pre = Markdown.Pre,
       a = React.component((props: MarkdownAnchorProps) => {
         val href = props.href.getOrElse("")
         val anchorProps = js.Dynamic.literal(
