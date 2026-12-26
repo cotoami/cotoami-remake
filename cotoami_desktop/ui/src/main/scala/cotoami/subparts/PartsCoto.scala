@@ -15,7 +15,7 @@ import marubinotto.libs.unified.{rehypePlugins, remarkPlugins}
 import marubinotto.components.{materialSymbol, toolButton, Markdown}
 
 import cotoami.{Context, Into, Msg => AppMsg}
-import cotoami.models.{Coto, CotoContent, Cotonoma, Id, Ito, Node, WaitingPost}
+import cotoami.models.{Coto, CotoContent, Cotonoma, Id, Ito, Node, UiState, WaitingPost}
 import cotoami.subparts.modeless.ModelessCoto
 import cotoami.subparts.modeless.ModelessNodeProfile
 
@@ -296,7 +296,8 @@ object PartsCoto {
             )
           )
         ),
-        components = markdownComponents(onBrowserUrl)
+        components = markdownComponents(onBrowserUrl),
+        dark = context.uiState.fold(UiState.DefaultTheme == UiState.DarkMode)(_.isDarkMode)
       )(content)
     )
 

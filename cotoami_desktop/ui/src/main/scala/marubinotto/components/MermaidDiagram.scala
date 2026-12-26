@@ -12,50 +12,46 @@ import marubinotto.react.Hooks._
 import marubinotto.react.html._
 
 object MermaidDiagram {
-  def apply(source: String): ReactNode =
-    React.createElement(component, jso(source = source, key = source))
+  def apply(source: String, dark: Boolean): ReactNode =
+    React.createElement(
+      component,
+      jso(source = source, dark = dark, key = source)
+    )
 
-  private def useDiagram(container: DomRef[dom.html.Div], source: String) = {
+  private def useDiagram(
+      container: DomRef[dom.html.Div],
+      source: String,
+      dark: Boolean
+  ) = {
+    val (visible, setVisible) = useState(false)
     val (result, setResult) = useState(Option.empty[Try[String]])
     useEffect(
       () => {
-        var version = 0
-        val root = dom.document.documentElement
-        def render(): Unit = {
-          version += 1
-          val current = version
-          val dark = root.getAttribute("data-theme") == "dark"
-          js.dynamicImport(MermaidRenderer).toFuture
-            .flatMap(_.render(source, dark))
-            .onComplete(outcome =>
-              if (current == version) setResult(Some(outcome))
-            )
-        }
-        val theme = new dom.MutationObserver((_, _) => render())
         val observer = new dom.IntersectionObserver(
           (entries, observer) => {
             if (entries.exists(_.isIntersecting)) {
               observer.disconnect()
-              theme.observe(
-                root,
-                new dom.MutationObserverInit {
-                  attributes = true
-                  attributeFilter = js.Array("data-theme")
-                }
-              )
-              render()
+              setVisible(true)
             }
           },
           new dom.IntersectionObserverInit { rootMargin = "250px" }
         )
         container.value.foreach(observer.observe(_))
-        () => {
-          version += 1
-          theme.disconnect()
-          observer.disconnect()
-        }
+        () => observer.disconnect()
       },
-      Seq(source)
+      Seq.empty
+    )
+    useEffect(
+      () => {
+        var active = true
+        if (visible) {
+          js.dynamicImport(MermaidRenderer).toFuture
+            .flatMap(_.render(source, dark))
+            .onComplete(outcome => if (active) setResult(Some(outcome)))
+        }
+        () => { active = false }
+      },
+      Seq(visible, source, dark)
     )
     result
   }
@@ -63,7 +59,7 @@ object MermaidDiagram {
   private val component = React.component[js.Dynamic] { props =>
     val source = props.source.asInstanceOf[String]
     val container = useDomRef[dom.html.Div]()
-    val result = useDiagram(container, source)
+    val result = useDiagram(container, source, props.dark.asInstanceOf[Boolean])
     val (showCode, toggle) = useState(false)
     val (expanded, expand) = useState(false)
     val (message, report) = useState("")
