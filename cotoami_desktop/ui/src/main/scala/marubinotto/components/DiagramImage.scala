@@ -32,16 +32,17 @@ private case class DiagramImage(svg: String) {
     }
   }
 
-  def save(format: String): Future[Unit] = {
-    val image =
-      if (format == "png") png()
-      else
+  def save(format: "svg" | "png"): Future[Unit] = {
+    val image = format match {
+      case "png" => png()
+      case "svg" =>
         Future.successful(
           new dom.Blob(
             js.Array(svg),
             new dom.BlobPropertyBag { `type` = "image/svg+xml" }
           )
         )
+    }
     for {
       blob <- image
       buffer <- blob.arrayBuffer().toFuture
