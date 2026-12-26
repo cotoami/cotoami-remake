@@ -26,6 +26,28 @@ trait SyntheticMouseEvent[+T] extends SyntheticEvent[T, dom.MouseEvent] {
   val altKey: Boolean = js.native
 }
 @js.native
+trait SyntheticPointerEvent[+T] extends SyntheticMouseEvent[T] {
+  override val nativeEvent: dom.PointerEvent = js.native
+  val pointerId: Double = js.native
+  val pointerType: String = js.native
+  val isPrimary: Boolean = js.native
+  val pressure: Double = js.native
+  val width: Double = js.native
+  val height: Double = js.native
+  val tiltX: Double = js.native
+  val tiltY: Double = js.native
+  val twist: Double = js.native
+  val tangentialPressure: Double = js.native
+}
+@js.native
+trait SyntheticWheelEvent[+T] extends SyntheticMouseEvent[T] {
+  override val nativeEvent: dom.WheelEvent = js.native
+  val deltaX: Double = js.native
+  val deltaY: Double = js.native
+  val deltaZ: Double = js.native
+  val deltaMode: Int = js.native
+}
+@js.native
 trait SyntheticKeyboardEvent[+T] extends SyntheticEvent[T, dom.KeyboardEvent] {
   val key: String = js.native
   val code: String = js.native

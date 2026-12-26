@@ -102,6 +102,39 @@ class ReactSpec extends AsyncFunSuite {
       assert(!current.hasAttribute("title"))
     }
   }
+  test("pointer and wheel handlers expose typed targets and event data") {
+    mounted { (root, container) =>
+      var pointer: Option[(dom.HTMLDivElement, Double, Double)] = None
+      var delta = 0.0
+      Flush(() =>
+        root.render(
+          div(
+            onPointerDown := (e => {
+              pointer = Some((e.currentTarget, e.pointerId, e.clientX))
+            }),
+            onWheel := (e => delta = e.deltaY)
+          )(img(draggable := false))
+        )
+      )
+      val image = container.querySelector("img")
+      val window = dom.window.asInstanceOf[js.Dynamic]
+      image.dispatchEvent(
+        js.Dynamic.newInstance(window.PointerEvent)(
+          "pointerdown",
+          js.Dynamic.literal(bubbles = true, pointerId = 7, clientX = 42)
+        ).asInstanceOf[dom.Event]
+      )
+      image.dispatchEvent(
+        js.Dynamic.newInstance(window.WheelEvent)(
+          "wheel",
+          js.Dynamic.literal(bubbles = true, deltaY = -12)
+        ).asInstanceOf[dom.Event]
+      )
+      assert(pointer.contains((container.firstElementChild, 7.0, 42.0)))
+      assert(delta == -12)
+      assert(image.getAttribute("draggable") == "false")
+    }
+  }
   test("state values, updater functions, context, refs and cleanup") {
     mounted { (root, container) =>
       val context = React.createContext("default")
