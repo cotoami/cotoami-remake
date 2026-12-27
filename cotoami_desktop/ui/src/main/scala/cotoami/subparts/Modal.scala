@@ -393,7 +393,7 @@ object Modal {
     dialog(
       className := dialogClasses,
       marubinotto.react.html.open := true,
-      data - "tauri-drag-region" := "default"
+      data - "tauri-drag-region" := "true"
     )(
       article()(
         header()(

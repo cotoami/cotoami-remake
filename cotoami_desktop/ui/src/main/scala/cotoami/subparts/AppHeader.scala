@@ -18,12 +18,11 @@ object AppHeader {
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     header(
-      data - "tauri-drag-region" := "default",
+      data - "tauri-drag-region" := "deep",
       data - "os" := model.systemInfo.map(_.os).getOrElse("")
     )(
       div(
-        className := "header-content",
-        data - "tauri-drag-region" := "default"
+        className := "header-content"
       )(
         model.repo.currentFocus.map(sectionCurrentFocus),
         section(className := "tools")(
@@ -44,8 +43,7 @@ object AppHeader {
           ("current-focus", true),
           ("cotonoma-focused", cotonoma.isDefined)
         )
-      ),
-      data - "tauri-drag-region" := "default"
+      )
     )(
       a(
         className := "node-home",
