@@ -18,7 +18,6 @@ object ImageViewer {
   )
   val labels = React.createContext(Labels())
 
-
   // None tracks the viewport. A fixed scale is relative to the original image.
   private case class View(
       x: Double = 0,
@@ -150,14 +149,24 @@ object ImageViewer {
       ref.cleanup(showDialog),
       className := "image-viewer",
       onCancel := props.close,
-      onMouseDown := (_.stopPropagation()),
+      // Tauri handles drag-region mousedown events at the document level.
+      onMouseDown := (e =>
+        e.target match {
+          case el: dom.Element if el.hasAttribute("data-tauri-drag-region") =>
+            ()
+          case _ => e.stopPropagation()
+        }
+      ),
       onPointerDown := (_.stopPropagation()),
       onClick := (_.stopPropagation()),
       onDoubleClick := (_.stopPropagation()),
       onKeyDown := (_.stopPropagation()),
       (aria - "label") := props.alt
     )(
-      div(className := "image-tools")(
+      div(
+        className := "image-tools",
+        data - "tauri-drag-region" := "true"
+      )(
         mode(text.fit, text.fitHint, None),
         mode(text.actualSize, text.actualSizeHint, Some(1.0)),
         control("−", text.zoomOut) { zoom(0.8) },

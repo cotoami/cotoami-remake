@@ -34,12 +34,17 @@ dialog.image-viewer[open] {
   flex-direction: column;
   width: 96vw;
   height: 94vh;
-  padding: 1rem;
+  padding: 0 1rem 1rem;
   background: var(--background-color);
   color: var(--default-text-color);
 
   .image-tools {
+    width: calc(100% + 2rem);
+    padding: 1rem 1rem 0.25rem;
+    margin-bottom: 0;
     align-items: center;
+    justify-content: center;
+    user-select: none;
 
     button[aria-pressed="true"] {
       color: var(--primary);
@@ -47,6 +52,7 @@ dialog.image-viewer[open] {
     }
 
     .zoom-level {
+      pointer-events: none;
       min-width: 5ch;
       text-align: center;
       font-size: 0.8rem;
