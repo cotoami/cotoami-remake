@@ -77,7 +77,7 @@ object MermaidDiagram {
       report("")
       Future.delegate(task).failed.foreach(e => report(e.getMessage))
     }
-    import DiagramViewer.control
+    import ImageViewer.control
     def sourceCode = pre()(code()(source))
     def switchView = control(if (showCode) "Diagram" else "Source") {
       toggle(!showCode)
@@ -96,7 +96,7 @@ object MermaidDiagram {
       onClick := (_.stopPropagation()),
       onDoubleClick := (_.stopPropagation())
     )(
-      div(className := "diagram-tools")(
+      div(className := "image-tools")(
         state match {
           case Loading      => Fragment(switchView, copySource)
           case Failed(_)    => copySource
@@ -124,7 +124,9 @@ object MermaidDiagram {
                 className := "diagram-preview",
                 onClick := (_ => expand(true))
               )(img(src := image.url, alt := "Mermaid diagram")()),
-            Option.when(expanded)(DiagramViewer(image.url, () => expand(false)))
+            Option.when(expanded)(
+              ImageViewer(image.url, "Mermaid diagram", () => expand(false))
+            )
           )
       }
     )

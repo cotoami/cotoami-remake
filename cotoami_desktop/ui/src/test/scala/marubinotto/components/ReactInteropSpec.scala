@@ -58,6 +58,19 @@ class ReactInteropSpec extends AnyFunSuite {
     assert(wasCleared)
   }
 
+  test(
+    "zoomable images preserve the original image and open the dialog on demand"
+  ) {
+    val rendered = markup(
+      ImageViewer.zoomable("blob:photo", "Photo", "media-image")
+    )
+    assert(rendered.contains("""aria-haspopup="dialog""""))
+    assert(rendered.contains("""class="media-image""""))
+    assert(rendered.contains("""src="blob:photo""""))
+    assert(rendered.contains("""alt="Photo""""))
+    assert(!rendered.contains("<dialog"))
+  }
+
   test("Mermaid rejects configuration overrides and oversized sources") {
     import marubinotto.libs.mermaid.MermaidRenderer.validate
     validate("flowchart LR\nA --- B")

@@ -6,7 +6,7 @@ import marubinotto.react._
 import marubinotto.react.Hooks._
 import marubinotto.react.html._
 
-object DiagramViewer {
+object ImageViewer {
   private case class View(x: Double = 0, y: Double = 0, scale: Double = 1) {
     def zoom(factor: Double): View = {
       val next = math.min(16, math.max(0.25, scale * factor))
@@ -26,10 +26,43 @@ object DiagramViewer {
     )(label)
   }
 
-  private case class Props(url: String, close: () => Unit)
+  private case class Preview(url: String, alt: String, className: String)
 
-  def apply(url: String, close: () => Unit): ReactNode =
-    component(Props(url, close))
+  def zoomable(url: String, alt: String, className: String): ReactNode =
+    preview(Preview(url, alt, className)).withKey(url)
+
+  private val preview = FunctionalComponent[Preview] { props =>
+    val (expanded, expand) = useState(false)
+    Fragment(
+      button(
+        `type` := "button",
+        className := "zoomable-image",
+        (aria - "haspopup") := "dialog",
+        onMouseDown := (_.stopPropagation()),
+        onPointerDown := (_.stopPropagation()),
+        onDoubleClick := (_.stopPropagation()),
+        onClick := (e => {
+          e.stopPropagation()
+          expand(true)
+        })
+      )(
+        img(
+          className := props.className,
+          src := props.url,
+          alt := props.alt,
+          draggable := false
+        )()
+      ),
+      Option.when(expanded)(
+        ImageViewer(props.url, props.alt, () => expand(false))
+      )
+    )
+  }
+
+  private case class Props(url: String, alt: String, close: () => Unit)
+
+  def apply(url: String, alt: String, close: () => Unit): ReactNode =
+    component(Props(url, alt, close))
 
   private val showDialog: dom.HTMLDialogElement => (() => Unit) = element => {
     element.showModal()
@@ -53,19 +86,23 @@ object DiagramViewer {
     val transform = s"translate(${view.x}px,${view.y}px) scale(${view.scale})"
     dialog(
       ref.cleanup(showDialog),
-      className := "diagram-viewer",
+      className := "image-viewer",
       onCancel := props.close,
+      onMouseDown := (_.stopPropagation()),
+      onPointerDown := (_.stopPropagation()),
+      onClick := (_.stopPropagation()),
+      onDoubleClick := (_.stopPropagation()),
       onKeyDown := (_.stopPropagation()),
-      (aria - "label") := "Mermaid"
+      (aria - "label") := props.alt
     )(
-      div(className := "diagram-tools")(
+      div(className := "image-tools")(
         control("−", "Zoom out") { zoom(0.8) },
         control(s"${math.round(view.scale * 100)}%", "Fit") { set(View()) },
         control("+", "Zoom in") { zoom(1.25) },
         control("×", "Close") { props.close() }
       ),
       div(
-        className := "diagram-pan",
+        className := "image-pan",
         onWheel := (e => zoom(if (e.deltaY < 0) 1.1 else 1 / 1.1)),
         onPointerDown := startDrag,
         onPointerMove := move,
@@ -73,7 +110,7 @@ object DiagramViewer {
       )(
         img(
           src := props.url,
-          alt := "Mermaid diagram",
+          alt := props.alt,
           draggable := false,
           style := jso(transform = transform)
         )()

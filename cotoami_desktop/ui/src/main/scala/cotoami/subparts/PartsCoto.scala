@@ -12,7 +12,7 @@ import marubinotto.optionalClasses
 import marubinotto.libs.lowlight
 import marubinotto.libs.tauri
 import marubinotto.libs.unified.{rehypePlugins, remarkPlugins}
-import marubinotto.components.{materialSymbol, toolButton, Markdown}
+import marubinotto.components.{materialSymbol, toolButton, ImageViewer, Markdown}
 
 import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.{Coto, CotoContent, Cotonoma, Id, Ito, Node, UiState, WaitingPost}
@@ -362,10 +362,10 @@ object PartsCoto {
     section(className := "media-content")(
       if (mediaType.startsWith("image/")) {
         Some(
-          img(
-            className := "media-image",
-            alt := "Image content",
-            src := url
+          ImageViewer.zoomable(
+            url = url,
+            alt = "Image content",
+            className = "media-image"
           )
         )
       } else {
