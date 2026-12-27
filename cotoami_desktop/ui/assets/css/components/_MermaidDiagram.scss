@@ -4,6 +4,31 @@
 
   pre[role="alert"] { white-space: pre-wrap; color: var(--error-color); }
 
+  > .diagram-tools {
+    justify-content: flex-end;
+  }
+
+  &:has(> .diagram-preview) {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+
+    > .diagram-tools {
+      @media (hover: hover) {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover > .diagram-tools,
+    &:has(:focus-visible) > .diagram-tools {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
   button.diagram-preview {
     display: block;
     width: 100%;
