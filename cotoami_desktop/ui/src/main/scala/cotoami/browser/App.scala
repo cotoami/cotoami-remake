@@ -4,6 +4,7 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters._
 import scala.util.chaining._
 
+import marubinotto.components.ImageViewer
 import marubinotto.fui.toCmd
 import cats.effect.IO
 
@@ -588,7 +589,9 @@ object App {
         mode = BrowserShell.Mode.Standalone,
         layoutKey = "standalone",
         text = model.app.i18n.text,
-        timeline = cotoTimeline.timeline,
+        timeline = cotoTimeline.timeline.map(content =>
+          ImageViewer.labels.Provider(model.app.i18n.text.imageViewer)(content)
+        ),
         cotonomaSelect = cotoTimeline.cotonomaSelect,
         trail = (currentUrl, onClose, onNavigate) =>
           BrowserTrail.view(

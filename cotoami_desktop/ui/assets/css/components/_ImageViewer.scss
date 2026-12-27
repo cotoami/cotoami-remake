@@ -38,7 +38,26 @@ dialog.image-viewer[open] {
   background: var(--background-color);
   color: var(--default-text-color);
 
+  .image-tools {
+    align-items: center;
+
+    button[aria-pressed="true"] {
+      color: var(--primary);
+      border-color: currentColor;
+    }
+
+    .zoom-level {
+      min-width: 5ch;
+      text-align: center;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
   .image-pan {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex: 1;
     min-height: 0;
     width: 100%;
@@ -47,6 +66,13 @@ dialog.image-viewer[open] {
     overscroll-behavior: contain;
     cursor: grab;
     &:active { cursor: grabbing; }
-    img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+    img {
+      flex: none;
+      width: auto;
+      height: auto;
+      max-width: none;
+      max-height: none;
+      pointer-events: none;
+    }
   }
 }

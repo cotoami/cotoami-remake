@@ -1,5 +1,6 @@
 package cotoami.i18n.text
 
+import marubinotto.components.ImageViewer
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -15,6 +16,16 @@ object ko extends Text {
   val Server = "서버"
   val Client = "클라이언트"
   val Window = "창"
+
+  val imageViewer = ImageViewer.Labels(
+    fit = "화면 맞춤",
+    fitHint = "이미지 전체를 화면에 맞춰 표시",
+    actualSize = "원본 크기",
+    actualSizeHint = "이미지를 원본 크기로 표시",
+    zoomOut = "축소",
+    zoomIn = "확대",
+    close = "닫기"
+  )
 
   val Id = "ID"
   val Name = "이름"

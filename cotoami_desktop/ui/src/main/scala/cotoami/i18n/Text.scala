@@ -1,5 +1,6 @@
 package cotoami.i18n
 
+import marubinotto.components.ImageViewer
 import marubinotto.react.ReactNode
 
 trait Text {
@@ -12,6 +13,8 @@ trait Text {
   val Server: String
   val Client: String
   val Window: String
+
+  val imageViewer: ImageViewer.Labels
 
   val Id: String
   val Name: String

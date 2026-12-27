@@ -1,5 +1,6 @@
 package cotoami
 
+import marubinotto.components.ImageViewer
 import marubinotto.fui.toCmd
 import scala.util.chaining._
 import org.scalajs.dom
@@ -762,7 +763,7 @@ object Main {
   def view(model: Model, dispatch: Into[Msg] => Unit): ReactNode = {
     given Context = model
     given (Into[Msg] => Unit) = dispatch
-    Fragment(
+    ImageViewer.labels.Provider(model.i18n.text.imageViewer)(
       AppHeader(model),
       AppBody(model),
       AppFooter(model),

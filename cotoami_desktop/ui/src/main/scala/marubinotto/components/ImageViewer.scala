@@ -7,11 +7,59 @@ import marubinotto.react.Hooks._
 import marubinotto.react.html._
 
 object ImageViewer {
-  private case class View(x: Double = 0, y: Double = 0, scale: Double = 1) {
-    def zoom(factor: Double): View = {
-      val next = math.min(16, math.max(0.25, scale * factor))
-      View(x * next / scale, y * next / scale, next)
+  case class Labels(
+      fit: String = "Fit",
+      fitHint: String = "Fit the entire image to the window",
+      actualSize: String = "Actual size",
+      actualSizeHint: String = "Show the image at its original size",
+      zoomOut: String = "Zoom out",
+      zoomIn: String = "Zoom in",
+      close: String = "Close"
+  )
+  val labels = React.createContext(Labels())
+
+
+  // None tracks the viewport. A fixed scale is relative to the original image.
+  private case class View(
+      x: Double = 0,
+      y: Double = 0,
+      scale: Option[Double] = None
+  ) {
+    def zoom(factor: Double, fit: Double): View = {
+      val current = scale.getOrElse(fit)
+      val min = math.min(1, fit) * 0.25
+      val max = math.max(1, fit) * 16
+      val next = math.min(max, math.max(min, current * factor))
+      View(x * next / current, y * next / current, Some(next))
     }
+  }
+
+  private def useFitScale(
+      viewport: DomRef[dom.html.Div],
+      image: DomRef[dom.html.Image]
+  ): Double = {
+    val (fit, setFit) = useState(0.0)
+    useEffect(
+      () => {
+        val observer = new dom.ResizeObserver((_, _) => {
+          for {
+            area <- viewport.value
+            img <- image.value
+            if img.naturalWidth > 0 && img.naturalHeight > 0
+          } setFit(
+            math.min(
+              area.clientWidth.toDouble / img.naturalWidth,
+              area.clientHeight.toDouble / img.naturalHeight
+            )
+          )
+        })
+        viewport.value.foreach(observer.observe(_))
+        image.value.foreach(observer.observe(_))
+        () => observer.disconnect()
+      },
+      Seq.empty
+    )
+    fit
   }
 
   private[components] def control(label: String, hint: String = "")(
@@ -70,9 +118,23 @@ object ImageViewer {
   }
 
   private val component = FunctionalComponent[Props] { props =>
+    val text = useContext(labels)
     val drag = useRef(Option.empty[(Double, Double)])
     val (view, set) = useState(View())
-    def zoom(factor: Double): Unit = set.update(_.zoom(factor))
+    val viewport = useDomRef[dom.html.Div]()
+    val image = useDomRef[dom.html.Image]()
+    val fit = useFitScale(viewport, image)
+    val scale = view.scale.getOrElse(fit)
+    def zoom(factor: Double): Unit =
+      if (fit > 0) set.update(_.zoom(factor, fit))
+
+    def mode(label: String, hint: String, target: Option[Double]): ReactNode =
+      button(
+        `type` := "button",
+        title := hint,
+        (aria - "pressed") := (view.scale == target).toString,
+        onClick := (_ => set(View(scale = target)))
+      )(label)
 
     def startDrag(e: SyntheticPointerEvent[dom.html.Div]): Unit = {
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -83,7 +145,7 @@ object ImageViewer {
         set(view.copy(x = e.clientX - x, y = e.clientY - y))
       }
 
-    val transform = s"translate(${view.x}px,${view.y}px) scale(${view.scale})"
+    val transform = s"translate(${view.x}px,${view.y}px) scale($scale)"
     dialog(
       ref.cleanup(showDialog),
       className := "image-viewer",
@@ -96,12 +158,19 @@ object ImageViewer {
       (aria - "label") := props.alt
     )(
       div(className := "image-tools")(
-        control("−", "Zoom out") { zoom(0.8) },
-        control(s"${math.round(view.scale * 100)}%", "Fit") { set(View()) },
-        control("+", "Zoom in") { zoom(1.25) },
-        control("×", "Close") { props.close() }
+        mode(text.fit, text.fitHint, None),
+        mode(text.actualSize, text.actualSizeHint, Some(1.0)),
+        control("−", text.zoomOut) { zoom(0.8) },
+        span(className := "zoom-level")(
+          if (scale <= 0) "…"
+          else if (scale < 0.01) "<1%"
+          else s"${math.round(scale * 100)}%"
+        ),
+        control("+", text.zoomIn) { zoom(1.25) },
+        control("×", text.close) { props.close() }
       ),
       div(
+        ref := viewport,
         className := "image-pan",
         onWheel := (e => zoom(if (e.deltaY < 0) 1.1 else 1 / 1.1)),
         onPointerDown := startDrag,
@@ -109,6 +178,7 @@ object ImageViewer {
         onLostPointerCapture := (() => drag.current = None)
       )(
         img(
+          ref := image,
           src := props.url,
           alt := props.alt,
           draggable := false,

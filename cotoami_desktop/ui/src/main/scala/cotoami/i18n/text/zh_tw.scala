@@ -1,5 +1,6 @@
 package cotoami.i18n.text
 
+import marubinotto.components.ImageViewer
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -15,6 +16,16 @@ object zh_tw extends Text {
   val Server = "伺服器"
   val Client = "客戶端"
   val Window = "視窗"
+
+  val imageViewer = ImageViewer.Labels(
+    fit = "符合視窗",
+    fitHint = "調整圖片大小以在視窗中顯示完整圖片",
+    actualSize = "原始大小",
+    actualSizeHint = "以原始大小顯示圖片",
+    zoomOut = "縮小",
+    zoomIn = "放大",
+    close = "關閉"
+  )
 
   val Id = "ID"
   val Name = "名稱"
