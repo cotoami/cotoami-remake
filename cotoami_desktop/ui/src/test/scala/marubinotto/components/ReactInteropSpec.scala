@@ -148,10 +148,9 @@ class ReactInteropSpec extends AnyFunSuite {
     assert(rendered.contains("data-flip-id=\"one\""))
     assert(rendered.contains("content"))
   }
-  test("react-dropzone hook props render a real file input") {
+  test("image picker renders a labeled single file input") {
     val rendered = markup(
       cotoami.subparts.InputFile(
-        js.Dictionary("image/*" -> js.Array[String]()),
         "Drop image",
         _ => ()
       )
@@ -159,6 +158,8 @@ class ReactInteropSpec extends AnyFunSuite {
     assert(rendered.contains("type=\"file\""))
     assert(rendered.contains("accept=\"image/*\""))
     assert(rendered.contains("Drop image"))
+    assert(rendered.contains("<label"))
+    assert(!rendered.contains("multiple"))
   }
 
   test("SimpleBar receives nested props and a native ref object") {

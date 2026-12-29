@@ -1,12 +1,11 @@
 # Replacing third-party React components in Cotoami Desktop
 
-**Status** — Exploratory proposal. The migration order and effort estimates
-come from inspecting current usage. No replacements have been benchmarked.
+**Status** — In progress. Cotoami has replaced one of six libraries,
+`react-dropzone`. Automated tests pass. Manual checks in the desktop WebView
+and performance measurements are pending.
 
-Cotoami can replace its six third-party React component libraries one at a
-time while keeping React and React DOM as the renderer. Start with file input,
-where the behavior is narrow and easy to verify. Keep each change independently
-releasable so that the team can stop after any step.
+React and React DOM remain the renderer. Each migration can ship independently
+so the team can reassess the remaining work after each step.
 
 The goal is to make component behavior reusable across renderers. This work
 can proceed independently of the [Scala.js virtual DOM proposal](scala-js-virtual-dom.md).
@@ -36,27 +35,37 @@ updates and how it releases resources. A future renderer will need to provide
 those lifecycle guarantees. Removing the packages alone leaves dependencies
 on hooks, context, refs and React nodes in the view layer.
 
-## Suggested migration order
+## Migration status and suggested order
 
-| Step | Package | Existing integration | Estimated effort |
-| --- | --- | --- | --- |
-| 1 | `react-dropzone` | [InputFile][file] | Low |
-| 2 | `react-flip-toolkit` | [Flipper and Flipped][flip] | Low to medium |
-| 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium |
-| 4 | `simplebar-react` | [ScrollArea][scroll] | Medium |
-| 5 | `react-select` | [Select][select] | Medium to high |
-| 6 | `react-markdown` | [Markdown][markdown] | High |
+| Step | Package | Component | Estimated effort | Status |
+| --- | --- | --- | --- | --- |
+| 1 | `react-dropzone` | [InputFile][file] | Low | Implemented |
+| 2 | `react-flip-toolkit` | [Flipper and Flipped][flip] | Low to medium | Proposed |
+| 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium | Proposed |
+| 4 | `simplebar-react` | [ScrollArea][scroll] | Medium | Proposed |
+| 5 | `react-select` | [Select][select] | Medium to high | Proposed |
+| 6 | `react-markdown` | [Markdown][markdown] | High | Proposed |
 
 ### 1. File input
 
-[InputFile][file] accepts a single file and highlights the drop target during
-a drag. Use a native file input for the picker and drag events for drops.
-Route both paths through the same acceptance checks. The input's `accept`
-attribute alone cannot validate dropped files.
+[InputFile][file] now uses a labeled native `<input type="file">` covering
+the drop area. The browser handles click and keyboard activation. Both the
+Coto editor and the node icon dialog accept one image, so callers no longer
+pass a dropzone configuration. The Scala.js facade and the `react-dropzone`
+package have been removed.
 
-Verify keyboard activation, cancellation, reselecting the same file, rejected
-types and multiple-file drops. Moving across nested elements should keep the
-highlight active until the drag leaves the target or ends.
+The picker and drop handlers share a check that accepts exactly one file
+whose reported MIME type starts with `image/`. Clearing the picker after
+each selection lets users choose the same file again. React state controls
+the drag highlight. While the component is mounted, document-level listeners
+prevent a file dropped outside the target from navigating the WebView away
+from Cotoami. The effect removes both listeners on unmount.
+
+**Verification** — All 183 UI tests passed and Sass compiled successfully.
+The new tests cover picker and drop events, rejection of non-images and
+multiple files, and clearing the drag highlight. Manual checks in both
+desktop views are still pending for keyboard activation, cancellation,
+reselecting the same file and dragging across the target boundary.
 
 ### 2. List animations
 
@@ -139,7 +148,7 @@ the cache.
 
 ## How to decide whether to proceed
 
-Before the first change, record release bundle size and representative
+Before each remaining change, record release bundle size and representative
 interaction timings on a fixed dataset and WebView. Capture the existing
 behavior of each component before replacing it. Use one pull request per
 library so regressions and changes in bundle size can be attributed to a

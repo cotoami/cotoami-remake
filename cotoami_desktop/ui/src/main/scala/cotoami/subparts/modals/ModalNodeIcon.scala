@@ -133,7 +133,6 @@ object ModalNodeIcon {
       model.sourceImage.map(image => divPreview(image._2, model))
         .getOrElse(
           InputFile(
-            accept = js.Dictionary("image/*" -> js.Array[String]()),
             message = context.i18n.text.ModalNodeIcon_inputImage,
             onSelect = file => dispatch(Msg.ImageInput(file))
           )

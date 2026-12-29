@@ -342,7 +342,6 @@ object EditorCoto {
         Option.when(enableImageInput) {
           div(className := "input-image")(
             InputFile(
-              accept = js.Dictionary("image/*" -> js.Array[String]()),
               message = context.i18n.text.EditorCoto_inputImage,
               onSelect = file => dispatch(Msg.FileInput(file))
             )

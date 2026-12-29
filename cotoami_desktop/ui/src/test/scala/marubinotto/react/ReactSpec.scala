@@ -12,6 +12,11 @@ private object Flush extends js.Function1[js.Function0[Unit], Unit] {
   def apply(f: js.Function0[Unit]): Unit = js.native
 }
 @js.native
+@JSImport("react", "act")
+private object Act extends js.Object {
+  def apply(f: js.Function0[Unit]): js.Any = js.native
+}
+@js.native
 @JSImport("jsdom", "JSDOM")
 private class TestDOM(@scala.annotation.unused markup: String)
     extends js.Object {
@@ -51,6 +56,70 @@ class ReactSpec extends AsyncFunSuite {
     }.use { case (root, container, _, _, _) =>
       IO { test(root, container); succeed }
     }.unsafeToFuture()
+  }
+  test("file picker accepts one image via change or drop and clears drag state") {
+    mounted { (root, container) =>
+      var selected = Vector.empty[dom.Blob]
+      Flush(() =>
+        root.render(
+          cotoami.subparts.InputFile("Image", file => selected :+= file)
+        )
+      )
+      val picker = container.querySelector("input").asInstanceOf[dom.html.Input]
+      val area = container.querySelector("section")
+      val window = dom.window.asInstanceOf[js.Dynamic]
+      def file(mime: String) = js.Dynamic.newInstance(window.File)(
+        js.Array("data"),
+        "sample",
+        js.Dynamic.literal(`type` = mime)
+      ).asInstanceOf[dom.File]
+      val image = file("image/png")
+      val text = file("text/plain")
+      def send(name: String, files: dom.File*): Unit = {
+        val event = js.Dynamic.newInstance(window.Event)(
+          name,
+          js.Dynamic.literal(bubbles = true, cancelable = true)
+        )
+        event.dataTransfer = js.Dynamic.literal(
+          types = js.Array("Files"),
+          files = js.Array(files*)
+        )
+        val globals = js.Dynamic.global.globalThis
+        val previous = globals.IS_REACT_ACT_ENVIRONMENT
+        globals.IS_REACT_ACT_ENVIRONMENT = true
+        try {
+          Act(() => {
+            picker.dispatchEvent(event.asInstanceOf[dom.Event])
+            ()
+          })
+        } finally globals.IS_REACT_ACT_ENVIRONMENT = previous
+        if (name == "drop") assert(event.defaultPrevented.asInstanceOf[Boolean])
+      }
+      send("dragenter")
+      assert(area.classList.contains("drag-active"))
+      send("dragleave")
+      assert(!area.classList.contains("drag-active"))
+      send("dragenter")
+      send("drop", text)
+      assert(!area.classList.contains("drag-active"))
+      send("drop", image, image)
+      send("drop")
+      assert(selected.isEmpty)
+      send("drop", image)
+      assert(selected == Vector(image))
+
+      val files = js.Array(text)
+      js.Dynamic.global.Object.defineProperty(
+        picker,
+        "files",
+        js.Dynamic.literal(value = files)
+      )
+      send("change")
+      assert(selected == Vector(image))
+      files(0) = image
+      send("change")
+      assert(selected == Vector(image, image))
+    }
   }
   test(
     "children normalize strings, numbers, Options and sequences; builders are reusable"
