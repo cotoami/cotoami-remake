@@ -1,0 +1,171 @@
+# Replacing third-party React components in Cotoami Desktop
+
+**Status** — Exploratory proposal. The migration order and effort estimates
+come from inspecting current usage. No replacements have been benchmarked.
+
+Cotoami can replace its six third-party React component libraries one at a
+time while keeping React and React DOM as the renderer. Start with file input,
+where the behavior is narrow and easy to verify. Keep each change independently
+releasable so that the team can stop after any step.
+
+The goal is to make component behavior reusable across renderers. This work
+can proceed independently of the [Scala.js virtual DOM proposal](scala-js-virtual-dom.md).
+Even if Cotoami keeps React, isolating file handling, geometry, selection and
+Markdown processing makes those behaviors easier to test. Each replacement
+also transfers responsibility for accessibility, browser compatibility and
+bug fixes to Cotoami. Evaluate that trade-off for each component.
+
+## Where React should remain
+
+Keep the existing HTML DSL and component entry points where practical. Move
+behavior out of the React adapters as each component changes.
+
+| Layer | Responsibilities | Example |
+| --- | --- | --- |
+| Scala model and update functions | Represent state and compute transitions without a browser | Convert a crop rectangle to source pixels |
+| Browser integration | Own DOM measurements, native listeners and animations | Measure keyed elements and cancel active animations |
+| React adapter | Render the view, attach refs and coordinate effects and cleanup | Connect a mounted scroll container to its controller |
+
+Keep React nodes, synthetic events and hooks inside the adapter. Pass ordinary
+Scala values or native DOM types across the boundary. Replace library-specific
+callback metadata with the actions callers actually use. For example, a file
+picker can report a DOM `File` without exposing dropzone options to its caller.
+
+For each mounted controller, specify when it reads the DOM, when it applies
+updates and how it releases resources. A future renderer will need to provide
+those lifecycle guarantees. Removing the packages alone leaves dependencies
+on hooks, context, refs and React nodes in the view layer.
+
+## Suggested migration order
+
+| Step | Package | Existing integration | Estimated effort |
+| --- | --- | --- | --- |
+| 1 | `react-dropzone` | [InputFile][file] | Low |
+| 2 | `react-flip-toolkit` | [Flipper and Flipped][flip] | Low to medium |
+| 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium |
+| 4 | `simplebar-react` | [ScrollArea][scroll] | Medium |
+| 5 | `react-select` | [Select][select] | Medium to high |
+| 6 | `react-markdown` | [Markdown][markdown] | High |
+
+### 1. File input
+
+[InputFile][file] accepts a single file and highlights the drop target during
+a drag. Use a native file input for the picker and drag events for drops.
+Route both paths through the same acceptance checks. The input's `accept`
+attribute alone cannot validate dropped files.
+
+Verify keyboard activation, cancellation, reselecting the same file, rejected
+types and multiple-file drops. Moving across nested elements should keep the
+highlight active until the drag leaves the target or ends.
+
+### 2. List animations
+
+[SectionTimeline][timeline], [PartsIto][ito] and [ModalSelection][selection]
+use keyed elements to animate list changes. Preserve the distinction between
+the list's `flipKey`, which triggers measurement, and each item's `flipId`,
+which identifies it across updates.
+
+Implement FLIP with the Web Animations API. Capture positions before the DOM
+changes, measure again after the commit, then animate each surviving item from
+its inverse displacement to its final position. Batch geometry reads before
+writes. The React adapter must provide both snapshots. A post-commit effect
+alone cannot reconstruct the previous layout.
+
+Test insertion, removal, reordering, rapid consecutive updates and scrolling
+during animation. Check that interrupted animations leave elements in their
+correct positions and that reduced-motion preferences are respected.
+
+### 3. Fixed-aspect image cropping
+
+[FixedAspectCrop][crop] already uses Canvas to extract the cropped image.
+Keep that path and replace the interaction layer used by [ModalNodeIcon][icon].
+Use pointer events for dragging and model the zoom, image dimensions and
+offsets explicitly. Compute bounds and source-pixel coordinates in pure Scala.
+
+Test portrait and landscape images, extreme zoom levels and dragging against
+each edge. Compare the exported image with the visible crop, including after
+a resize or cancelled pointer gesture.
+
+### 4. Scroll containers
+
+[ScrollArea][scroll] already handles position restoration, bottom detection
+and requests to scroll to the top or right. First test native overflow and
+CSS scrollbar styling in the desktop WebViews. If the appearance or auto-hide
+behavior is unacceptable, integrate the framework-independent SimpleBar
+library directly. That option retains a JavaScript dependency.
+
+Audit selectors that rely on SimpleBar's generated markup. Verify the actual
+scrollable element, restored offsets after remount, bottom callbacks during
+pagination and horizontal positioning when content arrives asynchronously.
+Include the timeline, panes and modals in cross-platform checks.
+
+### 5. Searchable Cotonoma selection
+
+Use [SelectCotonoma][cotonoma] to define the required subset of [Select][select].
+Keep query text, selected value, highlighted option, menu visibility and
+loading state distinct. Model typing, navigation, selection and clearing as
+explicit actions. Preserve custom option labels and disabled options.
+
+Test keyboard navigation and screen-reader announcements using the ARIA
+combobox pattern. Enter during Japanese IME composition must not select an
+option. Also cover focus loss during a click, out-of-order search results,
+scrolling the highlighted option into view and menu clipping inside modals.
+
+### 6. Markdown rendering
+
+Keep the existing remark and rehype plugins where possible. Replace the
+React-specific conversion step with a Scala.js traversal of the HTML abstract
+syntax tree (HAST). Keep the parser independent of the HTML DSL so a future
+renderer can consume the same tree.
+
+```text
+Markdown source → remark → rehype → HAST → Scala.js view → React
+```
+
+[PartsCoto][content] configures line breaks, GitHub Flavored Markdown,
+external links, syntax highlighting and custom link handling. [Markdown][markdown]
+also recognizes Mermaid code blocks and keeps viewers mounted across theme
+changes. Build regression fixtures for each behavior, including plain and
+modified clicks on links. Explicitly preserve URL filtering and the handling
+of untrusted HTML and attributes before rendering user content.
+
+A separate parsing stage makes caching possible. Key a bounded cache by
+source and all settings affecting the tree, including plugin configuration.
+Treat cached trees as immutable. Resolve theme, click handlers and other
+view-specific values during rendering. Verify that editing a Coto invalidates
+its entry and that changing the theme updates Mermaid without closing an open
+viewer. Measure parsing time, cache hits and retained memory before adopting
+the cache.
+
+## How to decide whether to proceed
+
+Before the first change, record release bundle size and representative
+interaction timings on a fixed dataset and WebView. Capture the existing
+behavior of each component before replacing it. Use one pull request per
+library so regressions and changes in bundle size can be attributed to a
+specific replacement.
+
+For each step, run pure Scala tests for state transitions and browser tests
+for DOM behavior. Exercise repeated mounting and unmounting to catch leaked
+listeners, observers and animations. Remove the old facade, package and unused
+styles only after checking all callers. Compare the release build against the
+previous one and document any deliberate behavior changes.
+
+If all six migrations succeed, React and React DOM should be the remaining
+direct React runtime dependencies in the [UI package manifest][package].
+Reassess performance with memoized React views before deciding whether a
+custom renderer warrants its maintenance cost.
+
+[file]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/InputFile.scala
+[flip]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/Flipper.scala
+[crop]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/FixedAspectCrop.scala
+[scroll]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ScrollArea.scala
+[select]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/Select.scala
+[markdown]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/Markdown.scala
+[timeline]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/SectionTimeline.scala
+[ito]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/PartsIto.scala
+[selection]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modals/ModalSelection.scala
+[icon]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modals/ModalNodeIcon.scala
+[cotonoma]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/SelectCotonoma.scala
+[content]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/PartsCoto.scala
+[package]: ../../cotoami_desktop/ui/package.json
