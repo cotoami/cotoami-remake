@@ -354,18 +354,3 @@ generated passwords until migration succeeds because users may not know them.
 4. **UI** — Integrate setup with server registration and updates.
 5. **Desktop** — Remove automatic owner password generation and its startup dialog.
 6. **Tests** — Verify end-to-end behavior and compatibility with existing databases.
-
-## Open review questions
-
-These proposals remain outside the agreed behavior above.
-
-- Should migration remove verified legacy entries per node? Define how ordinary
-  settings writes preserve other pending entries and how to retire a pending
-  password if the user changes it before migration completes.
-- Should unreadable or malformed settings block writes until recovery?
-  The current loader can return empty settings after a read failure.
-- Should both Scala and Rust reject whitespace-only input while preserving
-  leading and trailing spaces? The existing [password prompt](../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modals/ModalInputPassword.scala)
-  rejects blank input.
-- Should `NodeState` retrieve the current password internally so callers pass
-  only the new password?
