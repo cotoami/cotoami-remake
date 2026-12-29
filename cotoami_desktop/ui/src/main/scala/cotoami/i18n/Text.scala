@@ -152,6 +152,7 @@ trait Text {
 
   val ModalInputOwnerPassword_title: String
   val ModalInputOwnerPassword_message: String
+  val ModalInputOwnerPassword_incorrect: String
 
   val ModalInputClientPassword_title: String
   val ModalInputClientPassword_message: String

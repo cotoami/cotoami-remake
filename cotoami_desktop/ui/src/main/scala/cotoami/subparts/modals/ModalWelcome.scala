@@ -96,11 +96,14 @@ object ModalWelcome {
         folder: String,
         ownerPassword: Option[String] = None
     ): (Model, Cmd[AppMsg]) =
-      (
-        copy(processing = true),
-        DatabaseInfo.openDatabase(folder, ownerPassword).toCmd
-          .map(Msg.DatabaseOpened(folder, _).into)
-      )
+      {
+        val passwordSubmitted = ownerPassword.isDefined
+        (
+          copy(processing = true),
+          DatabaseInfo.openDatabase(folder, ownerPassword).toCmd
+            .map(Msg.DatabaseOpened(folder, _, passwordSubmitted).into)
+        )
+      }
   }
 
   object Model {
@@ -143,7 +146,8 @@ object ModalWelcome {
         extends Msg
     case class DatabaseOpened(
         folder: String,
-        result: Either[ErrorJson, DatabaseInfo]
+        result: Either[ErrorJson, DatabaseInfo],
+        passwordSubmitted: Boolean = false
     ) extends Msg
   }
 
@@ -265,7 +269,7 @@ object ModalWelcome {
       case Msg.OpenDatabaseIn(folder, password) =>
         model.openDatabaseIn(folder, password)
 
-      case Msg.DatabaseOpened(folder, Right(info)) => {
+      case Msg.DatabaseOpened(_, Right(info), _) => {
         (
           model,
           Cmd.Batch(
@@ -275,7 +279,7 @@ object ModalWelcome {
         )
       }
 
-      case Msg.DatabaseOpened(folder, Left(e)) =>
+      case Msg.DatabaseOpened(folder, Left(e), passwordSubmitted) =>
         model.copy(processing = false).pipe { model =>
           if (e.code == "invalid-owner-password") {
             val targetNode = e.params.get("node")
@@ -289,7 +293,10 @@ object ModalWelcome {
                     password => Msg.OpenDatabaseIn(folder, Some(password)).into,
                     context.i18n.text.ModalInputOwnerPassword_title,
                     Some(context.i18n.text.ModalInputOwnerPassword_message),
-                    decodedNode
+                    decodedNode,
+                    error = Option.when(passwordSubmitted)(
+                      context.i18n.text.ModalInputOwnerPassword_incorrect
+                    )
                   )
                 ).into
               }.toCmd

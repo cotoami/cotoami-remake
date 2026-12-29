@@ -87,10 +87,11 @@ object Modal {
         msgOnSubmit: String => AppMsg,
         title: String,
         message: Option[String] = None,
-        targetNode: Option[Node] = None
+        targetNode: Option[Node] = None,
+        error: Option[String] = None
     ): InputPassword =
       InputPassword(
-        ModalInputPassword.Model(msgOnSubmit, title, message, targetNode)
+        ModalInputPassword.Model(msgOnSubmit, title, message, targetNode, error)
       )
   }
 

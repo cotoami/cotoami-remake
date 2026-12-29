@@ -181,6 +181,9 @@ object zh_tw extends Text {
   val ModalInputOwnerPassword_message =
     "您需要輸入擁有者密碼來開啟此資料庫。"
 
+  val ModalInputOwnerPassword_incorrect =
+    "擁有者密碼錯誤，請重新輸入。"
+
   val ModalInputClientPassword_title = "需要客戶端密碼"
   val ModalInputClientPassword_message =
     """

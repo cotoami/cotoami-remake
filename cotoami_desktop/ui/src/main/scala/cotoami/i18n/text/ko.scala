@@ -181,6 +181,9 @@ object ko extends Text {
   val ModalInputOwnerPassword_message =
     "이 데이터베이스를 열려면 소유자 비밀번호를 입력해야 합니다."
 
+  val ModalInputOwnerPassword_incorrect =
+    "소유자 비밀번호가 올바르지 않습니다. 다시 입력하세요."
+
   val ModalInputClientPassword_title = "클라이언트 비밀번호 필요"
   val ModalInputClientPassword_message =
     """

@@ -181,6 +181,9 @@ object ja extends Text {
   val ModalInputOwnerPassword_message =
     "このデータベースを開くためにはオーナーパスワードを入力する必要があります。"
 
+  val ModalInputOwnerPassword_incorrect =
+    "オーナーパスワードが間違っています。もう一度入力してください。"
+
   val ModalInputClientPassword_title = "クライアントパスワードの入力"
   val ModalInputClientPassword_message =
     """

@@ -183,6 +183,9 @@ object es extends Text {
   val ModalInputOwnerPassword_message =
     "Necesita ingresar la contraseña del propietario para abrir esta base de datos."
 
+  val ModalInputOwnerPassword_incorrect =
+    "La contraseña del propietario es incorrecta. Inténtalo de nuevo."
+
   val ModalInputClientPassword_title = "Contraseña del Cliente Requerida"
   val ModalInputClientPassword_message =
     """

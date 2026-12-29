@@ -9,6 +9,7 @@ import marubinotto.react.ReactNode
 import cotoami.backend.ErrorJson
 import cotoami.subparts.modeless.FieldOwnerPassword
 import cotoami.Msg
+import cotoami.subparts.modals.{ModalInputPassword, ModalWelcome}
 import marubinotto.fui.Cmd
 import cotoami.Model
 import cotoami.backend.ClientNodeSession
@@ -150,5 +151,30 @@ class OwnerPasswordSpec extends AsyncFunSuite {
       Preview.update(Preview.Msg.Incorporated(Left(failure(code))), model)(using context)._1.error
     assert(message("missing-owner-password").contains(context.i18n.text.Owner_parent))
     assert(message("authentication-failed") != message("missing-owner-password"))
+  }
+
+  test("only rejected manual passwords show an error, cleared on editing") {
+    val context = app()
+    val error = js.Dynamic.literal(
+      code = "invalid-owner-password",
+      params = js.Dictionary.empty[js.Object]
+    ).asInstanceOf[ErrorJson]
+    def prompt(submitted: Boolean) = {
+      val result = ModalWelcome.Msg.DatabaseOpened("folder", Left(error), submitted)
+      val (_, cmd) = ModalWelcome.update(result, ModalWelcome.Model(None))(using context)
+      emitted(cmd).map { msg =>
+        dispatch(context, msg)._1.modalStack.get[Modal.InputPassword].get.model
+      }
+    }
+    (for {
+      first <- prompt(false)
+      retry <- prompt(true)
+    } yield {
+      assert(first.error.isEmpty)
+      assert(retry.passwordInput.isEmpty)
+      assert(retry.error.contains(context.i18n.text.ModalInputOwnerPassword_incorrect))
+      val (editing, _) = ModalInputPassword.update(ModalInputPassword.Msg.PasswordInput("a"), retry)
+      assert(editing.error.isEmpty)
+    }).unsafeToFuture()
   }
 }

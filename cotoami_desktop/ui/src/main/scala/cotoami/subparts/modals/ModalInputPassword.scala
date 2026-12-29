@@ -21,6 +21,7 @@ object ModalInputPassword {
       title: String,
       message: Option[String] = None,
       targetNode: Option[Node] = None,
+      error: Option[String] = None,
       passwordInput: String = "",
       submitting: Boolean = false
   ) {
@@ -46,7 +47,7 @@ object ModalInputPassword {
   def update(msg: Msg, model: Model): (Model, Cmd[AppMsg]) =
     msg match {
       case Msg.PasswordInput(password) =>
-        (model.copy(passwordInput = password), Cmd.none)
+        (model.copy(passwordInput = password, error = None), Cmd.none)
 
       case Msg.Submit =>
         (
@@ -68,7 +69,8 @@ object ModalInputPassword {
     val modalType = classOf[Modal.InputPassword]
     Modal.view(
       dialogClasses = "input-password",
-      closeButton = Some((modalType, dispatch))
+      closeButton = Some((modalType, dispatch)),
+      error = model.error
     )(
       Fragment(
         Modal.spanTitleIcon("key"),
