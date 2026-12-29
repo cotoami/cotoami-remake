@@ -1,5 +1,6 @@
 package cotoami.subparts.modals
 
+import marubinotto.components.materialSymbol
 import marubinotto.fui.{Browser, Cmd, toCmd}
 import marubinotto.react.ReactNode
 import marubinotto.react.html._
@@ -72,11 +73,14 @@ object ModalSetOwnerPassword {
 
   def apply(m: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val t = context.i18n.text
-    def passwordField(name: String, confirm: Boolean, visible: Boolean, content: String) =
-      label()(
-        name,
+    def passwordField(name: String, confirm: Boolean, visible: Boolean, content: String) = {
+      val fieldId = if (confirm) "owner-password-confirm" else "owner-password"
+      val action = if (visible) t.Owner_hide else t.Owner_show
+      div()(
+        label(htmlFor := fieldId)(name),
         div(className := "password-row")(
           input(
+            id := fieldId,
             `type` := (if (visible) "text" else "password"),
             disabled := m.saving,
             value := content,
@@ -84,12 +88,15 @@ object ModalSetOwnerPassword {
           ),
           button(
             `type` := "button",
-            className := "contrast outline",
+            className := "default toggle-password",
+            title := action,
+            aria - "label" := s"$name $action",
             disabled := m.saving,
             onClick := (_ => dispatch(Msg.Toggle(confirm)))
-          )(if (visible) t.Owner_hide else t.Owner_show)
+          )(materialSymbol(if (visible) "visibility_off" else "visibility"))
         )
       )
+    }
 
     if (m.warning)
       Modal.view[Modal.SetOwnerPassword]("input-password")(
