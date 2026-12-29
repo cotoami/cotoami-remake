@@ -5,6 +5,7 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import org.scalatest.funsuite.AsyncFunSuite
 import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
 import marubinotto.react.ReactNode
 import cotoami.backend.ErrorJson
 import cotoami.subparts.modeless.FieldOwnerPassword
@@ -16,6 +17,12 @@ import cotoami.backend.ClientNodeSession
 import cotoami.models.{Id, LocalNode, Node}
 import cotoami.repository.{Nodes, Root}
 import cotoami.subparts.modals.{ModalIncorporate as Preview, ModalSetOwnerPassword as Setup}
+
+@js.native
+@JSImport("react-dom/server", "renderToStaticMarkup")
+private object RenderOwnerPassword extends js.Function1[js.Any, String] {
+  def apply(node: js.Any): String = js.native
+}
 
 class OwnerPasswordSpec extends AsyncFunSuite {
   override implicit def executionContext: scala.concurrent.ExecutionContext =
@@ -100,19 +107,41 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     assert(cancelled.nodeSession.isEmpty && onCancel == Cmd.none)
   }
 
-  test("profile cancellation keeps the previous status and remote operation hides the field") {
-    for (changing <- Seq(false, true)) {
-      val base = app().copy(hasOwnerPassword = changing)
-      val dialog = Modal.SetOwnerPassword(Setup.Model(changing = changing, password = "pw"))
-      val model = base.copy(modalStack = base.modalStack.open(dialog))
-      val (closed, cmd) = dispatch(model, Modal.Msg.CloseModal(classOf[Modal.SetOwnerPassword]).into)
-      assert(closed == base && cmd == Cmd.none)
-    }
-    for (node <- Seq(parent, local)) {
-      val field = FieldOwnerPassword(FieldOwnerPassword.Model(node))(using app(parent), _ => ())
-      assert(ReactNode.toJs(field) == null)
-    }
-    succeed
+  test("only a configured local profile offers Change") {
+    def profile(context: Model, node: Id[Node]) = RenderOwnerPassword(
+      ReactNode.toJs(FieldOwnerPassword(FieldOwnerPassword.Model(node))(using context, _ => ()))
+    )
+    val configured = app().copy(hasOwnerPassword = true)
+    val remote = app(parent).copy(hasOwnerPassword = true)
+    assert(profile(app(), local).isEmpty)
+    assert(profile(remote, parent).isEmpty)
+    assert(profile(remote, local).isEmpty)
+    assert(profile(configured, parent).isEmpty)
+    val field = profile(configured, local)
+    assert(field.contains(configured.i18n.text.FieldOwnerPassword))
+    assert(field.contains(configured.i18n.text.Owner_change))
+  }
+
+  test("only initial setup explains the password and changing it uses new password labels") {
+    val context = app().copy(hasOwnerPassword = true)
+    val text = context.i18n.text
+    def dialog(changing: Boolean) = RenderOwnerPassword(
+      ReactNode.toJs(Setup(Setup.Model(changing = changing))(using context, _ => ()))
+    )
+    val initial = dialog(false)
+    val change = dialog(true)
+    assert(initial.contains(text.Owner_reason) && initial.contains(text.Owner_copy))
+    assert(!change.contains(text.Owner_reason) && !change.contains(text.Owner_copy))
+    assert(change.contains(text.Owner_newPassword))
+    assert(change.contains(text.Owner_confirmNewPassword))
+  }
+
+  test("cancelling a profile change preserves the configured password status") {
+    val base = app().copy(hasOwnerPassword = true)
+    val dialog = Modal.SetOwnerPassword(Setup.Model(changing = true, password = "pw"))
+    val model = base.copy(modalStack = base.modalStack.open(dialog))
+    val (closed, cmd) = dispatch(model, Modal.Msg.CloseModal(classOf[Modal.SetOwnerPassword]).into)
+    assert(closed == base && cmd == Cmd.none)
   }
 
   test("registration resumes exactly once after saving, never on cancel or error") {

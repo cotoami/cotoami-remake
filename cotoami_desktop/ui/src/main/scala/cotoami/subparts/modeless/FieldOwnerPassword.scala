@@ -20,27 +20,28 @@ object FieldOwnerPassword {
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
-  ): ReactNode =
-    Option.when(context.repo.nodes.isSelf(model.nodeId) && context.repo.nodes.isLocal(model.nodeId)) {
-      fieldOwnerPassword(model)
-    }
-
-  private def fieldOwnerPassword(model: Model)(using
-      context: Context,
-      dispatch: Into[AppMsg] => Unit
-  ): ReactNode =
-    {
+  ): ReactNode = {
+    val nodes = context.repo.nodes
+    Option.when(
+      nodes.isSelf(model.nodeId) && nodes.isLocal(model.nodeId) &&
+        context.hasOwnerPassword
+    ) {
       val text = context.i18n.text
-      val changing = context.hasOwnerPassword
       field(name = text.FieldOwnerPassword, classes = "owner-password")(
-        span()(if (changing) text.Owner_configured else text.Owner_unset),
         button(
           `type` := "button",
-          className := "reset-password contrast outline",
-          onClick := (_ => dispatch(Modal.Msg.OpenModal(
-            Modal.SetOwnerPassword(ModalSetOwnerPassword.Model(changing = changing))
-          )))
-        )(if (changing) text.Owner_change else text.Owner_set)
+          className := "contrast outline",
+          onClick := (_ =>
+            dispatch(
+              Modal.Msg.OpenModal(
+                Modal.SetOwnerPassword(
+                  ModalSetOwnerPassword.Model(changing = true)
+                )
+              )
+            )
+          )
+        )(text.Owner_change)
       )
     }
+  }
 }

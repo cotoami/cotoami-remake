@@ -114,9 +114,19 @@ object ModalSetOwnerPassword {
       error = m.error
     )(if (m.changing) t.Owner_changeTitle else t.Owner_title)(
       Option.when(!m.changing)(p()(t.Owner_reason)),
-      p()(t.Owner_copy),
-      passwordField(t.FieldOwnerPassword, false, m.show, m.password),
-      passwordField(t.Owner_confirm, true, m.showConfirmation, m.confirmation),
+      Option.when(!m.changing)(p()(t.Owner_copy)),
+      passwordField(
+        if (m.changing) t.Owner_newPassword else t.FieldOwnerPassword,
+        false,
+        m.show,
+        m.password
+      ),
+      passwordField(
+        if (m.changing) t.Owner_confirmNewPassword else t.Owner_confirm,
+        true,
+        m.showConfirmation,
+        m.confirmation
+      ),
       Option.when(m.confirmation.nonEmpty && m.password != m.confirmation)(
         section(className := "error")(t.Owner_mismatch)
       ),
@@ -130,7 +140,7 @@ object ModalSetOwnerPassword {
           disabled := !m.valid,
           aria - "busy" := m.saving.toString,
           onClick := (_ => dispatch(Msg.Submit))
-        )(if (m.changing) t.Owner_change else if (m.resume.isDefined) t.Owner_continue else t.Owner_set)
+        )(if (m.changing) t.Owner_change else t.Owner_continue)
       )
     )
   }

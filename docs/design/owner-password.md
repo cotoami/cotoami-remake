@@ -1,16 +1,18 @@
 # Owner password setup and storage
 
-**Status** — Implemented in Cotoami Desktop (`df6fded2`). Verified with the
+**Status** — Implemented in Cotoami Desktop. Verified with the
 macOS Keychain. Native Windows and Linux checks, opening copies on a second
 machine, and manual UI inspection are still pending.
 
 Let users create, reopen, and copy a local database without choosing an owner
-password. Ask for one when they first register a server node that requires a
-connection password. Users can also set one earlier from the local node profile.
+password. Ask for one only when the user first needs to save a connection
+password, either during registration or when adding a password to an existing
+connection. The local node profile lets users change an existing password.
 
 The owner password authenticates the owner and protects saved connection
 passwords. It does not encrypt the entire database. Once set, it is required
-to open a copy in another environment without a saved credential.
+to open a copy in Cotoami without a saved credential. Anyone with direct
+access to the SQLite file can still read unencrypted content.
 
 ## Behavior
 
@@ -23,7 +25,8 @@ to open a copy in another environment without a saved credential.
 | Register the first authenticated server locally | Assume an owner password exists | Ask the user to set one if needed |
 | Register an authenticated server while operating as a parent | Assume an owner password exists | Have the parent check its own configuration |
 | Register subsequent authenticated servers | Reuse the owner password | Keep this behavior |
-| Change the password from the profile | Generate a replacement | Let the user choose the replacement |
+| View the local profile without an owner password | Assume an owner password exists | Hide the entire owner password field |
+| Change an existing password from the local profile | Generate a replacement | Show only **Change** and let the user choose the replacement |
 
 Existing databases retain their passwords, including automatically generated
 ones. Only owner password generation changes. The protocol for rotating a
@@ -80,8 +83,9 @@ password to an existing anonymous connection.
 
 ## User interface
 
-Add `ModalSetOwnerPassword.scala` for both setup and changes. The initial
-registration prompt should look like this.
+`ModalSetOwnerPassword.scala` handles both setup and changes. Only initial
+setup explains why the password is needed and when Cotoami will ask for it.
+Each input has its own visibility toggle inside its right edge.
 
 ```text
 Set an owner password                                      ×
@@ -93,9 +97,9 @@ Once you set it, you’ll also need to enter it when you open
 a copy of this database in another environment.
 
 Owner password
-[                                              ] [Show]
+[                                               👁 ]
 Confirm owner password
-[                                              ] [Show]
+[                                               👁 ]
 
                               [Cancel] [Set and continue]
 ```
@@ -104,10 +108,15 @@ Reject empty input and require an exact match. Allow users to show or hide
 the input and prevent duplicate submissions. Cancel returns to the caller
 without changing the password or registering a server.
 
-In the node profile, keep the `isSelf && isLocal` condition. Show either
-**Not set** with **Set** or **Set** with **Change**. Both actions ask for the
-new password twice. Use the corresponding action as the submit label. Return
-to the profile after saving. Only the registration flow resumes registration.
+Show the owner password field only when `isSelf && isLocal && hasOwnerPassword`.
+The row contains the field name and a **Change** button. Omit the status label.
+This keeps setup tied to saving connection passwords and avoids suggesting
+that setting a password encrypts the database.
+
+The change dialog opens directly with **New owner password** and **Confirm
+new owner password**. Omit both setup paragraphs. **Change** saves the new
+password and returns to the profile. Only initial setup resumes the pending
+connection operation.
 
 ### Frontend changes
 
@@ -118,7 +127,7 @@ Paths are relative to the [Scala UI](../../cotoami_desktop/ui/src/main/scala/cot
 | `subparts/modals/ModalSetOwnerPassword.scala` | Implement the shared dialog and its completion and cancellation behavior |
 | `subparts/Modal.scala` | Register the dialog and remove `NewPassword.forOwner`. Keep `Modal.NewPassword` for client passwords |
 | `subparts/modals/ModalIncorporate.scala` | Check the active node and resume registration once |
-| `subparts/modeless/FieldOwnerPassword.scala` | Offer Set or Change according to local state |
+| `subparts/modeless/FieldOwnerPassword.scala` | Show Change only for a configured local owner password |
 | `backend/DatabaseInfo.scala` | Expose the local flag and the password command |
 | `Main.scala` | Remove the generated owner password dialog on database open |
 | `i18n/Text.scala` and locale files | Add the new messages and remove obsolete owner-only strings |
@@ -139,19 +148,32 @@ messages and reuse existing localized labels where available.
 一度設定すると、このデータベースを別の環境にコピーして開く際にも、オーナーパスワードの入力が必要になります。
 
 オーナーパスワード
-[                                        ] [表示]
+[                                         👁 ]
 
 オーナーパスワード（確認）
-[                                        ] [表示]
+[                                         👁 ]
 
                      [キャンセル] [設定して続行]
 ```
 
-**Profile states and actions**
+**Local profile when a password is set**
 
 ```text
-オーナーパスワード    未設定      [設定]
-オーナーパスワード    設定済み    [変更]
+オーナーパスワード    [変更]
+```
+
+**Change from the local profile**
+
+```text
+オーナーパスワードの変更                          ×
+
+新しいオーナーパスワード
+[                                         👁 ]
+
+新しいオーナーパスワード（確認）
+[                                         👁 ]
+
+                            [キャンセル] [変更]
 ```
 
 **Missing owner password on the parent**
@@ -336,8 +358,10 @@ Checked items passed the following checks on macOS.
 - [x] Failed previews and abandoned previews never open setup.
 - [x] First authenticated registration prompts when needed. Cancel leaves the server unregistered. Success resumes once. Later registrations skip setup.
 - [x] Set a user-selected password and open a local copy after a change. Only the new password works.
-- [ ] Set the password from the profile and open the protected copy on a second machine.
-- [x] Both profile actions reject mismatched confirmation and preserve state on cancel.
+- [ ] Set the password during registration, change it from the profile, and open the protected copy on a second machine.
+- [x] Setup and change reject mismatched confirmation and preserve state on cancel.
+- [x] Hide the profile field until a password is set. Show only Change for a configured local node.
+- [x] Use new password labels and omit both setup paragraphs when changing the password.
 - [x] Existing servers reconnect after an owner password change.
 - [x] Existing databases with generated passwords remain usable.
 - [x] An unset password cannot grant remote owner access.

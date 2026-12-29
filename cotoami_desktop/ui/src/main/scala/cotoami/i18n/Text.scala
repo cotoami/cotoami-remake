@@ -68,9 +68,8 @@ trait Text {
   val Owner_confirm: String
   val Owner_show: String
   val Owner_hide: String
-  val Owner_unset: String
-  val Owner_configured: String
-  val Owner_set: String
+  val Owner_newPassword: String
+  val Owner_confirmNewPassword: String
   val Owner_change: String
   val Owner_continue: String
   val Owner_mismatch: String
