@@ -71,12 +71,23 @@ object de extends Text {
   val Ito_editPin = "Pin bearbeiten"
   val Ito_editIto = "Ito bearbeiten"
 
-  val Owner_resetPassword = "Eigentümer-Passwort zurücksetzen"
-  val Owner_confirmResetPassword =
-    """
-    Sind Sie sicher, dass Sie ein neues Eigentümer-Passwort generieren möchten? 
-    Dadurch wird das aktuelle Passwort ungültig.
-    """
+  val Owner_title = "Eigentümer-Passwort festlegen"
+  val Owner_changeTitle = "Eigentümer-Passwort ändern"
+  val Owner_reason = "Das Eigentümer-Passwort schützt die Passwörter für Verbindungen zu anderen Knoten."
+  val Owner_copy = "Sie benötigen es auch, um eine Kopie dieser Datenbank in einer anderen Umgebung zu öffnen."
+  val Owner_confirm = "Eigentümer-Passwort bestätigen"
+  val Owner_show = "Zeigen"
+  val Owner_hide = "Verbergen"
+  val Owner_unset = "Nicht festgelegt"
+  val Owner_configured = "Festgelegt"
+  val Owner_set = "Festlegen"
+  val Owner_change = "Ändern"
+  val Owner_continue = "Festlegen und fortfahren"
+  val Owner_mismatch = "Die Passwörter stimmen nicht überein."
+  val Owner_parent = "Legen Sie zuerst ein Eigentümer-Passwort auf dem aktiven übergeordneten Knoten fest."
+  val Owner_warning = "Das Eigentümer-Passwort konnte nicht im Anmeldedatenspeicher gespeichert werden."
+  val Owner_reminder = "Beim nächsten Öffnen müssen Sie es eingeben. Bewahren Sie es sicher auf."
+  val Owner_switched = "Der aktive Knoten hat sich geändert. Öffnen Sie die Vorschau erneut."
 
   val Connection_disabled = "nicht synchronisiert"
   val Connection_connecting = "verbinde"
@@ -177,14 +188,6 @@ object de extends Text {
     """
     Anmeldung am Server-Knoten mit dem konfigurierten Passwort fehlgeschlagen.
     Um sich wieder mit diesem Knoten zu verbinden, geben Sie bitte ein neues Passwort ein.
-    """
-
-  val ModalNewOwnerPassword_title = "Neues Eigentümer-Passwort"
-  val ModalNewOwnerPassword_message =
-    """
-    Bewahren Sie dieses Passwort an einem sicheren Ort auf. 
-    Sie benötigen es, um diese Datenbank auf einem anderen Computer zu öffnen. 
-    Sie können jederzeit ein neues Passwort aus dem Knoten-Profil generieren.
     """
 
   val ModalNewClientPassword_title = "Neues Client-Passwort"

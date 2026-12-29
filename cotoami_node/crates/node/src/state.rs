@@ -138,17 +138,18 @@ impl NodeState {
         self.db().globals().root_cotonoma_id()
     }
 
-    pub async fn generate_owner_password(
+    pub async fn set_owner_password(
         &self,
+        new_password: String,
         current_password: Option<String>,
-    ) -> Result<String> {
+    ) -> Result<()> {
+        anyhow::ensure!(!new_password.is_empty(), "Owner password cannot be empty.");
         spawn_blocking({
             let state = self.clone();
             move || {
-                let new_password = cotoami_db::generate_secret(None);
-
                 // Change or newly set the password
                 let ds = state.db().new_session()?;
+                let mut config = state.inner.config.write();
                 if let Some(ref current_password) = current_password {
                     ds.change_owner_password(&new_password, current_password)?;
                 } else {
@@ -156,8 +157,8 @@ impl NodeState {
                 }
 
                 // Update the [NodeConfig::owner_password] in the node state
-                state.inner.config.write().owner_password = Some(new_password.clone());
-                Ok(new_password)
+                config.owner_password = Some(new_password);
+                Ok(())
             }
         })
         .await?

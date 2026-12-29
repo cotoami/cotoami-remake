@@ -10,10 +10,10 @@ import cotoami.models._
 
 object Commands {
 
-  def send[T](command: js.Object): IO[Either[ErrorJson, T]] =
+  def send[T](command: js.Object, expected: Option[Id[Node]] = None): IO[Either[ErrorJson, T]] =
     tauri.invokeCommand(
       "node_command",
-      js.Dynamic.literal(command = command)
+      js.Dynamic.literal(command = command, expectedNode = expected.map(_.uuid).orNull)
     ).map((e: Either[ErrorJson, String]) =>
       e.map(json => {
         try {
@@ -21,7 +21,7 @@ object Commands {
         } catch {
           case _: Throwable =>
             throw new RuntimeException(
-              s"[invalid-response] command: ${js.JSON.stringify(command)}, response: ${json}"
+              "Invalid node command response"
             )
         }
       })

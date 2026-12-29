@@ -1,0 +1,130 @@
+package cotoami.subparts.modals
+
+import marubinotto.fui.{Browser, Cmd, toCmd}
+import marubinotto.react.ReactNode
+import marubinotto.react.html._
+import cotoami.{Context, Into, Model => AppModel, Msg => AppMsg}
+import cotoami.backend.{DatabaseInfo, ErrorJson}
+import cotoami.subparts.Modal
+
+object ModalSetOwnerPassword {
+  case class Model(
+      changing: Boolean = false,
+      resume: Option[AppMsg] = None,
+      password: String = "",
+      confirmation: String = "",
+      show: Boolean = false,
+      showConfirmation: Boolean = false,
+      saving: Boolean = false,
+      warning: Boolean = false,
+      error: Option[String] = None
+  ) {
+    override def toString: String = "Owner password dialog"
+    def busy: Boolean = saving || warning
+    def valid: Boolean = !busy && password.nonEmpty && password == confirmation
+  }
+
+  sealed trait Msg extends Into[AppMsg] {
+    def into: AppMsg = AppMsg.ModalMsg(Modal.Msg.SetOwnerPasswordMsg(this))
+  }
+  object Msg {
+    case class Input(confirm: Boolean, value: String) extends Msg {
+      override def toString: String = "Owner password input"
+    }
+    case class Toggle(confirm: Boolean) extends Msg
+    case object Submit extends Msg
+    case class Saved(result: Either[ErrorJson, Boolean]) extends Msg
+    case object Acknowledge extends Msg
+  }
+
+  private val kind = classOf[Modal.SetOwnerPassword]
+
+  def update(msg: Msg, m: Model, app: AppModel): (AppModel, Cmd[AppMsg]) = {
+    val local = app.repo.nodes.selfId.exists(app.repo.nodes.isLocal)
+    def change(next: Model, cmd: Cmd[AppMsg] = Cmd.none) =
+      (app.copy(modalStack = app.modalStack.update(Modal.SetOwnerPassword(next)),
+        hasOwnerPassword = app.hasOwnerPassword || next.warning), cmd)
+    def finish = (
+      app.copy(hasOwnerPassword = true, modalStack = app.modalStack.close(kind)),
+      m.resume.filter(_ => local).map(msg => Browser.send(msg)).getOrElse(Cmd.none)
+    )
+    msg match {
+      case Msg.Saved(Right(true)) if m.saving => finish
+      case Msg.Saved(Right(false)) if m.saving =>
+        change(Model(resume = m.resume, warning = true))
+      case Msg.Saved(Left(e)) if m.saving =>
+        change(m.copy(saving = false, error = Some(e.default_message)))
+      case Msg.Acknowledge if m.warning => finish
+      case Msg.Input(confirm, value) if !m.busy =>
+        change(if (confirm) m.copy(confirmation = value, error = None)
+               else m.copy(password = value, error = None))
+      case Msg.Toggle(confirm) if !m.busy =>
+        change(if (confirm) m.copy(showConfirmation = !m.showConfirmation)
+               else m.copy(show = !m.show))
+      case Msg.Submit if m.valid && local =>
+        change(m.copy(saving = true), DatabaseInfo.setOwnerPassword(m.password, m.changing)
+          .toCmd.map(Msg.Saved(_).into))
+      case Msg.Submit if !local =>
+        change(m.copy(error = Some(app.i18n.text.Owner_switched)))
+      case _ => (app, Cmd.none)
+    }
+  }
+
+  def apply(m: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+    val t = context.i18n.text
+    def passwordField(name: String, confirm: Boolean, visible: Boolean, content: String) =
+      label()(
+        name,
+        div(className := "password-row")(
+          input(
+            `type` := (if (visible) "text" else "password"),
+            disabled := m.saving,
+            value := content,
+            onChange := (e => dispatch(Msg.Input(confirm, e.currentTarget.value)))
+          ),
+          button(
+            `type` := "button",
+            className := "contrast outline",
+            disabled := m.saving,
+            onClick := (_ => dispatch(Msg.Toggle(confirm)))
+          )(if (visible) t.Owner_hide else t.Owner_show)
+        )
+      )
+
+    if (m.warning)
+      Modal.view[Modal.SetOwnerPassword]("input-password")(
+        t.FieldOwnerPassword
+      )(
+        p()(t.Owner_warning),
+        p()(t.Owner_reminder),
+        div(className := "buttons")(
+          button(onClick := (_ => dispatch(Msg.Acknowledge)))(t.OK)
+        )
+      )
+    else Modal.view(
+      dialogClasses = "input-password set-owner-password",
+      closeButton = Option.when(!m.saving)((kind, dispatch)),
+      error = m.error
+    )(if (m.changing) t.Owner_changeTitle else t.Owner_title)(
+      Option.when(!m.changing)(p()(t.Owner_reason)),
+      p()(t.Owner_copy),
+      passwordField(t.FieldOwnerPassword, false, m.show, m.password),
+      passwordField(t.Owner_confirm, true, m.showConfirmation, m.confirmation),
+      Option.when(m.confirmation.nonEmpty && m.password != m.confirmation)(
+        section(className := "error")(t.Owner_mismatch)
+      ),
+      div(className := "buttons")(
+        button(
+          className := "cancel contrast outline",
+          disabled := m.saving,
+          onClick := (_ => dispatch(Modal.Msg.CloseModal(kind)))
+        )(t.Cancel),
+        button(
+          disabled := !m.valid,
+          aria - "busy" := m.saving.toString,
+          onClick := (_ => dispatch(Msg.Submit))
+        )(if (m.changing) t.Owner_change else if (m.resume.isDefined) t.Owner_continue else t.Owner_set)
+      )
+    )
+  }
+}

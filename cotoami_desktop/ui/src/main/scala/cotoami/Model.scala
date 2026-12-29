@@ -23,6 +23,7 @@ trait Context {
   def time: Time
   def i18n: I18n
   def resourceDir: Option[String]
+  def hasOwnerPassword: Boolean
   def databaseFolder: Option[String]
   def uiState: Option[UiState]
   def repo: Root
@@ -54,6 +55,7 @@ case class Model(
     // Initial data to be loaded in Main.init()
     systemInfo: Option[SystemInfoJson] = None,
     resourceDir: Option[String] = None,
+    hasOwnerPassword: Boolean = false,
     databaseFolder: Option[String] = None, // saved in sessionStorage
     uiState: Option[UiState] = None, // saved in localStorage
 

@@ -13,7 +13,9 @@ import cats.effect.IO
 
 import marubinotto.fui._
 import marubinotto.libs.tauri
-import cotoami.{Into, Msg => AppMsg}
+import cotoami.subparts.Modal
+import cotoami.subparts.modals.ModalSetOwnerPassword
+import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models._
 import cotoami.backend._
 
@@ -528,8 +530,8 @@ object Root {
   }
 
   object Msg {
-    case class Reconnect(serverId: Id[Node], password: String) extends Msg
-    case class Reconnected(result: Either[ErrorJson, ServerNode]) extends Msg
+    case class Reconnect(serverId: Id[Node], password: String, active: Option[Id[Node]]) extends Msg
+    case class Reconnected(active: Option[Id[Node]], result: Either[ErrorJson, ServerNode]) extends Msg
     case class NodeDetailsFetched(result: Either[ErrorJson, NodeDetails])
         extends Msg
     case class UpdatedCotonomaFetched(
@@ -566,19 +568,33 @@ object Root {
     ) extends Msg
   }
 
-  def update(msg: Msg, model: Root): (Root, Cmd[AppMsg]) =
+  def update(msg: Msg, model: Root)(using context: Context): (Root, Cmd[AppMsg]) =
     msg match {
-      case Msg.Reconnect(serverId, password) =>
+      case Msg.Reconnect(_, _, active) if active.isEmpty || active != model.nodes.selfId =>
+        (model, cotoami.error(context.i18n.text.Owner_switched))
+
+      case reconnect @ Msg.Reconnect(_, _, active) if active.exists(model.nodes.isLocal) && !context.hasOwnerPassword =>
+        (model, Modal.open(Modal.SetOwnerPassword(
+          ModalSetOwnerPassword.Model(resume = Some(reconnect.into))
+        )))
+
+      case Msg.Reconnect(serverId, password, active) =>
         (
           model,
-          ServerNodeBackend.edit(serverId, None, Some(password), None).toCmd
-            .map(Msg.Reconnected(_).into)
+          ServerNodeBackend.edit(serverId, None, Some(password), None, active).toCmd
+            .map(Msg.Reconnected(active, _).into)
         )
 
-      case Msg.Reconnected(Right(server)) =>
+      case Msg.Reconnected(active, _) if active != model.nodes.selfId =>
+        (model, Cmd.none)
+
+      case Msg.Reconnected(_, Right(server)) =>
         (model.modify(_.nodes.servers).using(_.updateSpec(server)), Cmd.none)
 
-      case Msg.Reconnected(Left(e)) =>
+      case Msg.Reconnected(_, Left(e)) if e.code == "missing-owner-password" =>
+        (model, cotoami.error(context.i18n.text.Owner_parent))
+
+      case Msg.Reconnected(_, Left(e)) =>
         (model, cotoami.error("Couldn't reconnect to a server.", e))
 
       case Msg.NodeDetailsFetched(Right(details)) =>

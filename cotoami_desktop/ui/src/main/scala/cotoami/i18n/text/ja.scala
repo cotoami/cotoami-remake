@@ -71,12 +71,23 @@ object ja extends Text {
   val Ito_editPin = "ピンを編集"
   val Ito_editIto = "イトを編集"
 
-  val Owner_resetPassword = "オーナーパスワードの更新"
-  val Owner_confirmResetPassword =
-    """
-    既存のパスワードを無効にして、
-    新しいオーナーパスワードを生成してもよろしいですか？
-    """
+  val Owner_title = "オーナーパスワードの設定"
+  val Owner_changeTitle = "オーナーパスワードの変更"
+  val Owner_reason = "リモートノードへの接続パスワードを保護するため、オーナーパスワードを設定する必要があります。"
+  val Owner_copy = "一度設定すると、このデータベースを別の環境にコピーして開く際にも、オーナーパスワードの入力が必要になります。"
+  val Owner_confirm = "オーナーパスワード（確認）"
+  val Owner_show = "表示"
+  val Owner_hide = "非表示"
+  val Owner_unset = "未設定"
+  val Owner_configured = "設定済み"
+  val Owner_set = "設定"
+  val Owner_change = "変更"
+  val Owner_continue = "設定して続行"
+  val Owner_mismatch = "パスワードが一致しません。"
+  val Owner_parent = "操作中の親ノードでオーナーパスワードを設定してから、もう一度お試しください。"
+  val Owner_warning = "オーナーパスワードをキーチェーンに保存できませんでした。"
+  val Owner_reminder = "次回このデータベースを開く際に、オーナーパスワードの入力が必要になります。忘れないように安全な場所に保管してください。"
+  val Owner_switched = "操作中のノードが変わりました。もう一度プレビューしてください。"
 
   val Connection_disabled = "連携OFF"
   val Connection_connecting = "接続中"
@@ -175,13 +186,6 @@ object ja extends Text {
     """
     設定済みのパスワードではログインできませんでした。
     再接続するためには、新しいクライアントパスワードを入力する必要があります。
-    """
-
-  val ModalNewOwnerPassword_title = "新しいオーナーパスワード"
-  val ModalNewOwnerPassword_message =
-    """
-    このパスワードは、データベースファイルを他の環境で開く際に必要になります。
-    念の為、安全な場所に保存して下さい。
     """
 
   val ModalNewClientPassword_title = "新しいクライアントパスワード"

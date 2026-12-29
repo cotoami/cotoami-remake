@@ -31,13 +31,22 @@ pub async fn node_command(
     state: tauri::State<'_, NodeState>,
     operating_as: tauri::State<'_, OperatingAs>,
     command: Command,
+    expected_node: Option<Id<Node>>,
 ) -> Result<String, Error> {
-    debug!("node_command: {command:?}");
+    let parent = operating_as.parent_id();
+    if let Some(expected) = expected_node {
+        if expected != parent.unwrap_or(state.try_get_local_node_id()?) {
+            return Err(Error::new(
+                "node-changed",
+                "The active node changed. Preview again.",
+            ));
+        }
+    }
 
     let mut request = command.into_request();
     request.set_accept(SerializeFormat::Json);
 
-    let response = if let Some(parent_id) = operating_as.parent_id() {
+    let response = if let Some(parent_id) = parent {
         // Send the request to the operating node
         let parent_service = state.parent_services().try_get(&parent_id)?;
         request.operate_as_owner();
@@ -82,9 +91,13 @@ pub async fn operate_as(
     operating_as: tauri::State<'_, OperatingAs>,
     parent_id: Option<Id<Node>>,
 ) -> Result<InitialDataset, Error> {
+    // Do not switch during local password setup or credential persistence.
+    let _guard = db::PASSWORD_LOCK.lock().await;
     // Switch the self node.
     debug!("Switching the self node to {parent_id:?}...");
     operating_as.operate_as(parent_id, state.inner().clone(), app_handle)?;
+
+    drop(_guard);
 
     // Fetch the [InitialDataset] from the new self node.
     db::initial_dataset(&state, &operating_as).await

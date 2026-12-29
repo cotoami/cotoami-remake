@@ -71,12 +71,23 @@ object fr extends Text {
   val Ito_editPin = "Modifier l'Épingle"
   val Ito_editIto = "Modifier l'Ito"
 
-  val Owner_resetPassword = "Réinitialiser le Mot de Passe Propriétaire"
-  val Owner_confirmResetPassword =
-    """
-    Êtes-vous sûr de vouloir générer un nouveau mot de passe propriétaire ? 
-    Cela invalidera le mot de passe actuel.
-    """
+  val Owner_title = "Définir un mot de passe propriétaire"
+  val Owner_changeTitle = "Modifier le mot de passe propriétaire"
+  val Owner_reason = "Le mot de passe propriétaire protège les mots de passe de connexion aux nœuds distants."
+  val Owner_copy = "Il sera aussi nécessaire pour ouvrir une copie de cette base dans un autre environnement."
+  val Owner_confirm = "Confirmer le mot de passe propriétaire"
+  val Owner_show = "Afficher"
+  val Owner_hide = "Masquer"
+  val Owner_unset = "Non défini"
+  val Owner_configured = "Défini"
+  val Owner_set = "Définir"
+  val Owner_change = "Modifier"
+  val Owner_continue = "Définir et continuer"
+  val Owner_mismatch = "Les mots de passe diffèrent."
+  val Owner_parent = "Définissez un mot de passe propriétaire sur le nœud parent actif, puis réessayez."
+  val Owner_warning = "Impossible de sauvegarder le mot de passe propriétaire dans le trousseau du système."
+  val Owner_reminder = "Vous devrez le saisir à la prochaine ouverture. Conservez-le en lieu sûr."
+  val Owner_switched = "Le nœud actif a changé. Relancez l’aperçu."
 
   val Connection_disabled = "non synchronisé"
   val Connection_connecting = "connexion en cours"
@@ -177,14 +188,6 @@ object fr extends Text {
     """
     Échec de la connexion au nœud serveur avec le mot de passe configuré.
     Pour vous reconnecter à ce nœud, veuillez saisir un nouveau mot de passe.
-    """
-
-  val ModalNewOwnerPassword_title = "Nouveau Mot de Passe Propriétaire"
-  val ModalNewOwnerPassword_message =
-    """
-    Stockez ce mot de passe dans un endroit sûr. 
-    Vous en aurez besoin pour ouvrir cette base de données sur un autre ordinateur. 
-    Vous pouvez générer un nouveau mot de passe depuis le profil du nœud à tout moment.
     """
 
   val ModalNewClientPassword_title = "Nouveau Mot de Passe Client"

@@ -71,12 +71,23 @@ object es extends Text {
   val Ito_editPin = "Editar Pin"
   val Ito_editIto = "Editar Ito"
 
-  val Owner_resetPassword = "Restablecer Contraseña del Propietario"
-  val Owner_confirmResetPassword =
-    """
-    ¿Está seguro de que desea generar una nueva contraseña de propietario? 
-    Hacerlo invalidará la contraseña actual.
-    """
+  val Owner_title = "Establecer contraseña del propietario"
+  val Owner_changeTitle = "Cambiar contraseña del propietario"
+  val Owner_reason = "La contraseña del propietario protege las contraseñas de conexión a nodos remotos."
+  val Owner_copy = "También será necesaria para abrir una copia de esta base de datos en otro entorno."
+  val Owner_confirm = "Confirmar contraseña del propietario"
+  val Owner_show = "Mostrar"
+  val Owner_hide = "Ocultar"
+  val Owner_unset = "Sin establecer"
+  val Owner_configured = "Establecida"
+  val Owner_set = "Establecer"
+  val Owner_change = "Cambiar"
+  val Owner_continue = "Establecer y continuar"
+  val Owner_mismatch = "Las contraseñas no coinciden."
+  val Owner_parent = "Establece una contraseña del propietario en el nodo padre activo y vuelve a intentarlo."
+  val Owner_warning = "No se pudo guardar la contraseña del propietario en el almacén de credenciales del sistema."
+  val Owner_reminder = "Tendrás que introducirla la próxima vez que abras esta base. Guárdala en un lugar seguro."
+  val Owner_switched = "El nodo activo cambió. Repite la vista previa."
 
   val Connection_disabled = "no sincronizado"
   val Connection_connecting = "conectando"
@@ -177,14 +188,6 @@ object es extends Text {
     """
     Falló el inicio de sesión en el nodo servidor con la contraseña configurada.
     Para reconectarse a este nodo, por favor ingrese una nueva contraseña.
-    """
-
-  val ModalNewOwnerPassword_title = "Nueva Contraseña del Propietario"
-  val ModalNewOwnerPassword_message =
-    """
-    Guarde esta contraseña en un lugar seguro. 
-    La necesitará para abrir esta base de datos en otra computadora. 
-    Puede generar una nueva contraseña desde el perfil del nodo en cualquier momento.
     """
 
   val ModalNewClientPassword_title = "Nueva Contraseña del Cliente"

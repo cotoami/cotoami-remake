@@ -18,9 +18,10 @@ object ServerJson {
   def addServer(
       url: String,
       password: Option[String],
+      expected: Option[Id[Node]],
       clientRole: Option[String] = None
   ): IO[Either[ErrorJson, ServerJson]] =
-    Commands.send(Commands.AddServer(url, password, clientRole))
+    Commands.send(Commands.AddServer(url, password, clientRole), expected)
 }
 
 object ServerBackend {
@@ -35,9 +36,10 @@ object ServerBackend {
   def addServer(
       url: String,
       password: Option[String],
+      expected: Option[Id[Node]],
       clientRole: Option[String] = None
   ): IO[Either[ErrorJson, Server]] =
-    ServerJson.addServer(url, password, clientRole)
+    ServerJson.addServer(url, password, expected, clientRole)
       .map(_.map(toModel))
 }
 
@@ -54,9 +56,10 @@ object ServerNodeJson {
       id: Id[Node],
       disabled: Option[Boolean],
       password: Option[String],
-      url: Option[String]
+      url: Option[String],
+      expected: Option[Id[Node]] = None
   ): IO[Either[ErrorJson, ServerNodeJson]] =
-    Commands.send(Commands.EditServer(id, disabled, password, url))
+    Commands.send(Commands.EditServer(id, disabled, password, url), expected)
 }
 
 object ServerNodeBackend {
@@ -72,9 +75,10 @@ object ServerNodeBackend {
       id: Id[Node],
       disabled: Option[Boolean],
       password: Option[String],
-      url: Option[String]
+      url: Option[String],
+      expected: Option[Id[Node]] = None
   ): IO[Either[ErrorJson, ServerNode]] =
-    ServerNodeJson.edit(id, disabled, password, url).map(_.map(toModel))
+    ServerNodeJson.edit(id, disabled, password, url, expected).map(_.map(toModel))
 }
 
 @js.native

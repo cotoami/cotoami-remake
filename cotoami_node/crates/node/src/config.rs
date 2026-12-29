@@ -9,7 +9,7 @@ use validator::Validate;
 // NodeConfig
 /////////////////////////////////////////////////////////////////////////////
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Validate)]
+#[derive(derive_more::Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Validate)]
 pub struct NodeConfig {
     /// `COTOAMI_DB_DIR`
     pub db_dir: Option<String>,
@@ -23,7 +23,7 @@ pub struct NodeConfig {
     /// `COTOAMI_OWNER_PASSWORD`
     ///
     /// An owner password is required if you want the local node to be launched as a server or
-    /// to connect to other server nodes.
+    /// to save connection passwords.
     ///
     /// This value will be used:
     ///
@@ -32,6 +32,7 @@ pub struct NodeConfig {
     /// 2. to authenticate an owner who is about to create a [crate::state::NodeState].
     /// 3. to authenticate remote clients as owners.
     /// 4. as a master password to encrypt other passwords.
+    #[debug(skip)]
     pub owner_password: Option<String>,
 
     /// `COTOAMI_OWNER_REMOTE_NODE_ID`
@@ -46,6 +47,7 @@ pub struct NodeConfig {
     pub owner_remote_node_id: Option<Id<Node>>,
 
     /// `COTOAMI_OWNER_REMOTE_NODE_PASSWORD`
+    #[debug(skip)]
     pub owner_remote_node_password: Option<String>,
 
     /// `COTOAMI_SESSION_MINUTES`

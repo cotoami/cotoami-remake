@@ -72,7 +72,7 @@
     "allow-validate-database-folder",
     "allow-create-database",
     "allow-open-database",
-    "allow-new-owner-password",
+    "allow-set-owner-password",
     "allow-connect-to-servers"
   ]
 }

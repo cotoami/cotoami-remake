@@ -7,7 +7,7 @@ import scala.scalajs.js
 import java.time.Instant
 
 import marubinotto.facade.Nullable
-import cotoami.models.{ChildNode, Coto, Cotonoma, Node}
+import cotoami.models.{ChildNode, Coto, Cotonoma, Id, Node}
 
 case class SessionToken(json: SessionTokenJson) {
   def token: String = json.token
@@ -42,9 +42,10 @@ object ClientNodeSession {
 
   def logIntoServer(
       url: String,
-      password: Option[String]
+      password: Option[String],
+      expected: Option[Id[Node]]
   ): IO[Either[ErrorJson, ClientNodeSession]] =
-    ClientNodeSessionJson.logIntoServer(url, password)
+    ClientNodeSessionJson.logIntoServer(url, password, expected)
       .flatMap(_.traverse(ClientNodeSession.decode))
 }
 
@@ -60,7 +61,8 @@ trait ClientNodeSessionJson extends js.Object {
 object ClientNodeSessionJson {
   def logIntoServer(
       url: String,
-      password: Option[String]
+      password: Option[String],
+      expected: Option[Id[Node]]
   ): IO[Either[ErrorJson, ClientNodeSessionJson]] =
-    Commands.send(Commands.TryLogIntoServer(url, password))
+    Commands.send(Commands.TryLogIntoServer(url, password), expected)
 }

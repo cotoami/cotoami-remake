@@ -31,7 +31,7 @@ import cotoami.subparts.modeless.ModelessGeomap
 import cotoami.subparts.modeless.ModelessNewCoto
 import cotoami.subparts.modeless.ModelessNodeProfile
 import cotoami.subparts.modeless.ModelessSubcoto
-import cotoami.subparts.modals.ModalAppUpdate
+import cotoami.subparts.modals.{ModalAppUpdate, ModalSetOwnerPassword, ModalWelcome}
 
 object Main {
 
@@ -87,9 +87,13 @@ object Main {
         ) ++
         DatabaseFolder.restore.flatMap {
           case Some(folder) =>
-            DatabaseInfo.openDatabase(folder).map(
-              Msg.DatabaseOpened.apply
-            )
+            DatabaseInfo.openDatabase(folder).map {
+              case Left(e) if e.code == "invalid-owner-password" =>
+                val (welcome, init) = Modal.Welcome()
+                val prompt = ModalWelcome.Msg.DatabaseOpened(folder, Left(e))
+                Modal.Msg.OpenModal(welcome, init ++ Browser.send(prompt.into)).into
+              case result => Msg.DatabaseOpened(result)
+            }
           case None => IO.pure(Modal.Msg.OpenModal(Modal.Welcome()).into)
         }.toCmd ++
         flowInputCmd ++
@@ -164,6 +168,7 @@ object Main {
       case Msg.SetDatabaseInfo(info) =>
         model
           .modify(_.databaseFolder).setTo(Some(info.folder))
+          .modify(_.hasOwnerPassword).setTo(info.hasOwnerPassword)
           .modify(_.repo).setTo(Root(info.initialDataset, info.localNodeId))
           .info("Database opened.", Some(info.folder))
           .pipe(model => applyUrlChange(model.url, model))
@@ -173,11 +178,9 @@ object Main {
               DatabaseFolder.save(info.folder) ++
                 connectToServers ++
                 Root.fetchOthersLastPostedAt ++
-                info.newOwnerPassword
-                  .map(password =>
-                    Modal.open(Modal.NewPassword.forOwner(password))
-                  )
-                  .getOrElse(Cmd.none)
+                (if (info.credentialWarning)
+                   Modal.open(Modal.SetOwnerPassword(ModalSetOwnerPassword.Model(warning = true)))
+                 else Cmd.none)
                 ++ cmd
             )
           }

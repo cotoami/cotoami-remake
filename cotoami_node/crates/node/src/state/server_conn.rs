@@ -79,9 +79,20 @@ impl ServerConnection {
         let mut http_client = HttpClient::new(&self.server.url_prefix)?;
 
         // Attempt to log into the server node
-        let password = self
-            .server
-            .password(self.node_state.read_config().try_get_owner_password()?)?;
+        let password = if self.server.encrypted_password.is_some() {
+            // The cached ciphertext predates any owner password changes.
+            let state = self.node_state.clone();
+            let id = self.server.node_id;
+            tokio::task::spawn_blocking(move || {
+                let mut ds = state.db().new_session()?;
+                let config = state.read_config();
+                let server = ds.try_get_server_node(&id, &state.local_node_as_operator()?)?;
+                server.password(config.try_get_owner_password()?)
+            })
+            .await??
+        } else {
+            None
+        };
         let session = http_client
             .create_client_node_session(CreateClientNodeSession {
                 password,

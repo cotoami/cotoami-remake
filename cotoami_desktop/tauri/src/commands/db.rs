@@ -7,13 +7,70 @@ use std::{
 use cotoami_db::prelude::*;
 use cotoami_node::prelude::*;
 use tauri::Manager;
-use tracing::debug;
+use tauri_plugin_dialog::DialogExt;
 
 use self::recent::RecentDatabases;
 use crate::{
     commands::{error::Error, OperatingAs},
     config::Configs,
+    credentials::{candidates, Candidate, Store, SystemStore},
+    message::MessageSink,
 };
+
+pub(super) static PASSWORD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+pub fn migrate_settings(app: &tauri::AppHandle) {
+    let handle = app.clone();
+    let result = std::thread::spawn(move || -> anyhow::Result<()> {
+        let mut configs = Configs::load(&handle)?;
+        if configs.pending() {
+            configs.migrate(&SystemStore, None);
+            configs.save(&handle)?;
+        }
+        Ok(())
+    })
+    .join();
+    if !matches!(result, Ok(Ok(()))) {
+        let message = if sys_locale::get_locale().is_some_and(|locale| locale.starts_with("ja")) {
+            "キーチェーンへの移行が完了していません。configs.toml にパスワードが平文で残っている可能性があります。次回起動時に再試行します。"
+        } else {
+            "Credential migration is incomplete. Plaintext passwords may remain in configs.toml. Migration will retry on the next launch."
+        };
+        app.dialog().message(message).show(|_| {});
+    }
+}
+
+fn save_settings(app: &tauri::AppHandle, configs: &Configs) {
+    if !configs.pending() {
+        if configs.save(app).is_err() {
+            app.error("Cannot save configs.toml.", None::<String>);
+        } else {
+            app.info("Configuration updated.", None::<String>);
+        }
+    }
+}
+
+async fn persist_authenticated(
+    app: tauri::AppHandle,
+    id: Id<Node>,
+    password: String,
+    write: bool,
+) -> bool {
+    tokio::task::spawn_blocking(move || {
+        if write && SystemStore.save(id, &password).is_err() {
+            return false;
+        }
+        if let Ok(mut configs) = Configs::load(&app) {
+            if configs.pending() {
+                configs.migrate(&SystemStore, Some((id, &password)));
+                save_settings(&app, &configs);
+            }
+        }
+        true
+    })
+    .await
+    .unwrap_or(false)
+}
 
 pub(crate) mod recent;
 
@@ -22,7 +79,8 @@ pub struct DatabaseInfo {
     folder: String,
     local_node_id: Id<Node>,
     initial_dataset: InitialDataset, // could be from a remote node
-    new_owner_password: Option<String>,
+    has_owner_password: bool,
+    credential_warning: bool,
 }
 
 impl DatabaseInfo {
@@ -30,13 +88,19 @@ impl DatabaseInfo {
         folder: String,
         node_state: &NodeState,
         operating_as: &OperatingAs,
-        new_owner_password: Option<String>,
+        credential_warning: bool,
     ) -> Result<Self, Error> {
         Ok(Self {
             folder,
             local_node_id: node_state.try_get_local_node_id()?,
             initial_dataset: initial_dataset(node_state, operating_as).await?,
-            new_owner_password,
+            has_owner_password: node_state
+                .db()
+                .globals()
+                .try_get_local_node()?
+                .as_principal()
+                .has_password(),
+            credential_warning,
         })
     }
 
@@ -117,30 +181,26 @@ pub async fn create_database(
     let folder = normalize_path(path)?;
 
     // Create a new config.
-    let new_owner_password = cotoami_db::generate_secret(None);
-    let mut node_config = NodeConfig::new_standalone(Some(folder.clone()), Some(database_name));
-    node_config.owner_password = Some(new_owner_password.clone());
+    let _guard = PASSWORD_LOCK.lock().await;
+    if app_handle.try_state::<NodeState>().is_some() {
+        return Err(Error::system_error("Another database is already open."));
+    }
+    let mut configs = Configs::load(&app_handle)?;
+    let node_config = NodeConfig::new_standalone(Some(folder.clone()), Some(database_name));
 
     // Create a node state with the config.
     let node_state = NodeState::new(node_config.clone()).await?;
 
     // Save the config.
-    let mut configs = Configs::load(&app_handle);
     configs.insert(node_state.try_get_local_node_id()?, node_config);
-    configs.save(&app_handle);
+    save_settings(&app_handle, &configs);
 
     // Operating as the local node.
     let operating_as = OperatingAs::default();
     operating_as.operate_as_local(node_state.clone(), app_handle.clone())?;
 
     // DatabaseInfo
-    let db_info = DatabaseInfo::new(
-        folder.clone(),
-        &node_state,
-        &operating_as,
-        Some(new_owner_password),
-    )
-    .await?;
+    let db_info = DatabaseInfo::new(folder.clone(), &node_state, &operating_as, false).await?;
     RecentDatabases::update(&app_handle, folder, db_info.local_node());
 
     // Store the states.
@@ -156,74 +216,76 @@ pub async fn open_database(
     database_folder: String,
     owner_password: Option<String>,
 ) -> Result<DatabaseInfo, Error> {
-    // Read node infro from the given folder.
+    // Read node info from the given folder.
     let folder = normalize_path(&database_folder)?;
-    validate_database_folder(&folder)?;
-    let Some((node, require_password)) = Database::try_read_node_info(&folder)? else {
-        unreachable!(); // Since the database folder has been vailidated.
-    };
-
-    // Load or create a config.
-    let mut new_owner_password = None;
-    let mut configs = Configs::load(&app_handle);
-
-    let node_config = if let Some(config) = configs.get_mut(&node.uuid) {
-        config.db_dir = Some(folder.clone());
-
-        // Although the config `node_name` has an effect only in database creation,
-        // update it to the actual name to avoid confusion.
-        config.node_name = Some(node.name.clone());
-
-        // Override the owner password with the given one
-        if let Some(password) = owner_password {
-            config.owner_password = Some(password);
+    let _guard = PASSWORD_LOCK.lock().await;
+    let (node, require_password) = Database::try_read_node_info(&folder)?
+        .filter(|(node, _)| node.has_root_cotonoma())
+        .ok_or_else(|| {
+            Error::new(
+                "invalid-database-folder",
+                "No valid database in this folder.",
+            )
+        })?;
+    let mut credential_warning = false;
+    let node_state = if let Some(state) = app_handle.try_state::<NodeState>() {
+        if state.try_get_local_node_id()? != node.uuid
+            || state.read_config().db_dir.as_deref() != Some(&folder)
+        {
+            return Err(Error::system_error("Another database is already open."));
         }
-
-        config.clone()
+        state.inner().clone()
     } else {
-        let mut config = NodeConfig::new_standalone(Some(folder.clone()), Some(node.name.clone()));
-        if require_password {
-            if let Some(password) = owner_password {
-                // Set the given password to authenticate
-                config.owner_password = Some(password);
-            } else {
-                // Missing password
-                return Err(Error::invalid_owner_password(node));
-            }
-        } else {
-            // Configure a new owner password
-            new_owner_password = Some(cotoami_db::generate_secret(None));
-            config.owner_password = new_owner_password.clone();
-        }
+        let mut configs = Configs::load(&app_handle)?;
+        let mut config = configs.config(node.uuid);
+        config.db_dir = Some(folder.clone());
+        config.node_name = Some(node.name.clone());
         configs.insert(node.uuid, config.clone());
-        config
-    };
 
-    configs.save(&app_handle);
+        let id = node.uuid;
+        let legacy = configs.legacy(id);
+        let choices = tokio::task::spawn_blocking(move || {
+            candidates(require_password, owner_password, legacy, || {
+                SystemStore.read(id)
+            })
+        })
+        .await
+        .map_err(|_| Error::system_error("Credential worker unavailable."))?;
 
-    // Reuse an existing state (on reloading) or create a new one.
-    // TODO: Support opening another database. Currently, it will reuse an existing
-    //       state whatever database it belongs to.
-    let node_state = match app_handle.try_state::<NodeState>() {
-        Some(state) => state.inner().clone(),
-        None => {
-            let node_state = match NodeState::new(node_config).await {
-                Ok(node_state) => node_state,
-                Err(error) => match error.downcast_ref::<NodeError>() {
-                    Some(NodeError::OwnerAuthenticationFailed) => {
-                        return Err(Error::invalid_owner_password(node))
+        let mut authenticated = None;
+        for candidate in choices {
+            config.owner_password = candidate.password();
+            match NodeState::new(config.clone()).await {
+                Ok(state) => {
+                    save_settings(&app_handle, &configs);
+                    let write = matches!(candidate, Candidate::Entered(_) | Candidate::Legacy(_));
+                    if let Some(password) =
+                        config.owner_password.filter(|_| write || configs.pending())
+                    {
+                        let stored =
+                            persist_authenticated(app_handle.clone(), id, password, write).await;
+                        // Pending generated passwords remain recoverable from the legacy file.
+                        credential_warning = !stored && matches!(candidate, Candidate::Entered(_));
                     }
-                    _ => return Err(error.into()),
-                },
-            };
-
-            // Update RecentDatabases
-            let local_node = node_state.local_node().await?;
-            RecentDatabases::update(&app_handle, folder.clone(), &local_node);
-
-            app_handle.manage(node_state.clone());
-            node_state
+                    authenticated = Some(state);
+                    break;
+                }
+                Err(e)
+                    if matches!(
+                        e.downcast_ref::<NodeError>(),
+                        Some(NodeError::OwnerAuthenticationFailed)
+                    ) =>
+                {
+                    tracing::debug!("Owner password rejected");
+                }
+                Err(e) => return Err(e.into()),
+            }
         }
+        let state = authenticated.ok_or_else(|| Error::invalid_owner_password(node))?;
+        let local_node = state.local_node().await?;
+        RecentDatabases::update(&app_handle, folder.clone(), &local_node);
+        app_handle.manage(state.clone());
+        state
     };
 
     // Init OperatingAs
@@ -238,7 +300,7 @@ pub async fn open_database(
         folder.clone(),
         &node_state,
         &app_handle.state::<OperatingAs>(),
-        new_owner_password,
+        credential_warning,
     )
     .await?;
 
@@ -254,40 +316,26 @@ fn normalize_path<P: AsRef<Path>>(path: P) -> Result<String, Error> {
 }
 
 #[tauri::command]
-pub async fn new_owner_password(
+pub async fn set_owner_password(
     app_handle: tauri::AppHandle,
     state: tauri::State<'_, NodeState>,
-) -> Result<String, Error> {
-    debug!("Generating a new owner password...");
-    let node_state = state.inner();
-    let local_node = node_state.db().globals().try_get_local_node()?;
-
-    // Load the local node config
-    let mut configs = Configs::load(&app_handle);
-    let Some(config) = configs.get_mut(&local_node.node_id) else {
-        return Err(Error::system_error("Local node config not found."));
-    };
-
-    // Generate a new owner password
-    let new_password = if local_node.as_principal().has_password() {
-        let Some(ref current_password) = config.owner_password else {
-            return Err(Error::system_error(
-                "Current owner password is missing in config",
-            ));
-        };
-        state
-            .generate_owner_password(Some(current_password.clone()))
-            .await?
+    operating_as: tauri::State<'_, OperatingAs>,
+    password: String,
+    changing: bool,
+) -> Result<bool, Error> {
+    let _guard = PASSWORD_LOCK.lock().await;
+    if operating_as.operating_remote() {
+        return Err(Error::new(
+            "operating-remote",
+            "Cannot set a parent node's owner password.",
+        ));
+    }
+    let id = state.try_get_local_node_id()?;
+    let current = if changing {
+        Some(state.read_config().try_get_owner_password()?.to_owned())
     } else {
-        // As in `create_database` and `open_database`, this app will set an
-        // auto-genereated owner password during startup. So this code won't be
-        // executed unless there's some illegal state.
-        state.generate_owner_password(None).await?
+        None
     };
-
-    // Save the password in the config
-    config.owner_password = Some(new_password.clone());
-    configs.save(&app_handle);
-
-    Ok(new_password)
+    state.set_owner_password(password.clone(), current).await?;
+    Ok(persist_authenticated(app_handle, id, password, true).await)
 }

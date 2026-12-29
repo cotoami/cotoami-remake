@@ -71,12 +71,23 @@ object zh_cn extends Text {
   val Ito_editPin = "编辑固定"
   val Ito_editIto = "编辑 Ito"
 
-  val Owner_resetPassword = "重置所有者密码"
-  val Owner_confirmResetPassword =
-    """
-    您确定要生成新的所有者密码吗？ 
-    这样做将使当前密码失效。
-    """
+  val Owner_title = "设置所有者密码"
+  val Owner_changeTitle = "更改所有者密码"
+  val Owner_reason = "请设置所有者密码，以保护连接远程节点的密码。"
+  val Owner_copy = "设置后，在其他环境中打开此数据库的副本时也需要输入该密码。"
+  val Owner_confirm = "确认所有者密码"
+  val Owner_show = "显示"
+  val Owner_hide = "隐藏"
+  val Owner_unset = "未设置"
+  val Owner_configured = "已设置"
+  val Owner_set = "设置"
+  val Owner_change = "更改"
+  val Owner_continue = "设置并继续"
+  val Owner_mismatch = "密码不一致。"
+  val Owner_parent = "请在当前操作的父节点上设置所有者密码，然后重试。"
+  val Owner_warning = "无法将所有者密码保存到系统凭据存储中。"
+  val Owner_reminder = "下次打开此数据库时需要输入该密码，请妥善保管。"
+  val Owner_switched = "当前节点已更改，请重新预览。"
 
   val Connection_disabled = "未同步"
   val Connection_connecting = "连接中"
@@ -175,14 +186,6 @@ object zh_cn extends Text {
     """
     使用配置的密码登录服务器节点失败。
     要重新连接到此节点，请输入新密码。
-    """
-
-  val ModalNewOwnerPassword_title = "新所有者密码"
-  val ModalNewOwnerPassword_message =
-    """
-    请将此密码保存在安全的地方。 
-    您需要它在另一台计算机上打开此数据库。 
-    您可以随时从节点配置文件生成新密码。
     """
 
   val ModalNewClientPassword_title = "新客户端密码"

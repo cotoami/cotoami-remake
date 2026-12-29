@@ -71,12 +71,23 @@ object zh_tw extends Text {
   val Ito_editPin = "編輯固定"
   val Ito_editIto = "編輯 Ito"
 
-  val Owner_resetPassword = "重設擁有者密碼"
-  val Owner_confirmResetPassword =
-    """
-    您確定要產生新的擁有者密碼嗎？ 
-    這樣做將使目前密碼失效。
-    """
+  val Owner_title = "設定擁有者密碼"
+  val Owner_changeTitle = "變更擁有者密碼"
+  val Owner_reason = "請設定擁有者密碼，以保護連線至遠端節點的密碼。"
+  val Owner_copy = "設定後，在其他環境開啟此資料庫的副本時也需要輸入此密碼。"
+  val Owner_confirm = "確認擁有者密碼"
+  val Owner_show = "顯示"
+  val Owner_hide = "隱藏"
+  val Owner_unset = "未設定"
+  val Owner_configured = "已設定"
+  val Owner_set = "設定"
+  val Owner_change = "變更"
+  val Owner_continue = "設定並繼續"
+  val Owner_mismatch = "密碼不相符。"
+  val Owner_parent = "請在目前操作的父節點設定擁有者密碼，然後重試。"
+  val Owner_warning = "無法將擁有者密碼儲存至系統認證存放區。"
+  val Owner_reminder = "下次開啟此資料庫時需要輸入此密碼，請妥善保管。"
+  val Owner_switched = "目前節點已變更，請重新預覽。"
 
   val Connection_disabled = "未同步"
   val Connection_connecting = "連接中"
@@ -175,14 +186,6 @@ object zh_tw extends Text {
     """
     使用設定的密碼登入伺服器節點失敗。
     要重新連接到此節點，請輸入新密碼。
-    """
-
-  val ModalNewOwnerPassword_title = "新擁有者密碼"
-  val ModalNewOwnerPassword_message =
-    """
-    請將此密碼儲存在安全的地方。 
-    您需要它在另一台電腦上開啟此資料庫。 
-    您可以隨時從節點設定檔產生新密碼。
     """
 
   val ModalNewClientPassword_title = "新客戶端密碼"

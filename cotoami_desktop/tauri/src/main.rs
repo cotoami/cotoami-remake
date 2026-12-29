@@ -6,7 +6,8 @@
 use cotoami_desktop::commands;
 use log::LevelFilter;
 #[cfg(target_os = "macos")]
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
+use tauri::Manager;
 use tauri_plugin_log::{Target, TargetKind};
 use tauri_plugin_window_state::StateFlags;
 
@@ -36,6 +37,7 @@ fn main() {
                 .build(),
         )
         .setup(|app| {
+            commands::db::migrate_settings(app.handle());
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -80,12 +82,17 @@ fn main() {
             commands::db::validate_database_folder,
             commands::db::create_database,
             commands::db::open_database,
-            commands::db::new_owner_password,
+            commands::db::set_owner_password,
             commands::conn::connect_to_servers
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|app, event| match event {
+            tauri::RunEvent::Exit => {
+                if let Some(state) = app.try_state::<cotoami_node::prelude::NodeState>() {
+                    state.config().write().owner_password = None;
+                }
+            }
             // Handle clicking on the dock icon on macOS.
             // https://github.com/tauri-apps/tauri/issues/3084#issuecomment-2938951372
             #[cfg(target_os = "macos")]

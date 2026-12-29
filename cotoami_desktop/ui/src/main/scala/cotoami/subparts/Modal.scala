@@ -94,6 +94,7 @@ object Modal {
       )
   }
 
+  case class SetOwnerPassword(model: ModalSetOwnerPassword.Model) extends Modal
   case class NewPassword(model: ModalNewPassword.Model) extends Modal
   object NewPassword {
     def apply(
@@ -104,16 +105,6 @@ object Modal {
     ): NewPassword =
       NewPassword(
         ModalNewPassword.Model(title, message, principalNode, password)
-      )
-
-    def forOwner(password: String)(using
-        context: Context
-    ): NewPassword =
-      NewPassword(
-        context.i18n.text.ModalNewOwnerPassword_title,
-        context.i18n.text.ModalNewOwnerPassword_message,
-        context.repo.nodes.self,
-        password
       )
 
     def forClient(node: Node, password: String)(using
@@ -203,6 +194,7 @@ object Modal {
     case class ConfirmMsg(msg: ModalConfirm.Msg) extends Msg
     case class WelcomeMsg(msg: ModalWelcome.Msg) extends Msg
     case class AppUpdateMsg(msg: ModalAppUpdate.Msg) extends Msg
+    case class SetOwnerPasswordMsg(msg: ModalSetOwnerPassword.Msg) extends Msg
     case class InputPasswordMsg(msg: ModalInputPassword.Msg) extends Msg
     case class PromoteMsg(msg: ModalPromote.Msg) extends Msg
     case class EditItoMsg(msg: ModalEditIto.Msg) extends Msg
@@ -231,6 +223,15 @@ object Modal {
   ): (AppModel, Cmd[AppMsg]) = {
     val stack = model.modalStack
     (msg match {
+      case Msg.SetOwnerPasswordMsg(submsg) =>
+        stack.get[SetOwnerPassword].map(m => ModalSetOwnerPassword.update(submsg, m.model, model))
+
+      case Msg.OpenModal(_: SetOwnerPassword, _) if stack.opened[SetOwnerPassword] =>
+        Some((model, Cmd.none))
+
+      case Msg.CloseModal(t) if t == classOf[SetOwnerPassword] && stack.get[SetOwnerPassword].exists(_.model.busy) =>
+        Some((model, Cmd.none))
+
       case Msg.OpenModal(modal, cmd) =>
         Some((model.modify(_.modalStack).using(_.open(modal)), cmd))
 
@@ -428,6 +429,7 @@ object Modal {
 
       case InputPassword(modal) => Some(ModalInputPassword(modal))
 
+      case SetOwnerPassword(modal) => Some(ModalSetOwnerPassword(modal))
       case NewPassword(modal) => Some(ModalNewPassword(modal))
 
       case Promote(modal) => Some(ModalPromote(modal))

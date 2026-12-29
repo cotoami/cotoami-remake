@@ -9,7 +9,7 @@ import marubinotto.fui.Cmd
 import marubinotto.Validation
 
 import cotoami.{Context, Into, Msg => AppMsg}
-import cotoami.models.{Node, Server, ServerNode}
+import cotoami.models.{Id, Node, Server, ServerNode}
 import cotoami.backend.{ClientNodeSession, ErrorJson, ServerBackend}
 import cotoami.repository.{Nodes, Root}
 import cotoami.subparts.forms.fieldInput
@@ -27,6 +27,7 @@ object ModalIncorporate {
       nodeUrlInput: String = "",
       passwordInput: String = "",
       // connect
+      previewAs: Option[Id[Node]] = None,
       connecting: Boolean = false,
       nodeSession: Option[ClientNodeSession] = None,
       // incorporate
@@ -45,10 +46,10 @@ object ModalIncorporate {
 
     def readyToConnect: Boolean = !connecting && validateNodeUrl.validated
 
-    def connect: (Model, Cmd.One[AppMsg]) =
+    def connect(active: Option[Id[Node]]): (Model, Cmd.One[AppMsg]) =
       (
-        copy(connecting = true, error = None),
-        ClientNodeSession.logIntoServer(nodeUrl, password).toCmd
+        copy(previewAs = active, connecting = true, error = None),
+        ClientNodeSession.logIntoServer(nodeUrl, password, active).toCmd
           .map(Msg.Connected(_).into)
       )
 
@@ -57,7 +58,7 @@ object ModalIncorporate {
     def incorporate: (Model, Cmd.One[AppMsg]) =
       (
         copy(incorporating = true, error = None),
-        ServerBackend.addServer(nodeUrl, password).toCmd
+        ServerBackend.addServer(nodeUrl, password, previewAs).toCmd
           .map(Msg.Incorporated(_).into)
       )
 
@@ -104,10 +105,15 @@ object ModalIncorporate {
       case Msg.PasswordInput(password) =>
         default.copy(_1 = model.copy(passwordInput = password))
 
+      case Msg.Connect if nodes.selfId.isEmpty || !model.readyToConnect => default
+
       case Msg.Connect =>
-        model.connect.pipe { case (model, cmd) =>
+        model.connect(nodes.selfId).pipe { case (model, cmd) =>
           default.copy(_1 = model, _3 = cmd)
         }
+
+      case Msg.Connected(_) if model.previewAs != nodes.selfId =>
+        default.copy(_1 = model.cancel.copy(error = Some(context.i18n.text.Owner_switched)))
 
       case Msg.Connected(Right(session)) => {
         if (nodes.servers.contains(session.server.id))
@@ -138,10 +144,24 @@ object ModalIncorporate {
 
       case Msg.Cancel => default.copy(_1 = model.cancel)
 
+      case Msg.Incorporate if !model.readyToIncorporate || model.nodeSession.isEmpty => default
+
+      case Msg.Incorporate if nodes.selfId.isEmpty || nodes.selfId != model.previewAs =>
+        default.copy(_1 = model.cancel.copy(error = Some(context.i18n.text.Owner_switched)))
+
+      case Msg.Incorporate if model.password.nonEmpty &&
+          nodes.selfId.exists(nodes.isLocal) && !context.hasOwnerPassword =>
+        default.copy(_3 = Modal.open(Modal.SetOwnerPassword(
+          ModalSetOwnerPassword.Model(resume = Some(Msg.Incorporate.into))
+        )))
+
       case Msg.Incorporate =>
         model.incorporate.pipe { case (model, cmd) =>
           default.copy(_1 = model, _3 = cmd)
         }
+
+      case Msg.Incorporated(_) if model.previewAs != nodes.selfId =>
+        default.copy(_1 = model.cancel.copy(incorporating = false, error = Some(context.i18n.text.Owner_switched)))
 
       case Msg.Incorporated(Right(server)) =>
         default.copy(
@@ -153,13 +173,19 @@ object ModalIncorporate {
           )
         )
 
+      case Msg.Incorporated(Left(e)) if e.code == "node-changed" =>
+        default.copy(_1 = model.cancel.copy(
+          incorporating = false,
+          error = Some(context.i18n.text.Owner_switched)
+        ))
+
       case Msg.Incorporated(Left(e)) =>
         default.copy(
           _1 = model.copy(
             incorporating = false,
-            error = Some(e.default_message)
-          ),
-          _3 = cotoami.error("Node incorporating error.", e)
+            error = Some(if (e.code == "missing-owner-password" && !nodes.selfId.exists(nodes.isLocal))
+              context.i18n.text.Owner_parent else e.default_message)
+          )
         )
     }
   }
@@ -195,6 +221,7 @@ object ModalIncorporate {
           name = context.i18n.text.ModalIncorporate_nodeUrl,
           classes = "field-node-url",
           inputPlaceholder = Some("https://example.com"),
+          readOnly = model.connecting,
           inputValue = model.nodeUrlInput,
           inputErrors = Some(model.validateNodeUrl),
           onInput = (input => dispatch(Msg.NodeUrlInput(input)))
@@ -203,6 +230,7 @@ object ModalIncorporate {
         fieldInput(
           name = context.i18n.text.Password,
           inputType = "password",
+          readOnly = model.connecting,
           inputValue = model.passwordInput,
           onInput = (input => dispatch(Msg.PasswordInput(input)))
         ),
@@ -210,7 +238,7 @@ object ModalIncorporate {
         div(className := "buttons")(
           button(
             `type` := "submit",
-            disabled := !model.readyToConnect,
+            disabled := (!model.readyToConnect || context.repo.nodes.selfId.isEmpty),
             aria - "busy" := model.connecting.toString(),
             onClick := (e => {
               e.preventDefault()
@@ -240,11 +268,12 @@ object ModalIncorporate {
         button(
           `type` := "button",
           className := "cancel contrast outline",
+          disabled := model.incorporating,
           onClick := (_ => dispatch(Msg.Cancel))
         )(context.i18n.text.Cancel),
         button(
           `type` := "button",
-          disabled := !model.readyToIncorporate,
+          disabled := (!model.readyToIncorporate || context.repo.nodes.selfId.isEmpty),
           aria - "busy" := model.incorporating.toString(),
           onClick := (_ => dispatch(Msg.Incorporate))
         )(context.i18n.text.ModalIncorporate_incorporate)

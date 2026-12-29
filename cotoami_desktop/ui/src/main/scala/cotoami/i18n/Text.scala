@@ -61,8 +61,23 @@ trait Text {
   val Ito_editPin: String
   val Ito_editIto: String
 
-  val Owner_resetPassword: String
-  val Owner_confirmResetPassword: String
+  val Owner_title: String
+  val Owner_changeTitle: String
+  val Owner_reason: String
+  val Owner_copy: String
+  val Owner_confirm: String
+  val Owner_show: String
+  val Owner_hide: String
+  val Owner_unset: String
+  val Owner_configured: String
+  val Owner_set: String
+  val Owner_change: String
+  val Owner_continue: String
+  val Owner_mismatch: String
+  val Owner_parent: String
+  val Owner_warning: String
+  val Owner_reminder: String
+  val Owner_switched: String
 
   val Connection_disabled: String
   val Connection_connecting: String
@@ -140,9 +155,6 @@ trait Text {
 
   val ModalInputClientPassword_title: String
   val ModalInputClientPassword_message: String
-
-  val ModalNewOwnerPassword_title: String
-  val ModalNewOwnerPassword_message: String
 
   val ModalNewClientPassword_title: String
   val ModalNewClientPassword_message: String

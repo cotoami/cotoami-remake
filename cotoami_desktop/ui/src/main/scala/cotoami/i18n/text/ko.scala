@@ -71,12 +71,23 @@ object ko extends Text {
   val Ito_editPin = "핀 편집"
   val Ito_editIto = "Ito 편집"
 
-  val Owner_resetPassword = "소유자 비밀번호 재설정"
-  val Owner_confirmResetPassword =
-    """
-    새로운 소유자 비밀번호를 생성하시겠습니까? 
-    이렇게 하면 현재 비밀번호가 무효화됩니다.
-    """
+  val Owner_title = "소유자 비밀번호 설정"
+  val Owner_changeTitle = "소유자 비밀번호 변경"
+  val Owner_reason = "원격 노드 연결 비밀번호를 보호하려면 소유자 비밀번호를 설정하세요."
+  val Owner_copy = "다른 환경에서 데이터베이스 사본을 열 때도 필요합니다."
+  val Owner_confirm = "소유자 비밀번호 확인"
+  val Owner_show = "표시"
+  val Owner_hide = "숨기기"
+  val Owner_unset = "미설정"
+  val Owner_configured = "설정됨"
+  val Owner_set = "설정"
+  val Owner_change = "변경"
+  val Owner_continue = "설정 후 계속"
+  val Owner_mismatch = "비밀번호가 일치하지 않습니다."
+  val Owner_parent = "현재 사용 중인 부모 노드에 소유자 비밀번호를 설정한 뒤 다시 시도하세요."
+  val Owner_warning = "시스템 자격 증명 저장소에 소유자 비밀번호를 저장하지 못했습니다."
+  val Owner_reminder = "다음에 데이터베이스를 열 때 입력해야 합니다. 안전하게 보관하세요."
+  val Owner_switched = "활성 노드가 변경되었습니다. 다시 미리 보세요."
 
   val Connection_disabled = "동기화되지 않음"
   val Connection_connecting = "연결 중"
@@ -175,14 +186,6 @@ object ko extends Text {
     """
     구성된 비밀번호로 서버 노드에 로그인하지 못했습니다.
     이 노드에 다시 연결하려면 새 비밀번호를 입력하세요.
-    """
-
-  val ModalNewOwnerPassword_title = "새 소유자 비밀번호"
-  val ModalNewOwnerPassword_message =
-    """
-    이 비밀번호를 안전한 곳에 저장하세요. 
-    다른 컴퓨터에서 이 데이터베이스를 열 때 필요합니다. 
-    언제든지 노드 프로필에서 새 비밀번호를 생성할 수 있습니다.
     """
 
   val ModalNewClientPassword_title = "새 클라이언트 비밀번호"

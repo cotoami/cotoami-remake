@@ -63,12 +63,23 @@ object en extends Text {
   val Ito_editPin = "Edit Pin"
   val Ito_editIto = "Edit Ito"
 
-  val Owner_resetPassword = "Reset Owner Password"
-  val Owner_confirmResetPassword =
-    """
-    Are you sure you want to generate a new owner password? 
-    Doing so will invalidate the current password.
-    """
+  val Owner_title = "Set an owner password"
+  val Owner_changeTitle = "Change owner password"
+  val Owner_reason = "Set an owner password to protect the passwords you use to connect to remote nodes."
+  val Owner_copy = "Once you set it, you’ll also need to enter it when you open a copy of this database in another environment."
+  val Owner_confirm = "Confirm owner password"
+  val Owner_show = "Show"
+  val Owner_hide = "Hide"
+  val Owner_unset = "Not set"
+  val Owner_configured = "Set"
+  val Owner_set = "Set"
+  val Owner_change = "Change"
+  val Owner_continue = "Set and continue"
+  val Owner_mismatch = "The passwords do not match."
+  val Owner_parent = "Set an owner password on the parent node you’re operating as, then try again."
+  val Owner_warning = "We couldn’t save your owner password to the system credential store."
+  val Owner_reminder = "You’ll need to enter it the next time you open this database. Keep it in a safe place."
+  val Owner_switched = "The active node changed. Preview again."
 
   val Connection_disabled = "not synced"
   val Connection_connecting = "connecting"
@@ -167,14 +178,6 @@ object en extends Text {
     """
     Failed to log in to the server node with the configured password.
     To reconnect to this node, please enter a new password.
-    """
-
-  val ModalNewOwnerPassword_title = "New Owner Password"
-  val ModalNewOwnerPassword_message =
-    """
-    Store this password in a safe place. 
-    You will need it to open this database on another computer. 
-    You can generate a new password from the node profile at any time.
     """
 
   val ModalNewClientPassword_title = "New Client Password"

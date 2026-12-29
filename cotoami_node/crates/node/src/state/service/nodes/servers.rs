@@ -74,6 +74,18 @@ impl NodeState {
         Ok((session, http_client))
     }
 
+    fn require_owner_password(&self) -> Result<(), ServiceError> {
+        self.read_config()
+            .try_get_owner_password()
+            .map(|_| ())
+            .map_err(|_| {
+                ServiceError::request(
+                    "missing-owner-password",
+                    "Set an owner password before saving a connection password.",
+                )
+            })
+    }
+
     pub async fn add_server(
         &self,
         mut input: LogIntoServer,
@@ -86,6 +98,7 @@ impl NodeState {
         // Generate a new password to make the initial one expire
         // for a non-anonymous client
         let password = if input.password.is_some() {
+            self.require_owner_password()?;
             debug!("Generating a new password...");
             input.new_password = Some(cotoami_db::generate_secret(None));
             input.new_password.clone()
@@ -182,6 +195,10 @@ impl NodeState {
             return Err(ServiceError::NotFound(Some(format!(
                 "Server node [{server_id}] not found."
             ))));
+        }
+
+        if values.password.is_some() {
+            self.require_owner_password()?;
         }
 
         // TODO: Set url_prefix

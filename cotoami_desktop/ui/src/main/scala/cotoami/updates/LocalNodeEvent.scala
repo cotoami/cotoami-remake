@@ -59,7 +59,7 @@ object LocalNodeEvent {
             case Some(Server.NotConnected.Unauthorized) =>
               Modal.open(
                 Modal.InputPassword(
-                  Root.Msg.Reconnect(nodeId, _).into,
+                  Root.Msg.Reconnect(nodeId, _, model.repo.nodes.selfId).into,
                   model.i18n.text.ModalInputClientPassword_title,
                   Some(model.i18n.text.ModalInputClientPassword_message),
                   model.repo.nodes.get(nodeId)

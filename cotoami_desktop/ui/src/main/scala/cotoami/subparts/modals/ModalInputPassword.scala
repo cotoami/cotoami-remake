@@ -24,7 +24,7 @@ object ModalInputPassword {
       passwordInput: String = "",
       submitting: Boolean = false
   ) {
-    def readyToSubmit: Boolean = !submitting && !passwordInput.isBlank()
+    def readyToSubmit: Boolean = !submitting && passwordInput.nonEmpty
 
     def createMsg: AppMsg = msgOnSubmit(passwordInput)
   }

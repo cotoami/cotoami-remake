@@ -84,7 +84,6 @@ object ModelessNodeProfile {
     case object Focus extends Msg
     case object Close extends Msg
     case class FieldImageMaxSizeMsg(submsg: FieldImageMaxSize.Msg) extends Msg
-    case class FieldOwnerPasswordMsg(submsg: FieldOwnerPassword.Msg) extends Msg
     case class SectionSelfNodeServerMsg(submsg: SectionSelfNodeServer.Msg)
         extends Msg
     case class SectionAsClientMsg(submsg: SectionAsClient.Msg) extends Msg
@@ -131,15 +130,6 @@ object ModelessNodeProfile {
         (
           Some(current.copy(imageMaxSize = imageMaxSize)),
           nodes,
-          cmd
-        )
-
-      case (Msg.FieldOwnerPasswordMsg(submsg), Some(current)) =>
-        val (ownerPassword, cmd) =
-          FieldOwnerPassword.update(submsg, current.ownerPassword)
-        (
-          Some(current.copy(ownerPassword = ownerPassword)),
-          context.repo.nodes,
           cmd
         )
 

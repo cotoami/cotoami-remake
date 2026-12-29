@@ -27,7 +27,7 @@ fn main() {
                 "validate_database_folder",
                 "create_database",
                 "open_database",
-                "new_owner_password",
+                "set_owner_password",
                 "connect_to_servers",
             ]),
         ),

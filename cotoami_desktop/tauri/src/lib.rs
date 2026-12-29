@@ -6,6 +6,7 @@ use crate::message::MessageSink;
 
 pub mod commands;
 mod config;
+mod credentials;
 mod event;
 mod message;
 
