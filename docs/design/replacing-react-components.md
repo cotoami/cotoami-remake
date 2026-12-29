@@ -1,8 +1,8 @@
 # Replacing third-party React components in Cotoami Desktop
 
-**Status** — In progress. Cotoami has replaced one of six libraries,
-`react-dropzone`. Automated tests pass. Manual checks in the desktop WebView
-and performance measurements are pending.
+**Status** — In progress. Cotoami has replaced two of six libraries,
+`react-dropzone` and `react-flip-toolkit`. Automated tests pass. Manual
+checks in the desktop WebView and performance measurements are pending.
 
 React and React DOM remain the renderer. Each migration can ship independently
 so the team can reassess the remaining work after each step.
@@ -40,7 +40,7 @@ on hooks, context, refs and React nodes in the view layer.
 | Step | Package | Component | Estimated effort | Status |
 | --- | --- | --- | --- | --- |
 | 1 | `react-dropzone` | [InputFile][file] | Low | Implemented |
-| 2 | `react-flip-toolkit` | [Flipper and Flipped][flip] | Low to medium | Proposed |
+| 2 | `react-flip-toolkit` | [Flipper and Flipped][flip] | Low to medium | Implemented |
 | 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium | Proposed |
 | 4 | `simplebar-react` | [ScrollArea][scroll] | Medium | Proposed |
 | 5 | `react-select` | [Select][select] | Medium to high | Proposed |
@@ -70,19 +70,25 @@ reselecting the same file and dragging across the target boundary.
 ### 2. List animations
 
 [SectionTimeline][timeline], [PartsIto][ito] and [ModalSelection][selection]
-use keyed elements to animate list changes. Preserve the distinction between
-the list's `flipKey`, which triggers measurement, and each item's `flipId`,
-which identifies it across updates.
+use [Flipper and Flipped][flip] with the same keys and DOM structure as before.
+When the list's `flipKey` changes, React's `getSnapshotBeforeUpdate` captures
+the visible positions of direct children marked with a `flipId`. After the
+commit, `componentDidUpdate` passes that snapshot to [ListAnimator][animator].
 
-Implement FLIP with the Web Animations API. Capture positions before the DOM
-changes, measure again after the commit, then animate each surviving item from
-its inverse displacement to its final position. Batch geometry reads before
-writes. The React adapter must provide both snapshots. A post-commit effect
-alone cannot reconstruct the previous layout.
+The animator cancels previous motion, measures all final positions relative
+to the list and matches surviving children by ID. This excludes scrolling of
+the surrounding pane and lets interrupted moves resume from the displayed
+position. The Web Animations API translates each moved item into place over
+250 ms with ease-out timing. Only position changes animate. Reduced motion
+or missing Web Animations support leaves the new layout in place immediately.
+Finished animations are released and unmount cancels outstanding animations.
 
-Test insertion, removal, reordering, rapid consecutive updates and scrolling
-during animation. Check that interrupted animations leave elements in their
-correct positions and that reduced-motion preferences are respected.
+**Verification** — All 184 UI tests passed. The production build reduced
+total minified JavaScript from 9,485,605 to 9,464,211 bytes before compression.
+The mounted React test uses simulated geometry and
+animations in jsdom to cover insertion, removal, reordering, scrolling,
+interruption, reduced motion and unmount. Check the timing and scrolling
+in the desktop WebViews on a representative dataset.
 
 ### 3. Fixed-aspect image cropping
 
@@ -166,6 +172,7 @@ Reassess performance with memoized React views before deciding whether a
 custom renderer warrants its maintenance cost.
 
 [file]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/InputFile.scala
+[animator]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ListAnimator.scala
 [flip]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/Flipper.scala
 [crop]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/FixedAspectCrop.scala
 [scroll]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ScrollArea.scala

@@ -57,6 +57,75 @@ class ReactSpec extends AsyncFunSuite {
       IO { test(root, container); succeed }
     }.unsafeToFuture()
   }
+  test("FLIP measures keyed moves across commits and cancels interrupted motion") {
+    mounted { (root, container) =>
+      import marubinotto.components.{Flipped, Flipper}
+      val window = dom.window.asInstanceOf[js.Dynamic]
+      var reduced = false
+      window.matchMedia = ((_: String) =>
+        js.Dynamic.literal(matches = reduced)): js.Function1[String, js.Object]
+
+      var moves = Map.empty[String, String]
+      var cancelled = 0
+      var offset = 0
+      var reads = 0
+      val bounds: js.ThisFunction0[dom.Element, js.Object] = item => {
+        reads += 1
+        val row = item.getAttribute("data-flip-id")
+        // Simulate a scroll between commits and a partially completed move.
+        val scroll = container.textContent.length * 100
+        val top =
+          if (row == null) 0 else container.textContent.indexOf(row) * 20
+        js.Dynamic.literal(
+          left = 0,
+          top = top - scroll + (if (row == "a") offset else 0)
+        )
+      }
+      val animate: js.ThisFunction2[dom.Element, js.Dynamic, js.Any, js.Object] =
+        (item, frames, _) => {
+          val first = frames.selectDynamic("0")
+          moves += item.textContent -> first.transform.asInstanceOf[String]
+          val cancel: js.Function0[Unit] = () => {
+            cancelled += 1
+            offset = 0
+          }
+          js.Dynamic.literal(cancel = cancel)
+        }
+      window.Element.prototype.getBoundingClientRect = bounds
+      window.Element.prototype.animate = animate
+
+      def show(key: String, ids: String*): Unit = {
+        moves = Map.empty
+        Flush(() => root.render(
+          Flipper("section", "items", key)(
+            ids.map(id => Flipped(id, id)(div(id)))*
+          )
+        ))
+      }
+      show("1", "a")
+      show("1", "a", "b")
+      assert(reads == 0)
+      show("2", "c", "a", "b")
+      assert(moves == Map(
+        "a" -> "translate(0px, -20px)",
+        "b" -> "translate(0px, -20px)"
+      ))
+      offset = -5
+      show("3", "a", "b")
+      assert(cancelled == 2)
+      assert(moves("a") == "translate(0px, 15px)")
+      show("4", "b", "a")
+      assert(moves("b") == "translate(0px, 20px)")
+      reduced = true
+      show("5", "a", "b")
+      assert(moves.isEmpty && cancelled == 6)
+      reduced = false
+      show("6", "b", "a")
+      Flush(() => root.render(div("done")))
+      assert(cancelled == 8)
+    }
+  }
+
   test("file picker accepts one image via change or drop and clears drag state") {
     mounted { (root, container) =>
       var selected = Vector.empty[dom.Blob]

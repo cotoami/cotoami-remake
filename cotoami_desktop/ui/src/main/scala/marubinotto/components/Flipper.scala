@@ -1,48 +1,79 @@
 package marubinotto.components
 
+import org.scalajs.dom
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
+import marubinotto.react.{React, ReactNode}
 
-import marubinotto.react._
-import marubinotto.react.ReactNode
-
-object Flipper extends ExternalComponent {
-  case class Props(
-      element: String,
-      className: String,
-      flipKey: String
-  ) derives PropsEncoder
-
+object Flipper {
   def apply(
       element: String,
       className: String,
       flipKey: String
   )(children: ReactNode*) =
-    super.apply(Props(element, className, flipKey))(children*)
-
-  override val component = ReactFlipToolkit.Flipper
+    React.createElement(
+      js.constructorOf[FlipList].asInstanceOf[js.Object],
+      js.Dynamic.literal(
+        element = element,
+        className = className,
+        flipKey = flipKey
+      ),
+      children*
+    )
 }
 
-object Flipped extends ExternalComponent {
-  case class Props(
-      flipId: String
-  ) derives PropsEncoder
+object Flipped {
+  @js.native
+  @JSImport("react", "cloneElement")
+  private object Clone extends js.Function2[js.Any, js.Object, js.Any] {
+    def apply(child: js.Any, props: js.Object): js.Any = js.native
+  }
 
-  def apply(
-      key: String,
-      flipId: String
-  )(children: ReactNode*) =
-    super.apply(Props(flipId)).withKey(key).apply(children*)
+  def apply(key: String, flipId: String)(child: ReactNode): ReactNode =
+    ReactNode.fromJs(
+      Clone(
+        ReactNode.toJs(child),
+        js.Dynamic.literal("key" -> key, "data-flip-id" -> flipId)
+      )
+    )
+}
 
-  override val component = ReactFlipToolkit.Flipped
+private trait ListProps extends js.Object {
+  val element: String
+  val className: String
+  val flipKey: String
+  val children: js.Any
 }
 
 @js.native
-@JSImport("react-flip-toolkit", JSImport.Namespace)
-object ReactFlipToolkit extends js.Object {
-  @js.native
-  object Flipper extends js.Object
+@JSImport("react", "Component")
+private class ListComponent(@scala.annotation.unused initial: ListProps)
+    extends js.Object {
+  val props: ListProps = js.native
+}
 
-  @js.native
-  object Flipped extends js.Object
+// React calls getSnapshotBeforeUpdate before mutating any of the list's children.
+private class FlipList(initial: ListProps) extends ListComponent(initial) {
+  private val ref = js.Dynamic.literal(current = null)
+  private val animator = new ListAnimator
+  private def list = ref.current.asInstanceOf[dom.Element]
+
+  def render(): js.Any = ReactNode.toJs(
+    React.createElement(
+      props.element,
+      js.Dynamic.literal(className = props.className, ref = ref),
+      ReactNode.fromJs(props.children)
+    )
+  )
+
+  def getSnapshotBeforeUpdate(previous: ListProps): Option[ListAnimator.Layout] =
+    Option.when(previous.flipKey != props.flipKey)(animator.measure(list))
+
+  def componentDidUpdate(
+      previous: ListProps,
+      state: js.Any,
+      snapshot: Option[ListAnimator.Layout]
+  ): Unit = snapshot.foreach(animator.play(list, _))
+
+  def componentWillUnmount(): Unit = animator.cancel()
 }

@@ -139,7 +139,7 @@ class ReactInteropSpec extends AnyFunSuite {
     )
   }
 
-  test("react-flip-toolkit accepts keyed external children") {
+  test("Flipper preserves keyed children without extra wrappers") {
     val rendered = markup(
       Flipper("div", "flip-test", "first")(
         Flipped("one", "one")(div("content"))
