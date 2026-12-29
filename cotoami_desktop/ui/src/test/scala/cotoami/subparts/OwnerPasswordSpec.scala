@@ -1,7 +1,14 @@
 package cotoami.subparts
 
 import org.scalajs.dom.URL
-import org.scalatest.funsuite.AnyFunSuite
+import cats.effect.IO
+import cats.effect.unsafe.implicits.global
+import org.scalatest.funsuite.AsyncFunSuite
+import scala.scalajs.js
+import marubinotto.react.ReactNode
+import cotoami.backend.ErrorJson
+import cotoami.subparts.modeless.FieldOwnerPassword
+import cotoami.Msg
 import marubinotto.fui.Cmd
 import cotoami.Model
 import cotoami.backend.ClientNodeSession
@@ -9,7 +16,23 @@ import cotoami.models.{Id, LocalNode, Node}
 import cotoami.repository.{Nodes, Root}
 import cotoami.subparts.modals.{ModalIncorporate as Preview, ModalSetOwnerPassword as Setup}
 
-class OwnerPasswordSpec extends AnyFunSuite {
+class OwnerPasswordSpec extends AsyncFunSuite {
+  override implicit def executionContext: scala.concurrent.ExecutionContext =
+    org.scalajs.macrotaskexecutor.MacrotaskExecutor
+
+  private def failure(code: String) =
+    js.Dynamic.literal(code = code, default_message = "failure").asInstanceOf[ErrorJson]
+
+  private def emitted(cmd: Cmd[Msg]): IO[Msg] = cmd match {
+    case one: Cmd.One[Msg] => one.io.map(_.get)
+    case _ => IO.raiseError(new Exception("Expected one continuation"))
+  }
+
+  private def dispatch(model: Model, msg: Msg) = msg match {
+    case Msg.ModalMsg(event) => Modal.update(event, model)(using model)
+    case _ => fail("Expected a modal message")
+  }
+
   private val local = Id[Node]("local")
   private val parent = Id[Node]("parent")
 
@@ -35,6 +58,7 @@ class OwnerPasswordSpec extends AnyFunSuite {
       assert(!saving.valid)
       assert(Setup.update(Setup.Msg.Submit, saving, app())._2 == Cmd.none)
     }
+    succeed
   }
 
   test("only confirmed authenticated local registration needs setup") {
@@ -60,5 +84,71 @@ class OwnerPasswordSpec extends AnyFunSuite {
     val (closed, resume) = Setup.update(Setup.Msg.Acknowledge, warning, updated)
     assert(closed.modalStack.top.isEmpty && resume != Cmd.none)
     assert(Setup.update(Setup.Msg.Acknowledge, warning, app(parent))._2 == Cmd.none)
+  }
+
+  test("preview failure, success and abandonment never start setup") {
+    val connecting = Preview.Model(previewAs = Some(local), connecting = true, passwordInput = "pw")
+    val (failed, _, onError) = Preview.update(
+      Preview.Msg.Connected(Left(failure("authentication-failed"))), connecting
+    )(using app())
+    assert(failed.nodeSession.isEmpty && onError == Cmd.none)
+    val session = ClientNodeSession(null, Node(Id("server"), null, "server", None, 1, ""), None)
+    val (ready, _, onSuccess) = Preview.update(Preview.Msg.Connected(Right(session)), connecting)(using app())
+    assert(ready.nodeSession.isDefined && onSuccess == Cmd.none)
+    val (cancelled, _, onCancel) = Preview.update(Preview.Msg.Cancel, ready)(using app())
+    assert(cancelled.nodeSession.isEmpty && onCancel == Cmd.none)
+  }
+
+  test("profile cancellation keeps the previous status and remote operation hides the field") {
+    for (changing <- Seq(false, true)) {
+      val base = app().copy(hasOwnerPassword = changing)
+      val dialog = Modal.SetOwnerPassword(Setup.Model(changing = changing, password = "pw"))
+      val model = base.copy(modalStack = base.modalStack.open(dialog))
+      val (closed, cmd) = dispatch(model, Modal.Msg.CloseModal(classOf[Modal.SetOwnerPassword]).into)
+      assert(closed == base && cmd == Cmd.none)
+    }
+    for (node <- Seq(parent, local)) {
+      val field = FieldOwnerPassword(FieldOwnerPassword.Model(node))(using app(parent), _ => ())
+      assert(ReactNode.toJs(field) == null)
+    }
+    succeed
+  }
+
+  test("registration resumes exactly once after saving, never on cancel or error") {
+    val session = ClientNodeSession(null, Node(Id("server"), null, "server", None, 1, ""), None)
+    val preview = Preview.Model(passwordInput = "pw", previewAs = Some(local), nodeSession = Some(session))
+    val initial = app().copy(modalStack = Modal.Stack().open(Modal.Incorporate(preview)))
+    val (waiting, prompt) = dispatch(initial, Preview.Msg.Incorporate.into)
+    assert(waiting == initial)
+    (for {
+      open <- emitted(prompt)
+      prompted = dispatch(waiting, open)._1
+      _ = assert(prompted.modalStack.top.exists(_.isInstanceOf[Modal.SetOwnerPassword]))
+      cancelled = dispatch(prompted, Modal.Msg.CloseModal(classOf[Modal.SetOwnerPassword]).into)
+      _ = assert(cancelled == (initial, Cmd.none))
+      input = dispatch(prompted, Setup.Msg.Input(false, "chosen").into)._1
+      confirmed = dispatch(input, Setup.Msg.Input(true, "chosen").into)._1
+      saving = dispatch(confirmed, Setup.Msg.Submit.into)._1
+      failed = dispatch(saving, Setup.Msg.Saved(Left(failure("db"))).into)
+      _ = assert(!failed._1.hasOwnerPassword && failed._2 == Cmd.none)
+      _ = assert(failed._1.modalStack.get[Modal.SetOwnerPassword].get.model.error.isDefined)
+      success = Setup.Msg.Saved(Right(true)).into
+      saved = dispatch(saving, success)
+      _ = assert(saved._1.hasOwnerPassword && dispatch(saved._1, success)._2 == Cmd.none)
+      resume <- emitted(saved._2)
+      switched = dispatch(saved._1.copy(repo = app(parent).repo), resume)
+      _ = assert(switched._2 == Cmd.none && switched._1.modalStack.get[Modal.Incorporate].get.model.nodeSession.isEmpty)
+      submitted = dispatch(saved._1, resume)
+      _ = assert(submitted._1.modalStack.get[Modal.Incorporate].get.model.incorporating)
+    } yield assert(submitted._2 != Cmd.none && dispatch(submitted._1, resume)._2 == Cmd.none)).unsafeToFuture()
+  }
+
+  test("missing parent password shows guidance distinct from authentication failure") {
+    val context = app(parent).copy(hasOwnerPassword = true)
+    val model = Preview.Model(previewAs = Some(parent), incorporating = true)
+    def message(code: String) =
+      Preview.update(Preview.Msg.Incorporated(Left(failure(code))), model)(using context)._1.error
+    assert(message("missing-owner-password").contains(context.i18n.text.Owner_parent))
+    assert(message("authentication-failed") != message("missing-owner-password"))
   }
 }

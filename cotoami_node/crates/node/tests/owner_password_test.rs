@@ -210,6 +210,61 @@ async fn remote_registration_checks_the_parent_before_rotating_the_initial_passw
         AddClient::new(parent_id, Some("server-login"), Some(Default::default())),
     )
     .await?;
+    // Anonymous registration is allowed even before the parent sets a password.
+    let (anonymous, stop_anonymous) = common::launch_server_node(
+        "anonymous",
+        5195,
+        true,
+        AddClient::new(parent_id, Some("upgrade"), Some(Default::default())),
+    )
+    .await?;
+    anonymous
+        .enable_anonymous_read(true, Arc::new(anonymous.local_node_as_operator()?))
+        .await
+        .map_err(BackendServiceError)?;
+    let mut add = Command::AddServer(LogIntoServer {
+        url_prefix: Some("http://localhost:5195".into()),
+        password: None,
+        new_password: None,
+        client_role: Some(NodeRole::Child),
+    })
+    .into_request();
+    add.operate_as_owner();
+    let before = service.call(add).await?.content::<Server>()?;
+    let id = anonymous.try_get_local_node_id()?;
+    assert_eq!(before.server.node_id, id);
+    let edit = |disabled| {
+        let mut request = Command::EditServer {
+            id,
+            values: EditServer {
+                disabled,
+                password: Some("upgrade".into()),
+                url_prefix: None,
+            },
+        }
+        .into_request();
+        request.operate_as_owner();
+        request
+    };
+    let error = service
+        .call(edit(Some(true)))
+        .await?
+        .content::<cotoami_db::ServerNode>()
+        .unwrap_err();
+    assert!(matches!(error.downcast_ref::<BackendServiceError>(),
+        Some(BackendServiceError(ServiceError::Request(e))) if e.code == "missing-owner-password"));
+    let op = Arc::new(parent.local_node_as_operator()?);
+    let unchanged = parent
+        .server_node(id, op.clone())
+        .await
+        .map_err(BackendServiceError)?;
+    assert!(!unchanged.disabled && unchanged.encrypted_password.is_none());
+    assert!(parent
+        .server_conns()
+        .try_get(&id)?
+        .not_connected()
+        .is_none());
+
     let register = || {
         let mut request = Command::AddServer(LogIntoServer {
             url_prefix: Some("http://localhost:5197".into()),
@@ -231,9 +286,105 @@ async fn remote_registration_checks_the_parent_before_rotating_the_initial_passw
     parent
         .set_owner_password("parent-owner".into(), None)
         .await?;
+    service
+        .call(edit(None))
+        .await?
+        .content::<cotoami_db::ServerNode>()?;
+    assert!(parent
+        .server_node(id, op)
+        .await
+        .map_err(BackendServiceError)?
+        .encrypted_password
+        .is_some());
+    assert!(parent
+        .server_conns()
+        .try_get(&id)?
+        .not_connected()
+        .is_none());
+    let _ = stop_anonymous.send(());
     let added = service.call(register()).await?.content::<Server>()?;
     assert_eq!(added.server.node_id, server.try_get_local_node_id()?);
     let _ = stop_server.send(());
     let _ = stop_parent.send(());
+    Ok(())
+}
+
+#[tokio::test]
+async fn configured_parent_can_register_for_an_unprotected_child() -> Result<()> {
+    let parent = common::new_client_node_state("parent").await?;
+    let parent_id = parent.try_get_local_node_id()?;
+    let (child, stop_child) = common::launch_server_node(
+        "child",
+        5193,
+        true,
+        AddClient::new(parent_id, Some("login"), None),
+    )
+    .await?;
+    let child_id = child.try_get_local_node_id()?;
+    let http = reqwest::Client::new();
+    let login = |body: &'static str| {
+        http.put("http://localhost:5193/api/session/owner")
+            .header("accept", "application/json")
+            .header("x-requested-with", "Cotoami")
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(body)
+            .send()
+    };
+    for body in ["", "password=", "password=login"] {
+        let response = login(body).await?;
+        assert!(!response.status().is_success());
+        assert!(!response.headers().contains_key("set-cookie"));
+        assert!(child
+            .db()
+            .globals()
+            .try_get_local_node()?
+            .owner_session_token
+            .is_none());
+    }
+    common::connect_to_server(&parent, "http://localhost:5193", "login", NodeRole::Parent).await?;
+    parent
+        .edit_child(
+            child_id,
+            cotoami_db::ChildNodeInput::as_owner(),
+            Arc::new(parent.local_node_as_operator()?),
+        )
+        .await
+        .map_err(BackendServiceError)?;
+    parent.server_conns().try_get(&child_id)?.reboot().await;
+    let service = common::wait_get(
+        async {
+            loop {
+                if let Some(service) = child.parent_services().get(&parent_id) {
+                    break service;
+                }
+                tokio::task::yield_now().await;
+            }
+        },
+        "parent service",
+    )
+    .await;
+    let (target, stop_target) = common::launch_server_node(
+        "target",
+        5194,
+        true,
+        AddClient::new(parent_id, Some("target-login"), Some(Default::default())),
+    )
+    .await?;
+    let mut request = Command::AddServer(LogIntoServer {
+        url_prefix: Some("http://localhost:5194".into()),
+        password: Some("target-login".into()),
+        new_password: None,
+        client_role: Some(NodeRole::Child),
+    })
+    .into_request();
+    request.operate_as_owner();
+    let added = service.call(request).await?.content::<Server>()?;
+    assert_eq!(added.server.node_id, target.try_get_local_node_id()?);
+    assert!(child.read_config().owner_password.is_none());
+    assert!(!child.server_conns().contains(&added.server.node_id));
+    child.set_owner_password("chosen".into(), None).await?;
+    assert_eq!(login("password=chosen").await?.status().as_u16(), 201);
+    let _ = stop_target.send(());
+    let _ = stop_child.send(());
     Ok(())
 }

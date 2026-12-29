@@ -1,8 +1,8 @@
 # Owner password setup and storage
 
-**Status** — Implemented in Cotoami Desktop (`df6fded2`). Manual UI checks and
-end-to-end verification with the native credential stores on macOS, Windows,
-and Linux are still pending.
+**Status** — Implemented in Cotoami Desktop (`df6fded2`). Verified with the
+macOS Keychain. Native Windows and Linux checks, opening copies on a second
+machine, and manual UI inspection are still pending.
 
 Let users create, reopen, and copy a local database without choosing an owner
 password. Ask for one when they first register a server node that requires a
@@ -310,42 +310,61 @@ generated passwords until migration succeeds because users may not know them.
 
 ## Verification checklist
 
-Checked items passed automated tests. Unchecked items include scenarios
-with partial test coverage that still need end-to-end verification.
+Checked items passed the following checks on macOS.
+
+- [UI tests](../../cotoami_desktop/ui/src/test/scala/cotoami/subparts/OwnerPasswordSpec.scala)
+  exercise modal state, emitted commands, cancellation, and parent guidance.
+  The registration command is checked separately from the network operation.
+- [Node tests](../../cotoami_node/crates/node/tests/owner_password_test.rs)
+  use database copies and local HTTP and WebSocket connections between nodes.
+- [Migration tests](../../cotoami_desktop/tauri/src/config.rs) and
+  [credential tests](../../cotoami_desktop/tauri/src/credentials.rs) use test
+  stores. A separate temporary Tauri harness ran the database commands in
+  fresh processes with isolated settings and the real macOS Keychain.
+  It exited immediately after a database commit, before saving the new
+  password, then tested manual recovery and the next automatic open.
+- A second temporary harness simulated locked, denied, and unavailable
+  stores and a remote operating node. These checks did not change the
+  system Keychain access policy. The temporary harnesses are not part of
+  the automated test suite.
 
 ### Database and UI
 
-- [ ] Create a database without a password and reopen it after restart and on another machine.
+- [x] Create a database without a password, restart, and open a local copy without a credential.
+- [ ] Open the unprotected copy on a second machine.
 - [x] Connect and reconnect anonymously without an owner password.
-- [ ] Failed previews and abandoned previews never open setup.
-- [ ] First authenticated registration prompts when needed. Cancel leaves the server unregistered. Success resumes once. Later registrations skip setup.
-- [ ] Profile setup accepts a user-selected password that works on another machine. After a change, only the new password works.
-- [ ] Both profile actions reject mismatched confirmation and preserve state on cancel.
+- [x] Failed previews and abandoned previews never open setup.
+- [x] First authenticated registration prompts when needed. Cancel leaves the server unregistered. Success resumes once. Later registrations skip setup.
+- [x] Set a user-selected password and open a local copy after a change. Only the new password works.
+- [ ] Set the password from the profile and open the protected copy on a second machine.
+- [x] Both profile actions reject mismatched confirmation and preserve state on cancel.
 - [x] Existing servers reconnect after an owner password change.
-- [ ] Existing databases with generated passwords remain usable.
-- [ ] An unset password cannot grant remote owner access.
+- [x] Existing databases with generated passwords remain usable.
+- [x] An unset password cannot grant remote owner access.
 
 ### Server operations and node switching
 
 - [x] Direct authenticated `add_server` without an owner password returns the dedicated error, sends zero login requests, and leaves the database unchanged.
-- [ ] Test both local and remote registration with the password configured and anonymous registration without one.
+- [x] Test both local and remote registration with the password configured and anonymous registration without one.
 - [x] Under the same missing-password condition, editing `disabled` and `password` together preserves both values and connection state without reconnecting.
-- [ ] A `disabled`-only edit passes the precheck. With an owner password, local and remote password updates succeed.
-- [ ] A configured parent can register a server even if the local password is unset. No local dialog appears.
-- [ ] An unconfigured parent rejects authenticated registration and updates without side effects even if the local password is set. Show guidance and allow anonymous registration.
-- [ ] While operating remotely, hide profile actions and reject direct setup commands without changing the local database or credential store.
-- [ ] Switching nodes during preview or setup never resumes registration on a different node.
+- [x] A `disabled`-only edit passes the precheck. With an owner password, local and remote password updates succeed.
+- [x] A configured parent can register a server even if the local password is unset. No local dialog appears.
+- [x] An unconfigured parent rejects authenticated registration and updates without side effects even if the local password is set. Show guidance and allow anonymous registration.
+- [x] While operating remotely, hide profile actions and reject direct setup commands without changing the local database or credential store.
+- [x] Switching nodes during preview or setup never resumes registration on a different node.
 
 ### Credential store and migration
 
-- [ ] Test setup, restart, change, and automatic authentication after another restart on macOS, Windows, and Linux.
-- [ ] An unprotected database opens even when the store is unavailable.
-- [ ] First launch migrates multiple nodes before opening a database without prompting. Subsequent launches skip completed migration and leave entries unchanged.
-- [ ] Partial failure preserves pending credentials. Restart retries automatically.
-- [ ] When the store is unavailable or contains an outdated value, a valid pending password opens the database without prompting. Migration completes after recovery.
-- [ ] Only prompt when both sources fail. Never try another UUID's password or overwrite a valid credential after failed authentication.
-- [ ] With a locked store, denied access, or service outage, manual entry works without plaintext persistence.
-- [ ] Setup and changes work during an outage. After the warning, registration and reconnection work in memory.
-- [ ] Database update failure preserves runtime and stored values and prevents registration from resuming.
-- [ ] Simulate exit after database commit and a stale OS credential. Manual entry of the new password restores automatic authentication once storage recovers.
-- [ ] After migration, no test password appears in `configs.toml`, logs, or errors.
+- [x] Test setup, restart, change, and automatic authentication after another restart with macOS Keychain.
+- [ ] Repeat the restart and change test with Windows Credential Manager.
+- [ ] Repeat the restart and change test with Linux Secret Service.
+- [x] An unprotected database opens even when the store is unavailable.
+- [x] First launch migrates multiple nodes before opening a database without prompting. Subsequent launches skip completed migration and leave entries unchanged.
+- [x] Partial failure preserves pending credentials. Restart retries automatically.
+- [x] When the store is unavailable or contains an outdated value, a valid pending password opens the database without prompting. Migration completes after recovery.
+- [x] Only prompt when both sources fail. Never try another UUID's password or overwrite a valid credential after failed authentication.
+- [x] With a locked store, denied access, or service outage, manual entry works without plaintext persistence.
+- [x] Setup and changes work during an outage. After the warning, registration and reconnection work in memory.
+- [x] Database update failure preserves runtime and stored values and prevents registration from resuming.
+- [x] Simulate exit after database commit and a stale OS credential. Manual entry of the new password restores automatic authentication once storage recovers.
+- [x] After migration, no test password appears in `configs.toml`, captured tracing output, or serialized command errors.
