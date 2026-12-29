@@ -1,6 +1,6 @@
 package cotoami.i18n.text
 
-import marubinotto.components.ImageViewer
+import marubinotto.components.{FixedAspectCrop, ImageViewer}
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -288,6 +288,7 @@ object fr extends Text {
     Vous êtes sur le point de changer le nœud sur lequel opérer comme indiqué ci-dessous.
     """
 
+  val iconCrop = FixedAspectCrop.Labels("Déplacer l’image avec les flèches", "Zoom")
   val ModalNodeIcon_title = "Changer l'Icône du Nœud"
   val ModalNodeIcon_inputImage = Fragment(
     "Glissez et déposez un fichier image ici,",

@@ -118,27 +118,6 @@ class ReactInteropSpec extends AnyFunSuite {
     assert(rendered.contains(">link</a>"))
   }
 
-  test("react-easy-crop receives native positions and encoded callbacks") {
-    val position = FixedAspectCrop.position(1, 2)
-    var changed: FixedAspectCrop.Position = null
-    val props = FixedAspectCrop.Props(
-      "data:image/png;base64,",
-      p => changed = p,
-      position
-    )
-    val encoded = summon[PropsEncoder[FixedAspectCrop.Props]].encode(
-      props
-    ).asInstanceOf[js.Dynamic]
-    assert(encoded.crop.asInstanceOf[js.Object] eq position)
-    encoded.onCropChange(position)
-    assert(changed eq position)
-    assert(
-      markup(FixedAspectCrop("test.png", _ => (), position)).contains(
-        "test.png"
-      )
-    )
-  }
-
   test("Flipper preserves keyed children without extra wrappers") {
     val rendered = markup(
       Flipper("div", "flip-test", "first")(

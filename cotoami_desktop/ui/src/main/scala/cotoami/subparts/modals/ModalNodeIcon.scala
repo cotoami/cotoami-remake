@@ -12,7 +12,7 @@ import marubinotto.react.html._
 
 import marubinotto.fui.{toCmd, Browser, Cmd}
 import marubinotto.components.FixedAspectCrop
-import marubinotto.components.FixedAspectCrop.Area
+import marubinotto.components.SquareCrop.Area
 
 import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.Node
@@ -28,13 +28,12 @@ object ModalNodeIcon {
 
   case class Model(
       sourceImage: Option[(dom.Blob, String)] = None,
-      croppedImage: Option[dom.Blob] = None,
-      cropping: Boolean = false,
+      area: Option[Area] = None,
       saving: Boolean = false,
       error: Option[String] = None
   ) {
     def readyToSave: Boolean =
-      croppedImage.isDefined && !cropping && !saving
+      sourceImage.isDefined && area.isDefined && !saving
   }
 
   /////////////////////////////////////////////////////////////////////////////
@@ -48,8 +47,8 @@ object ModalNodeIcon {
 
   object Msg {
     case class ImageInput(image: dom.Blob) extends Msg
-    case class CropRequested(imageUrl: String, area: Area) extends Msg
-    case class ImageCropped(result: Either[Throwable, dom.Blob]) extends Msg
+    case class CropChanged(area: Area) extends Msg
+    case class CropFailed(reason: String) extends Msg
     case object Save extends Msg
     case class Saved(result: Either[ErrorJson, Node]) extends Msg
   }
@@ -64,41 +63,30 @@ object ModalNodeIcon {
           model.copy(sourceImage = Some(image, dom.URL.createObjectURL(image)))
         )
 
-      case Msg.CropRequested(imageUrl, area) =>
-        default.copy(
-          _1 = model.copy(cropping = true),
-          _3 = FixedAspectCrop.getCroppedImg(imageUrl, area).attempt
-            .map(Msg.ImageCropped(_).into).toCmd
-        )
-
-      case Msg.ImageCropped(Right(image)) =>
-        default.copy(_1 =
-          model.copy(cropping = false, croppedImage = Some(image))
-        )
-
-      case Msg.ImageCropped(Left(t)) =>
-        default.copy(
-          _1 = model.copy(cropping = false),
-          _3 = cotoami.error("Icon cropping error.", Some(t.toString()))
-        )
+      case Msg.CropChanged(area) =>
+        default.copy(_1 = model.copy(area = Some(area)))
 
       case Msg.Save =>
+        (model.sourceImage, model.area) match {
+          case (Some((_, url)), Some(area)) if !model.saving =>
+            val save = FixedAspectCrop.getCroppedImg(url, area)
+              .flatMap(Browser.encodeAsBase64(_, true))
+              .attempt.flatMap {
+                case Right(Right(base64)) =>
+                  NodeBackend.setLocalNodeIcon(base64).map(Msg.Saved(_).into)
+                case Right(Left(e)) =>
+                  IO.pure(Msg.CropFailed(js.JSON.stringify(e)).into)
+                case Left(t) =>
+                  IO.pure(Msg.CropFailed(t.toString).into)
+              }
+            default.copy(_1 = model.copy(saving = true), _3 = save.toCmd)
+          case _ => default
+        }
+
+      case Msg.CropFailed(reason) =>
         default.copy(
-          _1 = model.copy(saving = true),
-          _3 = model.croppedImage.map(image =>
-            Browser.encodeAsBase64(image, true).flatMap {
-              case Right(base64) =>
-                NodeBackend.setLocalNodeIcon(base64).map(Msg.Saved(_).into)
-              case Left(e) =>
-                IO.pure(
-                  AppMsg.AddMessage(
-                    cotoami.models.SystemMessages.Error,
-                    "Icon encoding error.",
-                    Some(js.JSON.stringify(e))
-                  )
-                )
-            }.toCmd
-          ).getOrElse(Cmd.none)
+          _1 = model.copy(saving = false),
+          _3 = cotoami.error("Icon cropping error.", Some(reason))
         )
 
       case Msg.Saved(Right(node)) =>
@@ -142,11 +130,10 @@ object ModalNodeIcon {
   private def divPreview(
       imageUrl: String,
       model: Model
-  )(using dispatch: Into[AppMsg] => Unit): ReactNode =
+  )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     div(className := "preview")(
-      SectionCrop(
-        imageUrl = imageUrl,
-        dispatch = dispatch
+      sectionCrop(
+        CropProps(imageUrl, model.saving, context.i18n.text.iconCrop, dispatch)
       ),
       div(className := "buttons")(
         button(
@@ -165,38 +152,23 @@ object ModalNodeIcon {
       )
     )
 
-  object SectionCrop {
+  private case class CropProps(
+      imageUrl: String,
+      saving: Boolean,
+      labels: FixedAspectCrop.Labels,
+      dispatch: Into[AppMsg] => Unit
+  )
 
-    case class Props(
-        imageUrl: String,
-        dispatch: Into[AppMsg] => Unit
+  private val sectionCrop = FunctionalComponent[CropProps] { props =>
+    useEffect(
+      () => { () => dom.URL.revokeObjectURL(props.imageUrl) },
+      Seq(props.imageUrl)
     )
-
-    def apply(
-        imageUrl: String,
-        dispatch: Into[AppMsg] => Unit
-    ) =
-      component(Props(imageUrl, dispatch))
-
-    val component = FunctionalComponent[Props] { props =>
-      val (crop, setCrop) = useState(FixedAspectCrop.position(0, 0))
-
-      useEffect(
-        () => { () => dom.URL.revokeObjectURL(props.imageUrl) },
-        Seq.empty
-      )
-
-      section(className := "crop")(
-        FixedAspectCrop(
-          image = props.imageUrl,
-          crop = crop,
-          onCropChange = setCrop,
-          aspect = Some(1.0),
-          onCropComplete = Some((_: Area, croppedAreaPixels: Area) => {
-            props.dispatch(Msg.CropRequested(props.imageUrl, croppedAreaPixels))
-          })
-        )
-      )
-    }
+    FixedAspectCrop(
+      props.imageUrl,
+      area => props.dispatch(Msg.CropChanged(area)),
+      props.saving,
+      props.labels
+    )
   }
 }

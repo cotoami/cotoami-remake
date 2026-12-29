@@ -1848,7 +1848,6 @@ __metadata:
     pmtiles: "npm:^4.3.0"
     react: "npm:19.3.1"
     react-dom: "npm:19.3.1"
-    react-easy-crop: "npm:5.0.7"
     react-markdown: "npm:^9.0.1"
     react-select: "npm:5.10.2"
     rehype-external-links: "npm:^3.0.0"
@@ -4018,13 +4017,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"normalize-wheel@npm:^1.0.1":
-  version: 1.0.1
-  resolution: "normalize-wheel@npm:1.0.1"
-  checksum: 10c0/5daf4c97e39f36658a5263a6499bbc148676ae2bd85f12c8d03c46ffe7bc3c68d44564c00413d88d0457ac0d94450559bb1c24c2ce7ae0c107031f82d093ac06
-  languageName: node
-  linkType: hard
-
 "object-assign@npm:^4.1.1":
   version: 4.1.1
   resolution: "object-assign@npm:4.1.1"
@@ -4242,19 +4234,6 @@ __metadata:
   peerDependencies:
     react: ^19.3.1
   checksum: 10c0/382700916313b2ebc46acee80642f300bb8601eac6a9e7fefade5b8b30e66b05bf3aaa56a3c964589fcd578d27b486e847470c2697d879264e766661ff49fac7
-  languageName: node
-  linkType: hard
-
-"react-easy-crop@npm:5.0.7":
-  version: 5.0.7
-  resolution: "react-easy-crop@npm:5.0.7"
-  dependencies:
-    normalize-wheel: "npm:^1.0.1"
-    tslib: "npm:^2.0.1"
-  peerDependencies:
-    react: ">=16.4.0"
-    react-dom: ">=16.4.0"
-  checksum: 10c0/6784a6fcf49b8796ac1e607fc780cf156d63c531e82d070dd52122227ab0f00ab14c548045d1f8573951b32bd72c54ac358cbf862153d4a5b2eb2b0cec4bdb3e
   languageName: node
   linkType: hard
 
@@ -4888,13 +4867,6 @@ __metadata:
   version: 2.3.0
   resolution: "ts-dedent@npm:2.3.0"
   checksum: 10c0/bfc3331e0740191c0134fb526e7f01e16657e50955c9395de14703c6ef17119c91651fa044cf558dc9c1dbb0fe1b2a74e303aeebcbd5e3b31acd14f72f545a54
-  languageName: node
-  linkType: hard
-
-"tslib@npm:^2.0.1":
-  version: 2.8.1
-  resolution: "tslib@npm:2.8.1"
-  checksum: 10c0/9c4759110a19c53f992d9aae23aac5ced636e99887b51b9e61def52611732872ff7668757d4e4c61f19691e36f4da981cd9485e869b4a7408d689f6bf1f14e62
   languageName: node
   linkType: hard
 

@@ -1,6 +1,6 @@
 package cotoami.i18n.text
 
-import marubinotto.components.ImageViewer
+import marubinotto.components.{FixedAspectCrop, ImageViewer}
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -286,6 +286,7 @@ object zh_cn extends Text {
     您即将切换要操作的节点，如下所示。
     """
 
+  val iconCrop = FixedAspectCrop.Labels("使用方向键移动图像", "缩放")
   val ModalNodeIcon_title = "更改节点图标"
   val ModalNodeIcon_inputImage = Fragment(
     "将图片文件拖放到这里，",

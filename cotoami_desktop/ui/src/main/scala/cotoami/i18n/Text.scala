@@ -1,6 +1,6 @@
 package cotoami.i18n
 
-import marubinotto.components.ImageViewer
+import marubinotto.components.{FixedAspectCrop, ImageViewer}
 import marubinotto.react.ReactNode
 
 trait Text {
@@ -226,6 +226,7 @@ trait Text {
   val ModalSwitchNode_switch: String
   val ModalSwitchNode_message: String
 
+  val iconCrop: FixedAspectCrop.Labels
   val ModalNodeIcon_title: String
   val ModalNodeIcon_inputImage: ReactNode
 

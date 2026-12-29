@@ -1,6 +1,6 @@
 package cotoami.i18n.text
 
-import marubinotto.components.ImageViewer
+import marubinotto.components.{FixedAspectCrop, ImageViewer}
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -278,6 +278,7 @@ object en extends Text {
     You are about to switch the node to operate on as below.
     """
 
+  val iconCrop = FixedAspectCrop.Labels()
   val ModalNodeIcon_title = "Change Node Icon"
   val ModalNodeIcon_inputImage = Fragment(
     "Drag and drop an image file here,",

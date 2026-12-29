@@ -5,8 +5,41 @@ dialog.image {
   }
 
   section.crop {
-    position: relative;
-    width: 500px;
-    height: 500px;
+    width: min(500px, 70vw, 55vh);
+
+    .crop-frame {
+      position: relative;
+      overflow: hidden;
+      aspect-ratio: 1;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+
+      &:active {
+        cursor: grabbing;
+      }
+
+      img {
+        position: absolute;
+        max-width: none;
+        max-height: none;
+        pointer-events: none;
+      }
+
+      &:active::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(to right, rgb(255 255 255 / 60%) 1px, transparent 1px),
+          linear-gradient(to bottom, rgb(255 255 255 / 60%) 1px, transparent 1px);
+        background-size: calc(100% / 3) calc(100% / 3);
+        pointer-events: none;
+      }
+    }
+
+    input[type="range"] {
+      margin: 1rem 0 0;
+    }
   }
 }

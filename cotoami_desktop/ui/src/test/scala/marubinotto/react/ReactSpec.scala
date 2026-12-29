@@ -126,6 +126,61 @@ class ReactSpec extends AsyncFunSuite {
     }
   }
 
+  test("icon preview rolls back cancelled drags and commits only the active pointer") {
+    mounted { (root, container) =>
+      import marubinotto.components.{FixedAspectCrop, SquareCrop}
+      var changes = Vector.empty[SquareCrop.Area]
+      Flush(() =>
+        root.render(FixedAspectCrop("icon.png", area => changes :+= area))
+      )
+      val window = dom.window.asInstanceOf[js.Dynamic]
+      val image = container.querySelector("img").asInstanceOf[dom.html.Image]
+      def dimension(name: String, size: Int): Unit =
+        js.Dynamic.global.Object.defineProperty(
+          image,
+          name,
+          js.Dynamic.literal(value = size)
+        )
+      dimension("naturalWidth", 900)
+      dimension("naturalHeight", 600)
+      val load = js.Dynamic.newInstance(window.Event)("load")
+      Flush(() => image.dispatchEvent(load.asInstanceOf[dom.Event]))
+      assert(changes == Vector(SquareCrop.Area(150, 0, 600)))
+      val frame = container.querySelector(".crop-frame").asInstanceOf[js.Dynamic]
+      var size = 400
+      val bounds: js.Function0[js.Object] = () => js.Dynamic.literal(width = size)
+      frame.getBoundingClientRect = bounds
+      val capture: js.Function1[Double, Unit] = _ => ()
+      frame.setPointerCapture = capture
+      def pointer(kind: String, x: Int, id: Int = 1): Unit = {
+        val event = js.Dynamic.newInstance(window.PointerEvent)(
+          kind,
+          js.Dynamic.literal(bubbles = true, pointerId = id, clientX = x)
+        )
+        val globals = js.Dynamic.global.globalThis
+        val previous = globals.IS_REACT_ACT_ENVIRONMENT
+        globals.IS_REACT_ACT_ENVIRONMENT = true
+        try Act(() => { frame.dispatchEvent(event); () })
+        finally globals.IS_REACT_ACT_ENVIRONMENT = previous
+      }
+
+      pointer("pointerdown", 200)
+      pointer("pointermove", 300)
+      assert(image.style.left == "0%")
+      pointer("pointerup", 300, 2)
+      pointer("pointercancel", 300)
+      assert(image.style.left == "-25%")
+      assert(changes.size == 1)
+
+      size = 200
+      pointer("pointerdown", 100)
+      pointer("pointerup", 50)
+      pointer("lostpointercapture", 50)
+      assert(changes.last == SquareCrop.Area(300, 0, 600))
+      assert(image.style.left == "-50%")
+    }
+  }
+
   test("file picker accepts one image via change or drop and clears drag state") {
     mounted { (root, container) =>
       var selected = Vector.empty[dom.Blob]

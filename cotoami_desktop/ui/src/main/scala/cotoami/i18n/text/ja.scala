@@ -1,6 +1,6 @@
 package cotoami.i18n.text
 
-import marubinotto.components.ImageViewer
+import marubinotto.components.{FixedAspectCrop, ImageViewer}
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -285,6 +285,7 @@ object ja extends Text {
     操作ノードを以下のように切り替えます。
     """
 
+  val iconCrop = FixedAspectCrop.Labels("矢印キーで画像を移動", "ズーム")
   val ModalNodeIcon_title = "ノードアイコンの変更"
   val ModalNodeIcon_inputImage = Fragment(
     "画像ファイルをドロップ、",

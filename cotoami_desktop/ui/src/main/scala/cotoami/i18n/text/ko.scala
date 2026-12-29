@@ -1,6 +1,6 @@
 package cotoami.i18n.text
 
-import marubinotto.components.ImageViewer
+import marubinotto.components.{FixedAspectCrop, ImageViewer}
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -286,6 +286,7 @@ object ko extends Text {
     아래와 같이 작업할 노드를 전환하려고 합니다.
     """
 
+  val iconCrop = FixedAspectCrop.Labels("화살표 키로 이미지 이동", "확대/축소")
   val ModalNodeIcon_title = "노드 아이콘 변경"
   val ModalNodeIcon_inputImage = Fragment(
     "여기에 이미지 파일을 드래그 앤 드롭하거나,",

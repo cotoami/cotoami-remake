@@ -1,6 +1,6 @@
 package cotoami.i18n.text
 
-import marubinotto.components.ImageViewer
+import marubinotto.components.{FixedAspectCrop, ImageViewer}
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -288,6 +288,7 @@ object de extends Text {
     Sie sind dabei, den Knoten zu wechseln, auf dem Sie arbeiten, wie unten gezeigt.
     """
 
+  val iconCrop = FixedAspectCrop.Labels("Bild mit den Pfeiltasten verschieben", "Zoom")
   val ModalNodeIcon_title = "Knoten-Symbol ändern"
   val ModalNodeIcon_inputImage = Fragment(
     "Ziehen Sie eine Bilddatei hierher,",

@@ -23,7 +23,6 @@
     "pmtiles": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-easy-crop": "5.0.7",
     "react-markdown": "^9.0.1",
     "react-select": "5.10.2",
     "rehype-external-links": "^3.0.0",

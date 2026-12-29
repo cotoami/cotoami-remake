@@ -1,8 +1,9 @@
 # Replacing third-party React components in Cotoami Desktop
 
-**Status** — In progress. Cotoami has replaced two of six libraries,
-`react-dropzone` and `react-flip-toolkit`. Automated tests pass. Manual
-checks in the desktop WebView and performance measurements are pending.
+**Status** — In progress. Cotoami has replaced three of six libraries,
+`react-dropzone`, `react-flip-toolkit` and `react-easy-crop`. Automated tests
+pass. Manual checks in the desktop WebView and performance measurements
+are pending.
 
 React and React DOM remain the renderer. Each migration can ship independently
 so the team can reassess the remaining work after each step.
@@ -41,7 +42,7 @@ on hooks, context, refs and React nodes in the view layer.
 | --- | --- | --- | --- | --- |
 | 1 | `react-dropzone` | [InputFile][file] | Low | Implemented |
 | 2 | `react-flip-toolkit` | [Flipper and Flipped][flip] | Low to medium | Implemented |
-| 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium | Proposed |
+| 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium | Implemented |
 | 4 | `simplebar-react` | [ScrollArea][scroll] | Medium | Proposed |
 | 5 | `react-select` | [Select][select] | Medium to high | Proposed |
 | 6 | `react-markdown` | [Markdown][markdown] | High | Proposed |
@@ -92,14 +93,24 @@ in the desktop WebViews on a representative dataset.
 
 ### 3. Fixed-aspect image cropping
 
-[FixedAspectCrop][crop] already uses Canvas to extract the cropped image.
-Keep that path and replace the interaction layer used by [ModalNodeIcon][icon].
-Use pointer events for dragging and model the zoom, image dimensions and
-offsets explicitly. Compute bounds and source-pixel coordinates in pure Scala.
+[ModalNodeIcon][icon] uses [FixedAspectCrop][crop] for square icons.
+[SquareCrop][square] starts with the largest centered square and keeps the
+selection inside the source image. The preview uses percentages derived from
+the same integer pixel rectangle as Canvas, so resizing the frame preserves
+the selection.
 
-Test portrait and landscape images, extreme zoom levels and dragging against
-each edge. Compare the exported image with the visible crop, including after
-a resize or cancelled pointer gesture.
+The frame captures one pointer at a time. Releasing it commits the selection.
+Cancellation or unexpected capture loss restores the previous selection.
+Arrow keys move the image by one source pixel, or ten with Shift. A native
+range input adjusts zoom from 100% to 300%. The dialog now encodes the
+selected area once when the user presses OK, avoiding races between exports.
+
+**Verification** — All 188 UI tests passed. A standalone browser check in
+Chromium and WebKit compared the exported pixels with the source region
+calculated from the rendered frame and image bounds. They matched after
+zoom, resize, drag, cancellation and keyboard movement. The production
+build reduced minified JavaScript by 16,985 bytes and added 675 bytes of
+CSS before compression. Saving through the desktop backend remains untested.
 
 ### 4. Scroll containers
 
@@ -174,6 +185,7 @@ custom renderer warrants its maintenance cost.
 [file]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/InputFile.scala
 [animator]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ListAnimator.scala
 [flip]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/Flipper.scala
+[square]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/SquareCrop.scala
 [crop]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/FixedAspectCrop.scala
 [scroll]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ScrollArea.scala
 [select]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/Select.scala
