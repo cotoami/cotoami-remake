@@ -1,6 +1,8 @@
 # Owner password setup and storage
 
-**Status** — Proposed implementation for Cotoami Desktop.
+**Status** — Implemented in Cotoami Desktop (`df6fded2`). Manual UI checks and
+end-to-end verification with the native credential stores on macOS, Windows,
+and Linux are still pending.
 
 Let users create, reopen, and copy a local database without choosing an owner
 password. Ask for one when they first register a server node that requires a
@@ -12,7 +14,7 @@ to open a copy in another environment without a saved credential.
 
 ## Behavior
 
-| Action | Current behavior | Proposed behavior |
+| Action | Previous behavior | Implemented behavior |
 | --- | --- | --- |
 | Create a database | Generate and display a password | Leave it unset |
 | Open an unprotected database in another environment | Generate and display a password | Leave it unset |
@@ -176,7 +178,7 @@ Replace `DatabaseInfo.new_owner_password: Option<String>` with
 initial dataset comes from a parent. Update the UI flag after successful setup.
 
 Refactor `generate_owner_password` in [state.rs](../../cotoami_node/crates/node/src/state.rs)
-to accept a user-selected password. The proposed Node API follows.
+to accept a user-selected password. The Node API is shown below.
 
 ```rust
 pub async fn set_owner_password(
@@ -196,9 +198,9 @@ true, before touching the database or credential store.
 ### Anonymous connections
 
 [ServerConnection::try_connect](../../cotoami_node/crates/node/src/state/server_conn.rs)
-currently evaluates `try_get_owner_password()?` before `ServerNode::password`
-can check for an encrypted password. Look up the owner password only when
-there is a stored password to decrypt. Otherwise send an anonymous request.
+sends an anonymous request when no encrypted password is stored. Otherwise,
+it reads the latest ciphertext from the database before decrypting it with
+the owner password, so existing connections survive password changes.
 
 ### Validate before registration or update
 
@@ -228,10 +230,9 @@ output, logs, or error messages.
 
 ### Desktop integration
 
-- Add [keyring](https://docs.rs/keyring/4.2.0/keyring/v1/index.html) to Tauri.
-  Evaluate the 4.x `v1` feature against the project's Rust version and build
-  requirements. Target Keychain Services on macOS, Credential Manager on
-  Windows, and Secret Service on Linux.
+- Tauri uses [keyring 4.2](https://docs.rs/keyring/4.2.0/keyring/v1/index.html)
+  with the default `v1` feature for Keychain Services on macOS, Credential
+  Manager on Windows, and Secret Service on Linux.
 - Wrap read, write, and delete operations in a testable desktop module. Run
   synchronous calls on a blocking thread. Keep platform dependencies out of
   the shared Node library and CLI.
@@ -309,23 +310,26 @@ generated passwords until migration succeeds because users may not know them.
 
 ## Verification checklist
 
+Checked items passed automated tests. Unchecked items include scenarios
+with partial test coverage that still need end-to-end verification.
+
 ### Database and UI
 
 - [ ] Create a database without a password and reopen it after restart and on another machine.
-- [ ] Connect and reconnect anonymously without an owner password.
+- [x] Connect and reconnect anonymously without an owner password.
 - [ ] Failed previews and abandoned previews never open setup.
 - [ ] First authenticated registration prompts when needed. Cancel leaves the server unregistered. Success resumes once. Later registrations skip setup.
 - [ ] Profile setup accepts a user-selected password that works on another machine. After a change, only the new password works.
 - [ ] Both profile actions reject mismatched confirmation and preserve state on cancel.
-- [ ] Existing servers reconnect after an owner password change.
+- [x] Existing servers reconnect after an owner password change.
 - [ ] Existing databases with generated passwords remain usable.
 - [ ] An unset password cannot grant remote owner access.
 
 ### Server operations and node switching
 
-- [ ] Direct authenticated `add_server` without an owner password returns the dedicated error, sends zero login requests, and leaves the database unchanged.
+- [x] Direct authenticated `add_server` without an owner password returns the dedicated error, sends zero login requests, and leaves the database unchanged.
 - [ ] Test both local and remote registration with the password configured and anonymous registration without one.
-- [ ] Under the same missing-password condition, editing `disabled` and `password` together preserves both values and connection state without reconnecting.
+- [x] Under the same missing-password condition, editing `disabled` and `password` together preserves both values and connection state without reconnecting.
 - [ ] A `disabled`-only edit passes the precheck. With an owner password, local and remote password updates succeed.
 - [ ] A configured parent can register a server even if the local password is unset. No local dialog appears.
 - [ ] An unconfigured parent rejects authenticated registration and updates without side effects even if the local password is set. Show guidance and allow anonymous registration.
@@ -345,12 +349,3 @@ generated passwords until migration succeeds because users may not know them.
 - [ ] Database update failure preserves runtime and stored values and prevents registration from resuming.
 - [ ] Simulate exit after database commit and a stale OS credential. Manual entry of the new password restores automatic authentication once storage recovers.
 - [ ] After migration, no test password appears in `configs.toml`, logs, or errors.
-
-## Suggested implementation order
-
-1. **Node** — Add the password API, anonymous connection handling, and registration and update checks.
-2. **Tauri** — Integrate the credential store, startup migration, database open and create paths, password command, and local state flag.
-3. **UI** — Add the shared dialog and profile actions.
-4. **UI** — Integrate setup with server registration and updates.
-5. **Desktop** — Remove automatic owner password generation and its startup dialog.
-6. **Tests** — Verify end-to-end behavior and compatibility with existing databases.
