@@ -1,0 +1,371 @@
+# Owner password setup and storage
+
+**Status** — Proposed implementation for Cotoami Desktop.
+
+Let users create, reopen, and copy a local database without choosing an owner
+password. Ask for one when they first register a server node that requires a
+connection password. Users can also set one earlier from the local node profile.
+
+The owner password authenticates the owner and protects saved connection
+passwords. It does not encrypt the entire database. Once set, it is required
+to open a copy in another environment without a saved credential.
+
+## Behavior
+
+| Action | Current behavior | Proposed behavior |
+| --- | --- | --- |
+| Create a database | Generate and display a password | Leave it unset |
+| Open an unprotected database in another environment | Generate and display a password | Leave it unset |
+| Open a protected database in another environment | Prompt for the password | Keep the existing prompt |
+| Connect or reconnect anonymously | Assume an owner password exists | Skip owner password lookup |
+| Register the first authenticated server locally | Assume an owner password exists | Ask the user to set one if needed |
+| Register an authenticated server while operating as a parent | Assume an owner password exists | Have the parent check its own configuration |
+| Register subsequent authenticated servers | Reuse the owner password | Keep this behavior |
+| Change the password from the profile | Generate a replacement | Let the user choose the replacement |
+
+Existing databases retain their passwords, including automatically generated
+ones. Only owner password generation changes. The protocol for rotating a
+server's initial connection password stays in place.
+
+## Registration flow
+
+[ModalIncorporate](../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modals/ModalIncorporate.scala)
+uses `connect` to preview a server and `incorporate` to register it. Check for
+an owner password **after the user confirms registration**. A failed preview
+or a decision to leave the preview should never trigger setup.
+
+```mermaid
+flowchart TD
+    A[Enter server URL and optional password] --> B[connect]
+    B --> C{Connected?}
+    C -- No --> D[Show connection error]
+    C -- Yes --> E[Preview server]
+    E --> F[Confirm registration]
+    F --> G{Connection password supplied?}
+    G -- No --> K[incorporate on the active node]
+    G -- Yes --> M{Operating locally?}
+    M -- Yes --> H{Local owner password set?}
+    H -- Yes --> K
+    H -- No --> I[ModalSetOwnerPassword]
+    I -- Cancel --> E
+    I -- Success --> K
+    M -- No --> R[Request registration on the parent]
+    R --> S{Parent owner password set?}
+    S -- No --> U[Stop and explain where to set it]
+    S -- Yes --> T[Register on the parent]
+    T --> L[Done]
+    K --> L
+```
+
+### Which node owns the credentials?
+
+[OperatingAs](../../cotoami_desktop/tauri/src/commands.rs) identifies the node
+that will store the connection details. This can be a parent node. The server
+being added is a separate participant. Apply the same rules when adding a
+password to an existing anonymous connection.
+
+- **Local operation.** Check `nodes.selfId.exists(nodes.isLocal)` before using
+  `DatabaseInfo.has_owner_password`. Complete setup in the database and
+  `NodeState` before calling `add_server`. If saving to the OS credential
+  store fails, resume after the user acknowledges the warning.
+- **Remote operation.** Let the parent validate its own credentials. If it
+  lacks an owner password, stop and show “Set an owner password on the parent
+  node you’re operating as, then try again.” Never open local setup, retrieve
+  the parent's owner password, or store it on the local machine.
+- **Switching nodes.** Wait until the active node is known. Retain the node
+  ID from the preview and check it again before submitting or resuming.
+  If it changed, stop and repeat the preview.
+
+## User interface
+
+Add `ModalSetOwnerPassword.scala` for both setup and changes. The initial
+registration prompt should look like this.
+
+```text
+Set an owner password                                      ×
+
+Set an owner password to protect the passwords you use to
+connect to remote nodes.
+
+Once you set it, you’ll also need to enter it when you open
+a copy of this database in another environment.
+
+Owner password
+[                                              ] [Show]
+Confirm owner password
+[                                              ] [Show]
+
+                              [Cancel] [Set and continue]
+```
+
+Reject empty input and require an exact match. Allow users to show or hide
+the input and prevent duplicate submissions. Cancel returns to the caller
+without changing the password or registering a server.
+
+In the node profile, keep the `isSelf && isLocal` condition. Show either
+**Not set** with **Set** or **Set** with **Change**. Both actions ask for the
+new password twice. Use the corresponding action as the submit label. Return
+to the profile after saving. Only the registration flow resumes registration.
+
+### Frontend changes
+
+Paths are relative to the [Scala UI](../../cotoami_desktop/ui/src/main/scala/cotoami).
+
+| File | Change |
+| --- | --- |
+| `subparts/modals/ModalSetOwnerPassword.scala` | Implement the shared dialog and its completion and cancellation behavior |
+| `subparts/Modal.scala` | Register the dialog and remove `NewPassword.forOwner`. Keep `Modal.NewPassword` for client passwords |
+| `subparts/modals/ModalIncorporate.scala` | Check the active node and resume registration once |
+| `subparts/modeless/FieldOwnerPassword.scala` | Offer Set or Change according to local state |
+| `backend/DatabaseInfo.scala` | Expose the local flag and the password command |
+| `Main.scala` | Remove the generated owner password dialog on database open |
+| `i18n/Text.scala` and locale files | Add the new messages and remove obsolete owner-only strings |
+
+### Japanese i18n resources (ja)
+
+Use the following Japanese copy in [ja.scala](../../cotoami_desktop/ui/src/main/scala/cotoami/i18n/text/ja.scala).
+The labels below identify the UI contexts. Preserve paragraph breaks in the
+messages and reuse existing localized labels where available.
+
+**Initial setup during registration**
+
+```text
+オーナーパスワードの設定                          ×
+
+リモートノードへの接続パスワードを保護するため、オーナーパスワードを設定する必要があります。
+
+一度設定すると、このデータベースを別の環境にコピーして開く際にも、オーナーパスワードの入力が必要になります。
+
+オーナーパスワード
+[                                        ] [表示]
+
+オーナーパスワード（確認）
+[                                        ] [表示]
+
+                     [キャンセル] [設定して続行]
+```
+
+**Profile states and actions**
+
+```text
+オーナーパスワード    未設定      [設定]
+オーナーパスワード    設定済み    [変更]
+```
+
+**Missing owner password on the parent**
+
+> 操作中の親ノードでオーナーパスワードを設定してから、もう一度お試しください。
+
+**Credential store warning**
+
+> オーナーパスワードをキーチェーンに保存できませんでした。
+>
+> 次回このデータベースを開く際に、オーナーパスワードの入力が必要になります。忘れないように安全な場所に保管してください。
+
+## Backend changes
+
+### Database lifecycle and password API
+
+Remove automatic generation from `create_database` and `open_database` in
+[db.rs](../../cotoami_desktop/tauri/src/commands/db.rs). Keep authentication
+for protected databases. [Node initialization](../../cotoami_node/crates/node/src/state/internal/init.rs)
+already supports an unset password. No database schema change is needed.
+
+Replace `DatabaseInfo.new_owner_password: Option<String>` with
+`has_owner_password: bool`. Derive it from the local database even when the
+initial dataset comes from a parent. Update the UI flag after successful setup.
+
+Refactor `generate_owner_password` in [state.rs](../../cotoami_node/crates/node/src/state.rs)
+to accept a user-selected password. The proposed Node API follows.
+
+```rust
+pub async fn set_owner_password(
+    &self,
+    new_password: String,
+    current_password: Option<String>,
+) -> Result<()>
+```
+
+Use [set_owner_password_if_none and change_owner_password](../../cotoami_node/crates/db/src/db/transactions/nodes/local.rs).
+The desktop caller gets the current password from `NodeState` when changing
+it. The user need not re-enter it. Rename the Tauri command from
+`new_owner_password` to `set_owner_password` and update its registration and
+permissions. Reject the command when `OperatingAs::operating_remote()` is
+true, before touching the database or credential store.
+
+### Anonymous connections
+
+[ServerConnection::try_connect](../../cotoami_node/crates/node/src/state/server_conn.rs)
+currently evaluates `try_get_owner_password()?` before `ServerNode::password`
+can check for an encrypted password. Look up the owner password only when
+there is a stored password to decrypt. Otherwise send an anonymous request.
+
+### Validate before registration or update
+
+In [servers.rs](../../cotoami_node/crates/node/src/state/service/nodes/servers.rs),
+check that the active node can obtain its owner password from `NodeState`
+after input validation and before any side effects. Enforce this for local,
+remote, and direct API calls.
+
+| Operation | Condition | Check before |
+| --- | --- | --- |
+| `add_server` | `input.password.is_some()` | Generating a replacement connection password or calling `log_into_server`, which can invalidate the initial password |
+| `edit_server` | `values.password.is_some()` | Changing `disabled`, saving a password, or reconnecting |
+
+Return a distinct missing-owner-password error. Leave the database, remote
+credentials, and connection state untouched, including when an edit supplies
+both `disabled` and `password`. Distinguish this error from failed server
+authentication in the UI. Skip this check for anonymous registration and
+edits that supply no password.
+
+## Credential storage and migration
+
+The database stores the owner password hash and encrypted connection
+passwords. The OS credential store enables automatic authentication on the
+same machine. Keep the plaintext owner password in memory while the database
+is open. Never return a stored password to the UI or include it in debug
+output, logs, or error messages.
+
+### Desktop integration
+
+- Add [keyring](https://docs.rs/keyring/4.2.0/keyring/v1/index.html) to Tauri.
+  Evaluate the 4.x `v1` feature against the project's Rust version and build
+  requirements. Target Keychain Services on macOS, Credential Manager on
+  Windows, and Secret Service on Linux.
+- Wrap read, write, and delete operations in a testable desktop module. Run
+  synchronous calls on a blocking thread. Keep platform dependencies out of
+  the shared Node library and CLI.
+- Use a stable service name derived from the application identifier and
+  credential purpose. Use the local node UUID as the account name so renaming
+  a node or moving a database does not change the lookup key.
+- In [config.rs](../../cotoami_desktop/tauri/src/config.rs), separate the
+  persisted settings from the runtime `NodeConfig`. Omit `owner_password`
+  from the new file format. Never write a newly entered password to TOML.
+
+### First launch after upgrade
+
+Before opening a database, Tauri automatically migrates **all nodes** in the
+existing `configs.toml`. Users need not open individual databases, start a
+migration, or re-enter generated passwords.
+
+1. Check for legacy `owner_password` fields at startup. Skip migration on a
+   fresh install or after successful migration. Read plaintext only through
+   the legacy reader.
+2. Before ordinary settings writes, save each existing password under its
+   node UUID and verify it by reading it back. Preserve the original value
+   without requiring a reset. If a credential already exists with a different
+   value, defer the decision until the target database can authenticate it.
+3. Once all entries are verified, write settings without secrets to a
+   temporary file in the same directory and atomically replace the original.
+4. On failure, retain the original file. Prevent ordinary settings writes
+   from discarding pending credentials. Tell the user that plaintext remains
+   in the old file and retry automatically on the next launch. Do not create
+   another plaintext backup.
+
+### Opening a database
+
+1. Check the database's own password state. If unset, open it without looking
+   up credentials for that database.
+2. Otherwise, try the OS credential for the node UUID. Distinguish a missing
+   entry, a locked store, denied access, an unavailable service, and a rejected
+   password. On success, open the database.
+3. If the store cannot supply a valid password, try the **same UUID's pending
+   legacy password** before prompting. On success, keep the authenticated
+   value in `NodeState` and open the database. Successful authentication alone
+   does not complete migration.
+4. Prompt only when neither source supplies a valid password. Use the same
+   prompt on a new machine. Report unrelated database errors directly.
+5. Save a manually entered value only after successful authentication. Move
+   the current pre-authentication save in `open_database` accordingly.
+   If saving fails, warn that the password will be needed again. Continue
+   using the in-memory value.
+
+### Setting or changing a password
+
+Serialize changes per node. A change succeeds once the database and
+`NodeState` have been updated. No temporary credential store entry is needed.
+
+1. For a change, obtain the current password from `NodeState` without reading
+   the OS store. Save the new hash and re-encrypt all saved connection
+   passwords in the same database transaction. On database failure, leave
+   runtime and stored credentials intact and display the error in the dialog.
+2. Update `NodeConfig.owner_password` in `NodeState` and attempt to write
+   directly to the node's usual OS credential entry.
+3. Return the storage outcome separately from the success of the password
+   operation. If the write fails, keep the new plaintext only in memory,
+   update the UI flag, and show the warning below. Do not roll back the
+   database. Release in-memory references on database close or app exit.
+4. After acknowledgment, resume registration or return to the profile.
+   Existing connections can reconnect using the in-memory password. If the
+   app exits after the database update or the store retains an old value,
+   use the normal open flow to accept the new password and retry storage.
+
+> We couldn’t save your owner password to the system credential store.
+>
+> You’ll need to enter it the next time you open this database. Keep it in a safe place.
+
+This recovery path assumes the user chose the password. Preserve legacy
+generated passwords until migration succeeds because users may not know them.
+
+## Verification checklist
+
+### Database and UI
+
+- [ ] Create a database without a password and reopen it after restart and on another machine.
+- [ ] Connect and reconnect anonymously without an owner password.
+- [ ] Failed previews and abandoned previews never open setup.
+- [ ] First authenticated registration prompts when needed. Cancel leaves the server unregistered. Success resumes once. Later registrations skip setup.
+- [ ] Profile setup accepts a user-selected password that works on another machine. After a change, only the new password works.
+- [ ] Both profile actions reject mismatched confirmation and preserve state on cancel.
+- [ ] Existing servers reconnect after an owner password change.
+- [ ] Existing databases with generated passwords remain usable.
+- [ ] An unset password cannot grant remote owner access.
+
+### Server operations and node switching
+
+- [ ] Direct authenticated `add_server` without an owner password returns the dedicated error, sends zero login requests, and leaves the database unchanged.
+- [ ] Test both local and remote registration with the password configured and anonymous registration without one.
+- [ ] Under the same missing-password condition, editing `disabled` and `password` together preserves both values and connection state without reconnecting.
+- [ ] A `disabled`-only edit passes the precheck. With an owner password, local and remote password updates succeed.
+- [ ] A configured parent can register a server even if the local password is unset. No local dialog appears.
+- [ ] An unconfigured parent rejects authenticated registration and updates without side effects even if the local password is set. Show guidance and allow anonymous registration.
+- [ ] While operating remotely, hide profile actions and reject direct setup commands without changing the local database or credential store.
+- [ ] Switching nodes during preview or setup never resumes registration on a different node.
+
+### Credential store and migration
+
+- [ ] Test setup, restart, change, and automatic authentication after another restart on macOS, Windows, and Linux.
+- [ ] An unprotected database opens even when the store is unavailable.
+- [ ] First launch migrates multiple nodes before opening a database without prompting. Subsequent launches skip completed migration and leave entries unchanged.
+- [ ] Partial failure preserves pending credentials. Restart retries automatically.
+- [ ] When the store is unavailable or contains an outdated value, a valid pending password opens the database without prompting. Migration completes after recovery.
+- [ ] Only prompt when both sources fail. Never try another UUID's password or overwrite a valid credential after failed authentication.
+- [ ] With a locked store, denied access, or service outage, manual entry works without plaintext persistence.
+- [ ] Setup and changes work during an outage. After the warning, registration and reconnection work in memory.
+- [ ] Database update failure preserves runtime and stored values and prevents registration from resuming.
+- [ ] Simulate exit after database commit and a stale OS credential. Manual entry of the new password restores automatic authentication once storage recovers.
+- [ ] After migration, no test password appears in `configs.toml`, logs, or errors.
+
+## Suggested implementation order
+
+1. **Node** — Add the password API, anonymous connection handling, and registration and update checks.
+2. **Tauri** — Integrate the credential store, startup migration, database open and create paths, password command, and local state flag.
+3. **UI** — Add the shared dialog and profile actions.
+4. **UI** — Integrate setup with server registration and updates.
+5. **Desktop** — Remove automatic owner password generation and its startup dialog.
+6. **Tests** — Verify end-to-end behavior and compatibility with existing databases.
+
+## Open review questions
+
+These proposals remain outside the agreed behavior above.
+
+- Should migration remove verified legacy entries per node? Define how ordinary
+  settings writes preserve other pending entries and how to retire a pending
+  password if the user changes it before migration completes.
+- Should unreadable or malformed settings block writes until recovery?
+  The current loader can return empty settings after a read failure.
+- Should both Scala and Rust reject whitespace-only input while preserving
+  leading and trailing spaces? The existing [password prompt](../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modals/ModalInputPassword.scala)
+  rejects blank input.
+- Should `NodeState` retrieve the current password internally so callers pass
+  only the new password?
