@@ -49,6 +49,8 @@ object ModalInputPassword {
       case Msg.PasswordInput(password) =>
         (model.copy(passwordInput = password, error = None), Cmd.none)
 
+      case Msg.Submit if !model.readyToSubmit => (model, Cmd.none)
+
       case Msg.Submit =>
         (
           model.copy(submitting = true),
@@ -83,25 +85,31 @@ object ModalInputPassword {
         )
       ),
       model.message.map(section(className := "message")(_)),
-      section(className := "input-password")(
-        input(
-          `type` := "password",
-          value := model.passwordInput,
-          onChange := (e => dispatch(Msg.PasswordInput(e.currentTarget.value)))
+      form(
+        onSubmit := (e => {
+          e.preventDefault()
+          if (model.readyToSubmit) dispatch(Msg.Submit)
+        })
+      )(
+        section(className := "input-password")(
+          input(
+            `type` := "password",
+            value := model.passwordInput,
+            onChange := (e => dispatch(Msg.PasswordInput(e.currentTarget.value)))
+          )
+        ),
+        div(className := "buttons")(
+          button(
+            `type` := "button",
+            className := "cancel contrast outline",
+            onClick := (_ => dispatch(Modal.Msg.CloseModal(modalType)))
+          )("Cancel"),
+          button(
+            `type` := "submit",
+            disabled := !model.readyToSubmit,
+            aria - "busy" := model.submitting.toString()
+          )("OK")
         )
-      ),
-      div(className := "buttons")(
-        button(
-          `type` := "button",
-          className := "cancel contrast outline",
-          onClick := (_ => dispatch(Modal.Msg.CloseModal(modalType)))
-        )("Cancel"),
-        button(
-          `type` := "button",
-          disabled := !model.readyToSubmit,
-          aria - "busy" := model.submitting.toString(),
-          onClick := (_ => dispatch(Msg.Submit))
-        )("OK")
       )
     )
   }

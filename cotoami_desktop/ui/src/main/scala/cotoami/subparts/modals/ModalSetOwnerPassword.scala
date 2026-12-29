@@ -115,32 +115,40 @@ object ModalSetOwnerPassword {
     )(if (m.changing) t.Owner_changeTitle else t.Owner_title)(
       Option.when(!m.changing)(p()(t.Owner_reason)),
       Option.when(!m.changing)(p()(t.Owner_copy)),
-      passwordField(
-        if (m.changing) t.Owner_newPassword else t.FieldOwnerPassword,
-        false,
-        m.show,
-        m.password
-      ),
-      passwordField(
-        if (m.changing) t.Owner_confirmNewPassword else t.Owner_confirm,
-        true,
-        m.showConfirmation,
-        m.confirmation
-      ),
-      Option.when(m.confirmation.nonEmpty && m.password != m.confirmation)(
-        section(className := "error")(t.Owner_mismatch)
-      ),
-      div(className := "buttons")(
-        button(
-          className := "cancel contrast outline",
-          disabled := m.saving,
-          onClick := (_ => dispatch(Modal.Msg.CloseModal(kind)))
-        )(t.Cancel),
-        button(
-          disabled := !m.valid,
-          aria - "busy" := m.saving.toString,
-          onClick := (_ => dispatch(Msg.Submit))
-        )(if (m.changing) t.Owner_change else t.Owner_continue)
+      form(
+        onSubmit := (e => {
+          e.preventDefault()
+          if (m.valid) dispatch(Msg.Submit)
+        })
+      )(
+        passwordField(
+          if (m.changing) t.Owner_newPassword else t.FieldOwnerPassword,
+          false,
+          m.show,
+          m.password
+        ),
+        passwordField(
+          if (m.changing) t.Owner_confirmNewPassword else t.Owner_confirm,
+          true,
+          m.showConfirmation,
+          m.confirmation
+        ),
+        Option.when(m.confirmation.nonEmpty && m.password != m.confirmation)(
+          section(className := "error")(t.Owner_mismatch)
+        ),
+        div(className := "buttons")(
+          button(
+            `type` := "button",
+            className := "cancel contrast outline",
+            disabled := m.saving,
+            onClick := (_ => dispatch(Modal.Msg.CloseModal(kind)))
+          )(t.Cancel),
+          button(
+            `type` := "submit",
+            disabled := !m.valid,
+            aria - "busy" := m.saving.toString
+          )(if (m.changing) t.Owner_change else t.Owner_continue)
+        )
       )
     )
   }

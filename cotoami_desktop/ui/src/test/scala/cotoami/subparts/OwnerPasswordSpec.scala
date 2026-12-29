@@ -54,6 +54,27 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     ))
   )
 
+  test("password dialogs have one submit button and keep auxiliary actions separate") {
+    val context = app()
+    val login = ModalInputPassword.Model(_ => Preview.Msg.Cancel.into, "Password")
+    val input = ModalInputPassword(login)(using _ => ())
+    val dialogs = Seq(input) ++ Seq(false, true).map { changing =>
+      Setup(Setup.Model(changing = changing))(using context, _ => ())
+    }
+    dialogs.foreach { dialog =>
+      val html = RenderOwnerPassword(ReactNode.toJs(dialog))
+      val form = html.substring(html.indexOf("<form"), html.indexOf("</form>"))
+      assert(form.contains("<input"))
+      assert("""type="submit"""".r.findAllIn(form).length == 1)
+      assert(form.contains("""type="button" class="cancel"""))
+      assert(!form.contains("toggle-password") ||
+        form.contains("""type="button" class="default toggle-password"""))
+    }
+    assert(ModalInputPassword.update(ModalInputPassword.Msg.Submit, login)._2 == Cmd.none)
+    val busy = login.copy(passwordInput = "pw", submitting = true)
+    assert(ModalInputPassword.update(ModalInputPassword.Msg.Submit, busy)._2 == Cmd.none)
+  }
+
   test("setup and change require a nonempty exact match and reject duplicate submits") {
     for (changing <- Seq(false, true)) {
       val empty = Setup.Model(changing = changing)
