@@ -1,13 +1,47 @@
 # Evaluating a Scala.js virtual DOM for Cotoami Desktop
 
-**Status** — Exploratory proposal. No benchmarks have been run and no migration
-decision has been made.
+**Status** — [All six third-party React components](replacing-react-components.md)
+have been replaced. The replacements passed automated tests. Desktop WebView
+checks and performance measurements are pending. React and React DOM are the
+only direct React runtime dependencies in the [UI package][packages]. The
+adapters still use React. The renderer below is a proposal.
 
-A Scala.js renderer could outperform React on Cotoami workloads if it can skip
-enough work when only a small part of the model changes. The first experiment
-should measure how much of that benefit we can capture within the existing
-React facade. That gives us a fair baseline for deciding whether maintaining
-our own renderer is worthwhile.
+The design question for scalafui is how little rendering machinery a program
+needs when it already has a model, a message queue and explicit effects.
+Prototype a synchronous DOM renderer with no independent component update
+loop. Evaluate correctness, ease of testing and performance before committing
+to removing React.
+
+## What needs to survive React?
+
+Use a concrete interaction and a failing test to justify each renderer feature.
+Keep decisions that can be expressed as pure Scala transitions outside the DOM
+implementation.
+
+| Current React mechanism | Required behavior | Proposed owner |
+| --- | --- | --- |
+| Functional components, children, fragments | Compose views, including zero or many siblings without extra markup | Scala functions and VNode groups |
+| Element types and keys | Keep the right DOM and resources on reorder, reset them for a new instance | Renderer |
+| Synthetic events and controlled inputs | Deliver edits once, preserve native focus, selection and composition | Typed native listeners and a tested form adapter |
+| `useState` | Remember a menu selection, draft or open viewer across renders | Parent model or a child feature with messages |
+| Context and `useCallback` | Supply current labels, pane data and event targets | Explicit arguments, stable addresses and dispatch |
+| Refs and layout effects | Measure committed nodes, manage focus and release browser resources | Element-bound controllers |
+| Other effects | Run work for a transition or maintain a stream | `Cmd` and `Sub` for work independent of DOM lifetime, controllers otherwise |
+
+For example, pass labels directly to ImageViewer and pane inputs to SplitPane.
+In SelectCotonoma, model keyboard navigation as transitions and have a controller
+scroll the highlighted option into view. For [EditorCoto][editor], specify who
+owns each draft during composition, when to publish it and how to handle an
+external reset. Test those transitions while React still renders the editor.
+Keep DOM handles, pointer capture and observer instances out of the model.
+A controller can dispatch messages, but cannot schedule its own view.
+
+Do not implement ordered hook slots, effect dependency arrays, a provider
+registry, synthetic event propagation, concurrent scheduling, Suspense, SSR
+or hydration. Start with eager views. Add explicit lazy boundaries only where
+measurements justify the extra dependency tracking. If a behavior seems to
+require another lifecycle phase, first write down the observable ordering it
+needs and test whether the existing phases suffice.
 
 ## Where the current UI spends work
 
@@ -20,9 +54,9 @@ bodies can run later, during React rendering.
 
 [Main.view][main] builds the top-level UI with the model available as a
 `given Context`. The [React facade][react] wraps nodes, converts collections
-to JavaScript arrays, unwraps children and creates React elements. External
-components also encode their props. A custom renderer could avoid some of
-these allocations. Their actual cost depends on the optimized Scala.js output
+to JavaScript arrays, unwraps children and creates React elements. A custom
+renderer could avoid some of these allocations. Their actual cost depends on the
+optimized Scala.js output
 and the JavaScript engine.
 
 The [timeline][timeline] is a useful test case. Building an article involves
@@ -64,44 +98,102 @@ entries, selection, permissions and language. Preserve references where
 possible, or compare individual fields when constructing a fresh input
 record. Use stable view identifiers and dispatch functions. A fresh closure
 can defeat reuse, and a cached callback that captured an old model can act
-on stale state. Local component updates must still reach their target.
+on stale state. Include child state
+and instance identity in the inputs. A child message
+must invalidate every enclosing boundary whose output it changes.
 
-## Scope of a prototype
+## Implementation sequence
 
-Keep the existing [HTML DSL][html] where practical and add a
-`marubinotto.vdom` implementation alongside `marubinotto.react`. The existing
-`fui` runtime already owns message processing, commands and subscriptions.
-The prototype can use synchronous reconciliation without implementing
-React's general-purpose scheduling, Suspense or server hydration.
+### 1. Capture the existing behavior
 
-- Represent empty nodes, text, elements and lazy views directly in Scala.js.
-  Consider JavaScript arrays for children and attributes to avoid repeated
-  collection conversion.
-- Track mounted DOM nodes and previous lazy results separately. Match siblings
-  by stable keys and compatible node types so prepending a Coto preserves the
-  identity of existing articles.
-- Patch changed text, attributes, DOM properties and event listeners. Support
-  refs, post-commit effects and cleanup on replacement or removal.
-- Let React mount an empty container through a ref. Give the prototype sole
-  ownership of its descendants and dispose of it when React unmounts the host.
+Finish the WebView checks in the component replacement plan and record the
+release baseline below. Start with a small timeline fixture containing a keyed
+list, optional controls, an editable field and a selection action. Replay the
+same message sequences against both backends. Assert visible text, emitted
+messages, focus and node identity. A markup snapshot cannot detect an input
+being recreated. Keep the optimized React comparison separate from this
+correctness baseline.
 
-Start with a representative list. A plain-text fixture can isolate renderer
-costs, but a migration decision requires equivalent Markdown output and
-interactions. If profiling still shows substantial static tree construction,
-a later experiment could use Scala 3 inline methods or macros to separate
-static markup from dynamic values.
+### 2. Build a standalone renderer in scalafui
 
-## Migration constraints
+The [UI source policy][ui] keeps `fui`, `router`, `react` and their tests
+synchronized with upstream scalafui. Develop reusable code and tests upstream
+in a sibling `marubinotto.vdom` package. Keep the fixture and compatibility
+adapters in Cotoami outside the vendored packages. Leave Program unchanged
+for the first experiment.
 
-The [UI package][packages] now depends directly on React and React DOM
-as its only React runtime packages. The [six component replacements](replacing-react-components.md)
-still use React adapters. Preserve their lifecycle requirements, including
-list identity during animations and open Mermaid viewers across theme changes.
+1. Define immutable empty, text, element and group nodes. Retain the familiar
+   [HTML DSL][html] syntax where practical. Separate attributes, properties,
+   styles and handlers. Keep DOM references and cleanup functions in a
+   separate mounted tree owned by one root with `render` and `unmount`.
+2. Mount and remove before implementing reuse. Represent groups with start
+   and end anchors so empty groups can grow and keyed groups can move as a
+   unit. Test nested groups, adjacent text and repeated unmount.
+3. Reuse compatible nodes by sibling key or, for unkeyed children, original
+   position. Reject duplicate sibling keys in development. Replace on key,
+   kind or tag change. Index old keyed children once, place matches in new
+   order and dispose unmatched entries. Test prepend, deletion, reversal and
+   same-key tag changes. Compare generated edit sequences with fresh mounts
+   for output and separately assert identity and disposal counts.
+4. Patch only changed values and remove stale styles and attributes. Treat
+   `value` and `checked` as live properties. Compare with the DOM before
+   writing and defer conflicting writes during IME composition. Map text
+   edits to native `input` and test checkbox and select changes separately.
+   Replace stale callbacks without accumulating listeners. Verify bubbling,
+   cancellation and delivery to the latest model.
 
-[EditorCoto][editor] and [BrowserShell][shell] use effects extensively.
-Before moving either, test effect ordering and cleanup, focus, selection,
-caret position and Japanese IME composition. Include repeated mount and
-unmount cycles to catch leaked listeners and timers.
+Use scalafui's serial jsdom tests for DOM operations. Verify focus and
+selection after moves, IME, layout and animation in the desktop WebView.
+
+### 3. Add one DOM lifecycle and test it in isolation
+
+Attach a controller by stable kind to an element. On removal or replacement,
+dispose descendants before parents while still attached. After all DOM writes,
+mount new controllers and update retained ones with current inputs, children
+first. A move preserves the controller. Release listeners, timers, observers
+and animations exactly once. Queue messages raised during commit until the
+current runtime step completes. Test the trace including dispatch from mount,
+replacement, root teardown and late callbacks from disposed instances.
+
+Use ScrollArea to test measurement and cleanup. For Flipper, retain the
+previous geometry and measure again after commit. Verify animation during
+rapid prepends. If layout can change between commits, test whether a
+pre-mutation read is necessary. Keep imperative DOM writers such as diagram
+renderers inside a dedicated host whose descendants they own exclusively.
+
+### 4. Exercise a real subtree under React
+
+Mount the fixture through a React ref on an empty host. Pass current inputs
+and dispatch after each React commit and unmount the nested root on cleanup.
+Only the nested renderer writes descendants. Keep this bridge one-way.
+Port a timeline slice including Markdown and controls, then compare eager
+and lazy versions. Verify that changing theme preserves an open Mermaid
+viewer and that changing permissions updates actions. Include bridge costs
+in measurements. Removing the host adapter should restore the React path.
+
+### 5. Integrate the runtime only after the comparison
+
+If the decision criteria below are met, parameterize the view result and
+inject a renderer at the browser root upstream. Preserve the existing React
+entry point during migration. Cover Program, Runtime, FeatureProgram,
+[Feature][feature] and [FeatureSlots][slots], which currently reference
+`ReactNode`. Preserve the slot's view ID and generation as a keyed group.
+Reopening the same child must reset DOM resources and reject stale events.
+Cotoami currently uses Program, so adopting Feature is optional.
+
+Test the synchronous order explicitly. Store the model, build the view,
+commit DOM and controllers, run commands, reconcile subscriptions, then
+process queued messages. Check runtime error handling and shutdown. React's
+render request can return before commit, so audit commands that read DOM
+and move those reads into controllers. Do not add frame batching in this step.
+
+Synchronize the upstream packages and tests together. Expand the migrated
+subtree from leaves toward the root, keeping [BrowserShell][shell] and the
+editor until focus, caret, Japanese IME and repeated teardown checks pass.
+Switch the application root when all descendants can render independently
+of React. Remove the bridge and React dependencies after a production build,
+dependency audit, full UI tests and WebView replay confirm the new path.
+Repeat those checks with React removed.
 
 ## Experiments and decision criteria
 
@@ -120,11 +212,14 @@ unmount cycles to catch leaked listeners and timers.
    visible content and reuse rules as the optimized React version. Include
    the cost of crossing any remaining React boundaries. Check that unrelated
    edits skip article views and that repository-only changes refresh them.
-4. **Decide whether to expand.** If the prototype delivers a repeatable,
-   user-visible gain over optimized React without interaction regressions,
-   parameterize the program's view result and give the runtime a
-   `Renderer[Node]` with `render` and `unmount`. Migrate one subtree at a time.
-   If memoization captures most of the gain, keep the React backend.
+4. **Decide whether to expand.** Require interaction parity, no leaked
+   resources and the agreed latency budget. Record which behaviors now have
+   pure transition tests and which still need browser tests. Compare the
+   maintenance cost of the renderer and adapters with the React facade.
+   Proceed for a repeatable user-visible gain or a demonstrated reduction
+   in hard-to-test behavior with no material performance regression. If
+   moving state out of hooks and memoizing views already delivers the
+   benefits, retain React and keep those improvements.
 
 Report median and 95th-percentile input-to-paint latency, missed frames,
 article render counts, allocations and garbage collection. Use traces to
@@ -142,3 +237,6 @@ microbenchmark alone cannot justify a full migration.
 [packages]: ../../cotoami_desktop/ui/package.json
 [editor]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/EditorCoto.scala
 [shell]: ../../cotoami_desktop/ui/src/main/scala/cotoami/browser/BrowserShell.scala
+[ui]: ../../cotoami_desktop/ui/README.md#scalafui-sources-and-tests
+[feature]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/Feature.scala
+[slots]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/FeatureSlots.scala
