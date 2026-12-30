@@ -277,3 +277,22 @@ test("P3 ignores the old head and P4 waits for editor dismissal", t => {
   assert.deepEqual(metrics.stop().samples.map(r => [r.scenario, r.status]),
     [["P4", "ok"], ["P3", "ok"]])
 })
+
+test("P6 counts frames once across edits and stops at publication", t => {
+  const { window, metrics, find, frame } = fixture(t)
+  const field = find("textarea")
+  frame(16)
+  for (const value of ["a", "ab"]) {
+    field.value = value
+    field.dispatchEvent(new window.Event("input", { bubbles: true }))
+    frame(16)
+    frame(16)
+    frame(60)
+  }
+  metrics.publish({}, "flow", "ab")
+  frame(80)
+  const [a, b, sync] = metrics.stop().samples
+  assert.deepEqual(a.frameIntervalsMs, [16, 16, 60])
+  assert.deepEqual(b.frameIntervalsMs, [16, 16, 60])
+  assert.deepEqual(sync.frameIntervalsMs, [80])
+})

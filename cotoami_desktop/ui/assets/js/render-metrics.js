@@ -16,6 +16,9 @@ export function installMetrics(win, save = () => {}) {
     if (!recording) return
     if (lastFrame !== undefined) {
       const delta = time - lastFrame
+      // Attribute each interval to the most recent edit, including the
+      // idle gaps between keys. Publication starts a separate P7 window.
+      for (const input of inputs.values()) input.sample.frameIntervalsMs.push(delta)
       if (active) active.row.frameIntervalsMs.push(delta)
       else if (!frameMs) {
         idle.push(delta)
@@ -117,12 +120,12 @@ export function installMetrics(win, save = () => {}) {
       field.closest(".flow-input") ? "flow" : null
     if (!editor) return
     const previous = inputs.get(editor)
-    inputs.set(editor, { time, field, trusted: event.isTrusted })
     const sample = {
-      scenario: "P6", action: "input", editor, startMs: time, loaded,
+      scenario: "P6", action: "input", editor, startMs: time, loaded, frameIntervalsMs: [],
       source: event.isTrusted ? "trusted-input" : "synthetic-input",
       endpoint: "second-frame-proxy", intervalMs: previous && time - previous.time
     }
+    inputs.set(editor, { time, field, trusted: event.isTrusted, sample })
     const value = field.value
     pendingInputs.add(sample)
     frame(() => frame(() => {
