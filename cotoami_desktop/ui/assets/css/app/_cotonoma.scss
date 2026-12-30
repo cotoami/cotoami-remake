@@ -1,41 +1,98 @@
 .cotonoma-select {
   color: var(--color-in-light-background);
 
-  // Reset Pico's generic input styles for react-select's internal text input.
-  // react-select manages that input's size and positioning itself; forcing it
-  // to behave like a normal full-width form field causes the typed text to be
-  // clipped or shifted while editing.
-  input {
-    box-sizing: content-box;
-    height: auto;
-    width: auto !important;
-    min-width: 2px;
-    margin: 0;
-    padding: 0 !important;
-    border: 0;
-    border-radius: 0;
-    appearance: auto;
-    background: transparent;
-    color: inherit;
-    direction: ltr;
-    font: inherit;
-    text-align: left;
+  min-width: 0;
+  position: relative;
 
-    &:is(:active, :focus) {
+  .select-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 8px;
+    background: white;
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:focus-within {
+      border-color: #2477cf;
+      box-shadow: 0 0 0 1px #2477cf;
+    }
+
+    > .existing-cotonoma,
+    > .new-cotonoma,
+    > input {
+      grid-area: 1 / 1;
+    }
+
+    > input {
+      position: relative;
+      min-width: 0;
+      width: 100%;
+      height: 36px;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
       box-shadow: none;
+
+      &:read-only { cursor: pointer; }
+      &::placeholder { color: #666; }
     }
   }
 
-  div[data-value] {
-    direction: ltr;
-    text-align: left;
-    transform: none !important;
+  button.select-clear {
+    width: 28px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    background: none;
+    color: inherit;
+    border: none;
+    box-shadow: none;
+    font-size: 1.2rem;
+  }
 
-    &::after {
-      box-sizing: content-box;
-      direction: ltr;
-      font: inherit;
-      text-align: left;
+  .select-arrow {
+    padding-left: 6px;
+    color: #666;
+  }
+
+  .select-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .select-menu {
+    position: fixed;
+    inset: auto;
+    z-index: 1000;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px 0;
+    background: white;
+    color: inherit;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px #0002;
+
+    .select-empty,
+    [role="option"] { padding: 8px 12px; }
+    .select-empty { text-align: center; }
+    [role="option"] { cursor: pointer; }
+    [aria-selected="true"] { background: #eaf3ff; }
+    .highlighted { background: #c9e3ff; }
+    [aria-disabled="true"] {
+      opacity: 0.5;
+      cursor: default;
     }
   }
 

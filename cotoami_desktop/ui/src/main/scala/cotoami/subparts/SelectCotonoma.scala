@@ -1,127 +1,330 @@
 package cotoami.subparts
 
 import scala.scalajs.js
-
-import marubinotto.react.ReactNode
-import marubinotto.react.html._
-
-import marubinotto.facade.Nullable
-import marubinotto.components.Select
-
+import org.scalajs.dom
+import marubinotto.react.*
+import marubinotto.react.Hooks.*
+import marubinotto.react.html.*
 import cotoami.Context
 import cotoami.models.{Cotonoma, Id, Node}
 
 object SelectCotonoma {
-  sealed trait CotonomaOption extends Select.SelectOption
+  // Reference identity distinguishes repeated queries, even across modal sessions.
+  final class Search(val query: String)
 
-  class ExistingCotonoma(
-      val cotonoma: Cotonoma,
-      val disabled: Boolean = false
-  ) extends CotonomaOption {
-    val value: String = s"cotonoma:${cotonoma.id}"
-    val label: String = cotonoma.name
-    val isDisabled: Boolean = disabled
+  sealed trait CotonomaOption {
+    def key: String
+    def label: String
+    def isDisabled: Boolean
   }
 
-  class NewCotonoma(
-      val name: String,
-      // While we want to use the `Id[Node]` type here, but the type can't be restored
-      // when passed back from the Select component. (Probably since it's an AnyVal the
-      // type information would be lost).
-      val targetNodeId: String
+  final class ExistingCotonoma(
+      val cotonoma: Cotonoma,
+      val isDisabled: Boolean = false
   ) extends CotonomaOption {
-    val value: String = s"new-cotonoma:${name}:${targetNodeId}"
-    val label: String = name
-    val isDisabled: Boolean = false
+    val key = s"existing:${cotonoma.id}"
+    val label = cotonoma.name
+  }
+
+  final class NewCotonoma(val name: String, val targetNodeId: Id[Node])
+      extends CotonomaOption {
+    val key = s"new:$targetNodeId:$name"
+    val label = name
+    val isDisabled = false
   }
 
   def apply(
-      className: String = "",
       options: Seq[CotonomaOption],
-      placeholder: Option[String] = None,
-      inputValue: js.UndefOr[String] = js.undefined,
-      defaultValue: Option[CotonomaOption] = None,
-      value: js.UndefOr[Option[CotonomaOption]] = js.undefined,
-      onInputChange: Option[(String, Select.InputActionMeta) => String] = None,
-      allowNewCotonomas: Boolean = false,
+      value: Option[CotonomaOption],
+      placeholder: String,
+      onChange: Option[CotonomaOption] => Unit,
+      className: String = "",
+      query: String = "",
+      onQuery: Option[String => Unit] = None,
+      emptyText: String = "",
       showRootMark: Boolean = false,
       rootMarkLabel: Option[String] = None,
       currentCotonomaId: Option[Id[Cotonoma]] = None,
       currentMarkLabel: Option[String] = None,
       isLoading: Boolean = false,
-      noOptionsMessage: Option[Select.NoOptionsMessageArg => ReactNode] = None,
-      isSearchable: Boolean = true,
       isClearable: Boolean = false,
       autoFocus: Boolean = false,
-      menuPlacement: String = "auto",
-      onChange: Option[(Option[CotonomaOption], Select.ActionMeta) => Unit] =
-        None
-  )(using context: Context): ReactNode = {
-    val filteredOptions = filterNewCotonomas(options, allowNewCotonomas)
-    val filteredDefaultValue =
-      filterNewCotonoma(defaultValue, allowNewCotonomas)
-    val filteredValue = value.toOption.map(selected =>
-      filterNewCotonoma(selected, allowNewCotonomas)
-        .fold[marubinotto.react.Nullable[Select.SelectOption]](
-          marubinotto.react.Nullable.Null
-        )(marubinotto.react.Nullable.Value(_))
-    )
-    Select(
-      className =
-        Seq("cotonoma-select", className).filter(_.nonEmpty).mkString(" "),
-      options = filteredOptions,
-      placeholder = placeholder,
-      inputValue = inputValue,
-      defaultValue = filteredDefaultValue,
-      value = filteredValue,
-      onInputChange = onInputChange,
-      formatOptionLabel = Some(option =>
-        divOptionLabel(
-          option.asInstanceOf[CotonomaOption],
-          showRootMark,
-          rootMarkLabel,
-          currentCotonomaId,
-          currentMarkLabel
+      openAbove: Boolean = false
+  )(using context: Context): ReactNode =
+    component(Props(
+      options, value, placeholder, onChange, className, query, onQuery,
+      emptyText, isLoading, isClearable, autoFocus, openAbove,
+      context.i18n.text.Clear, context.i18n.text.SelectCotonoma_loading,
+      option => divOptionLabel(option, showRootMark, rootMarkLabel,
+        currentCotonomaId, currentMarkLabel)
+    ))
+
+  private case class Props(
+      options: Seq[CotonomaOption],
+      selected: Option[CotonomaOption],
+      placeholder: String,
+      select: Option[CotonomaOption] => Unit,
+      css: String,
+      query: String,
+      edit: Option[String => Unit],
+      emptyText: String,
+      loading: Boolean,
+      clearable: Boolean,
+      autofocus: Boolean,
+      above: Boolean,
+      clearText: String,
+      loadingText: String,
+      render: CotonomaOption => ReactNode
+  )
+
+  private[subparts] case class Menu(
+      open: Boolean = false,
+      highlighted: Option[String] = None
+  ) {
+    def active(keys: Seq[String]): Option[String] =
+      if (open) highlighted.filter(keys.contains).orElse(keys.headOption)
+      else None
+
+    def move(keys: Seq[String], direction: String): Menu = {
+      val index = active(keys).map(keys.indexOf(_)).getOrElse(0)
+      val last = keys.size - 1
+      val next = direction match {
+        case "Home" => 0
+        case "End" => last
+        case "PageUp" => (index - 5).max(0)
+        case "PageDown" => (index + 5).min(last)
+        case "ArrowUp" => if (index == 0) last else index - 1
+        case _ => if (index == last) 0 else index + 1
+      }
+      Menu(true, keys.lift(next))
+    }
+  }
+
+  private var serial = 0
+
+  private val component = FunctionalComponent[Props] { p =>
+    val (listId, _) = useState {
+      serial += 1
+      s"cotonoma-list-$serial"
+    }
+    val field = useDomRef[dom.html.Input]()
+    val list = useDomRef[dom.html.Div]()
+    val composing = useRef(false)
+    val (menu, setMenu) = useState(Menu())
+    // The app processes messages asynchronously. Keep the input synchronous
+    // for caret and IME updates, hiding previous results until the caller catches up.
+    val (text, setText) = useState(p.query)
+    val options = if (text == p.query) p.options else Seq.empty
+    val loading = p.loading || text != p.query
+    val keys = options.filterNot(_.isDisabled).map(_.key)
+    val active = menu.active(keys)
+    val activeIndex = options.indexWhere(o => active.contains(o.key))
+    val current = options.lift(activeIndex)
+    val activeId = current.map(_ => s"$listId-$activeIndex")
+    val canClear = p.clearable && p.selected.nonEmpty
+
+    def show(up: Boolean = false): Unit =
+      setMenu(Menu(true, p.selected.map(_.key).filter(keys.contains)
+        .orElse(if (up) keys.lastOption else keys.headOption)))
+
+    def dismiss(): Unit = {
+      setMenu(Menu())
+      if (text.nonEmpty) {
+        setText("")
+        p.edit.foreach(_(""))
+      }
+    }
+
+    def choose(option: Option[CotonomaOption]): Unit = {
+      setMenu(Menu())
+      setText("")
+      p.select(option)
+    }
+
+    def handleKey(e: SyntheticKeyboardEvent[dom.html.Input]): Unit = {
+      if (composing.current || e.keyCode == 229 || e.nativeEvent.isComposing) {
+        e.stopPropagation()
+        return
+      }
+      def consume(): Unit = {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      e.key match {
+        case "ArrowDown" | "ArrowUp" if !menu.open =>
+          consume()
+          show(e.key == "ArrowUp")
+        case "ArrowDown" | "ArrowUp" | "Home" | "End" | "PageDown" | "PageUp"
+            if menu.open =>
+          consume()
+          setMenu(menu.move(keys, e.key))
+        case "Escape" if menu.open =>
+          consume()
+          dismiss()
+        case "Tab" if menu.open && !e.shiftKey && current.nonEmpty &&
+            !p.selected.exists(o => active.contains(o.key)) =>
+          consume()
+          choose(current)
+        case "Enter" if menu.open =>
+          consume()
+          current.foreach(o => choose(Some(o)))
+        case " " if text.isEmpty =>
+          consume()
+          if (menu.open) current.foreach(o => choose(Some(o))) else show()
+        case "Enter" if p.edit.isEmpty =>
+          consume()
+          show()
+        case "Backspace" | "Delete" if canClear && text.isEmpty =>
+          consume()
+          choose(None)
+        case _ =>
+      }
+    }
+
+    useLayoutEffect(() => {
+      val reposition: js.Function1[dom.Event, Unit] = _ =>
+        for (anchor <- field.value; popup <- list.value)
+          positionMenu(anchor, popup, p.above)
+      if (menu.open) {
+        dom.window.addEventListener("resize", reposition)
+        dom.window.addEventListener("scroll", reposition, true)
+      }
+      () => {
+        dom.window.removeEventListener("resize", reposition)
+        dom.window.removeEventListener("scroll", reposition, true)
+      }
+    }, Seq(menu.open, p.above))
+
+    useLayoutEffect(() => {
+      for (anchor <- field.value; popup <- list.value)
+        positionMenu(anchor, popup, p.above)
+      ()
+    })
+    useLayoutEffect(() => {
+      for {
+        popup <- list.value
+        rowId <- activeId
+        row <- Option(dom.document.getElementById(rowId)).map(_.asInstanceOf[dom.HTMLElement])
+      } {
+        if (row.offsetTop < popup.scrollTop) popup.scrollTop = row.offsetTop
+        else if (row.offsetTop + row.offsetHeight > popup.scrollTop + popup.clientHeight)
+          popup.scrollTop = row.offsetTop + row.offsetHeight - popup.clientHeight
+      }
+    }, Seq(activeId.orNull, active.orNull))
+
+    div(className := s"cotonoma-select ${p.css}")(
+      div(
+        className := "select-field",
+        onMouseDown := (e => {
+          if (e.target != field.value.orNull) e.preventDefault()
+        }),
+        onClick := (_ => {
+          field.value.foreach(_.focus())
+          if (!menu.open) show()
+          else if (p.edit.isEmpty || text.isEmpty) dismiss()
+        })
+      )(
+        p.selected.filter(_ => text.isEmpty).map(p.render),
+        input(
+          ref := field,
+          role := "combobox",
+          aria - "label" := p.placeholder,
+          aria - "describedby" := s"$listId-status",
+          aria - "expanded" := menu.open.toString,
+          aria - "controls" := Option.when(menu.open)(listId),
+          aria - "activedescendant" := activeId,
+          aria - "autocomplete" := (if (p.edit.isDefined) "list" else "none"),
+          AttrPair("autoComplete", "off"),
+          autoFocus := p.autofocus,
+          readOnly := p.edit.isEmpty,
+          value := text,
+          placeholder := Option.when(p.selected.isEmpty)(p.placeholder),
+          onCompositionStart := (_ => composing.current = true),
+          onCompositionEnd := (_ => composing.current = false),
+          onKeyDown := handleKey,
+          onInput := (e => {
+            setText(e.currentTarget.value)
+            p.edit.foreach(_(e.currentTarget.value))
+            setMenu(Menu(true))
+          }),
+          onBlur := (_ => dismiss())
+        ),
+        Option.when(canClear)(
+          button(
+            className := "select-clear",
+            `type` := "button",
+            tabIndex := -1,
+            aria - "label" := p.clearText,
+            onClick := (e => {
+              e.stopPropagation()
+              field.value.foreach(_.focus())
+              choose(None)
+            })
+          )("×")
+        ),
+        span(className := "select-arrow", aria - "hidden" := "true")(
+          if (loading) "…" else "▾"
         )
       ),
-      isLoading = isLoading,
-      noOptionsMessage = noOptionsMessage,
-      isSearchable = isSearchable,
-      isClearable = isClearable,
-      autoFocus = autoFocus,
-      menuPlacement = menuPlacement,
-      onChange = onChange.map(callback =>
-        (option, actionMeta) =>
-          callback(
-            filterNewCotonoma(
-              Nullable.toOption(option).map(_.asInstanceOf[CotonomaOption]),
-              allowNewCotonomas
-            ),
-            actionMeta
-          )
+      span(id := s"$listId-status", className := "select-status", role := "status")(
+        if (loading) p.loadingText
+        else if (menu.open && options.isEmpty) p.emptyText
+        else if (menu.open) options.size.toString
+        else p.selected.fold("")(_.label)
+      ),
+      Option.when(menu.open)(
+        div(
+          id := listId,
+          ref := list,
+          role := "listbox",
+          AttrPair("popover", "manual"),
+          aria - "label" := p.placeholder,
+          aria - "busy" := loading.toString,
+          className := "select-menu",
+          onMouseDown := (_.preventDefault())
+        )(
+          Option.when(options.isEmpty)(
+            div(className := "select-empty")(if (loading) p.loadingText else p.emptyText)
+          ),
+          options.zipWithIndex.map { case (option, i) =>
+            div(
+              key := option.key,
+              id := s"$listId-$i",
+              role := "option",
+              aria - "selected" := p.selected.exists(_.key == option.key).toString,
+              aria - "disabled" := option.isDisabled.toString,
+              className := (if (active.contains(option.key)) "highlighted" else ""),
+              onMouseMove := (_ => {
+                if (!option.isDisabled && !active.contains(option.key))
+                  setMenu(Menu(true, Some(option.key)))
+              }),
+              onClick := (_ => if (!option.isDisabled) choose(Some(option)))
+            )(p.render(option))
+          }
+        )
       )
     )
   }
 
-  private def filterNewCotonomas(
-      options: Seq[CotonomaOption],
-      allowNewCotonomas: Boolean
-  ): Seq[CotonomaOption] =
-    if (allowNewCotonomas) options
-    else
-      options.filter {
-        case _: NewCotonoma => false
-        case _              => true
-      }
-
-  private def filterNewCotonoma(
-      option: Option[CotonomaOption],
-      allowNewCotonomas: Boolean
-  ): Option[CotonomaOption] =
-    option.filter {
-      case _: NewCotonoma => allowNewCotonomas
-      case _              => true
-    }
+  // Use the top layer to escape scrolling containers inside dialogs.
+  private def positionMenu(
+      anchor: dom.html.Input,
+      popup: dom.html.Div,
+      above: Boolean
+  ): Unit = {
+    val element = popup.asInstanceOf[js.Dynamic]
+    if (!js.isUndefined(element.showPopover) && !popup.matches(":popover-open"))
+      element.showPopover()
+    val rect = anchor.parentElement.getBoundingClientRect()
+    val below = dom.window.innerHeight - rect.bottom
+    val up = above || (below < 200 && rect.top > below)
+    val style = popup.style
+    style.width = s"${rect.width}px"
+    style.left = s"${rect.left}px"
+    style.maxHeight = s"${((if (up) rect.top else below) - 10).max(0).min(300)}px"
+    style.top = if (up) "auto" else s"${rect.bottom + 4}px"
+    style.bottom = if (up) s"${dom.window.innerHeight - rect.top + 4}px" else "auto"
+  }
 
   private def divOptionLabel(
       option: CotonomaOption,
@@ -156,7 +359,7 @@ object SelectCotonoma {
           span(className := "description")(
             s"${context.i18n.text.SelectCotonoma_newCotonoma}:"
           ),
-          context.repo.nodes.get(Id[Node](option.targetNodeId)).map(
+          context.repo.nodes.get(option.targetNodeId).map(
             PartsNode.imgNode(_)
           ),
           span(className := "cotonoma-name")(option.name)

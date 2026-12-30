@@ -1,7 +1,8 @@
 # Replacing third-party React components in Cotoami Desktop
 
-**Status** — In progress. Cotoami has replaced four of six libraries,
-`react-dropzone`, `react-flip-toolkit`, `react-easy-crop` and `simplebar-react`.
+**Status** — In progress. Cotoami has replaced five of six libraries,
+`react-dropzone`, `react-flip-toolkit`, `react-easy-crop`, `simplebar-react`
+and `react-select`.
 Automated tests pass. Manual checks in the desktop WebView and performance
 measurements are pending.
 
@@ -44,7 +45,7 @@ on hooks, context, refs and React nodes in the view layer.
 | 2 | `react-flip-toolkit` | [Flipper and Flipped][flip] | Low to medium | Implemented |
 | 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium | Implemented |
 | 4 | `simplebar-react` | [ScrollArea][scroll] | Medium | Implemented |
-| 5 | `react-select` | [Select][select] | Medium to high | Proposed |
+| 5 | `react-select` | [SelectCotonoma][cotonoma] | Medium to high | Implemented |
 | 6 | `react-markdown` | [Markdown][markdown] | High | Proposed |
 
 ### 1. File input
@@ -145,10 +146,9 @@ pagination and scrolling to the right as content arrives asynchronously.
 
 ### 5. Searchable Cotonoma selection
 
-All production uses of `react-select` 5.10.2 go through [Select][select] and
-[SelectCotonoma][cotonoma]. Replace them with one Cotonoma-specific single
-select with searchable and fixed-list modes. All three callers supply the
-selected value, even when empty. None supplies `inputValue` or `defaultValue`.
+[SelectCotonoma][cotonoma] replaces `react-select` 5.10.2 and its Scala.js
+facade. All three callers supply the selected value, including an explicit
+empty selection. Supplying a query callback enables search.
 
 #### Current callers
 
@@ -163,38 +163,35 @@ localized prompt when no candidates are available. They prepend new options
 only for nodes without an exact name match in the results. Selecting a new
 option must never create a Cotonoma by itself.
 
-#### Replacement contract
+#### Implementation decisions
 
-- Keep candidate generation, permissions, history, requests and side effects
-  in the callers. Accept ordered options, an optional selection, loading state,
-  placeholder and empty text. Emit query changes and selection changes
-  (including `None`). No caller needs the JavaScript action metadata beyond
-  distinguishing edits from input resets.
-- Identify existing options by Cotonoma ID and new ones by name and target
-  node ID. Render the same node icon, name, optional marks and localized
-  creation prefix in the menu and selected field. Keep the selection visible
-  even when absent from the current results. Show disabled rows but prevent
-  activation by any input method.
-- Keep query text, selection, highlighted option, menu visibility and loading
-  independent. Synchronize input resets on selection, menu close and blur with
-  the caller. Dismissing the menu must preserve the selection. Reconcile the
-  highlight when results change. Distinguish loading from an empty result.
-- Check filtering before removing the library. Its default substring filter
-  also runs on backend results, matching the combined label and value with
-  trimming and case and accent folding. This includes internal IDs. Decide
-  explicitly whether backend results alone should determine visibility.
-- Fix two gaps in Repost when integrating search. It currently resets
-  `optionsLoading` without setting it to true and accepts stale responses.
-  The browser checks the query. Test both callers with reversed responses,
-  clearing during a request and repeated queries (A → B → A). Use request
-  identity to ensure only the latest success or failure updates the field.
+- The callers own permissions, history, candidate generation and side
+  effects. Display results in backend order after the creation choices.
+  The old second substring filter matched internal IDs as well as labels
+  and could hide backend matches.
+- Each search carries a unique request object. Both callers discard stale
+  successes and failures, including A → B → A and responses after clearing.
+  Repost now indicates loading. Previous results disappear while loading.
+- The field updates its text immediately while the app processes messages.
+  Selection resets the query in the caller. Blur and Escape dismiss the
+  menu and reset the query without changing the selection.
+- Existing options use Cotonoma IDs. New ones use the name and typed target
+  node ID. The selected label remains available outside the results. Keyboard
+  navigation skips disabled options and preserves the highlight by key.
+- The menu uses a manual popover where supported and fixed positioning
+  otherwise. Scroll and resize listeners run only while open. The
+  [styles][select-css] share label layout between the field and menu.
 
-#### Acceptance checks
+#### Verification
 
-Test state transitions separately from DOM behavior. [ReactInteropSpec][select-test]
-checks label rendering, clearing and JS encoding. Replace encoding assertions
-with selection and reset tests, including duplicate names across nodes and
-all-disabled lists.
+[SelectCotonomaSpec][select-test] covers navigation, stale searches, disabled
+destinations, composition events, clearing and dismissal. A headless Chrome
+smoke test in a clipped dialog also checked popover placement, scrolling to
+the last option, selection, clearing, Japanese text input and blur.
+
+On the same machine, Vite reported a reduction in the main JavaScript
+chunk from 5,477.07 to 5,390.09 kB (1,538.61 to 1,509.36 kB gzip).
+Interaction timings in the desktop WebView remain unmeasured.
 
 In the WebView, verify pointer selection despite blur, outside dismissal,
 arrow navigation, Home/End, Page Up/Down, Enter, Escape, Tab (currently
@@ -203,8 +200,7 @@ or Backspace/Delete on empty input. Enter during Japanese IME composition
 must not select or submit. Verify focus and screen-reader announcements
 using the ARIA combobox pattern, including disabled and loading states.
 Scroll the highlight into view and check menu clipping in both placement
-modes. Revisit [Pico input overrides][select-css] and check long input and
-caret visibility after removing library-specific markup.
+modes. Check long input and caret visibility.
 
 ### 6. Markdown rendering
 
@@ -257,7 +253,6 @@ custom renderer warrants its maintenance cost.
 [square]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/SquareCrop.scala
 [crop]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/FixedAspectCrop.scala
 [scroll]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ScrollArea.scala
-[select]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/Select.scala
 [markdown]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/Markdown.scala
 [timeline]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/SectionTimeline.scala
 [ito]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/PartsIto.scala
@@ -269,5 +264,5 @@ custom renderer warrants its maintenance cost.
 [browser-select]: ../../cotoami_desktop/ui/src/main/scala/cotoami/browser/CotonomaSelect.scala
 [repost]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modals/ModalRepost.scala
 [subcoto]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modeless/ModelessSubcoto.scala
-[select-test]: ../../cotoami_desktop/ui/src/test/scala/marubinotto/components/ReactInteropSpec.scala
+[select-test]: ../../cotoami_desktop/ui/src/test/scala/cotoami/subparts/SelectCotonomaSpec.scala
 [select-css]: ../../cotoami_desktop/ui/assets/css/app/_cotonoma.scss

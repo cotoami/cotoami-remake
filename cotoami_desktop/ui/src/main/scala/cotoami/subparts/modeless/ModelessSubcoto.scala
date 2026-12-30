@@ -245,14 +245,13 @@ object ModelessSubcoto {
       div(className := "post-to")(
         div(className := "label")(s"${context.i18n.text.PostTo}:"),
         SelectCotonoma(
-          placeholder = Some(s"${context.i18n.text.PostTo}..."),
-          menuPlacement = "top",
+          placeholder = s"${context.i18n.text.PostTo}...",
+          openAbove = true,
           options = model.targetCotonomas,
           currentCotonomaId = context.repo.currentCotonomaId,
           currentMarkLabel = Some("current"),
-          isSearchable = false,
           value = model.postTo,
-          onChange = Some((option, _) => {
+          onChange = option => {
             dispatch(
               Msg.TargetCotonomaSelected(
                 option.collect { case option: ExistingCotonoma =>
@@ -260,7 +259,7 @@ object ModelessSubcoto {
                 }
               )
             )
-          })
+          }
         ),
         div(className := "space")()
       ),

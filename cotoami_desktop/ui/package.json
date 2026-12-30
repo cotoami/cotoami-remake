@@ -24,7 +24,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^9.0.1",
-    "react-select": "5.10.2",
     "rehype-external-links": "^3.0.0",
     "rehype-highlight": "^7.0.2",
     "rehype-parse": "^9.0.1",

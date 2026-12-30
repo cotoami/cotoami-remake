@@ -15,49 +15,6 @@ class ReactInteropSpec extends AnyFunSuite {
   private def markup(node: ReactNode): String = RenderInterop(
     ReactNode.toJs(node)
   )
-  private val option = new Select.SelectOption {
-    val value = "one"
-    val label = "One"
-    val isDisabled = false
-  }
-
-  test(
-    "react-select receives encoded options, renders labels, and supports explicit clearing"
-  ) {
-    val selected = Select(
-      "test-select",
-      Seq(option),
-      value = Some(Nullable.Value(option)),
-      formatOptionLabel = Some(o => span(o.label))
-    )
-    assert(markup(selected).contains("One"))
-    val cleared = Select(
-      "test-select",
-      Seq(option),
-      placeholder = Some("Choose"),
-      value = Some(Nullable.Null)
-    )
-    assert(markup(cleared).contains("Choose"))
-    val encoded = summon[PropsEncoder[Select.Props]].encode(
-      Select.Props("test", Seq(option), value = Some(Nullable.Null))
-    ).asInstanceOf[js.Dynamic]
-    assert(encoded.value == null)
-    val uncontrolled = summon[PropsEncoder[Select.Props]].encode(
-      Select.Props("test", Seq(option))
-    )
-    assert(!js.Object.hasProperty(uncontrolled, "value"))
-    var wasCleared = false
-    val callback = summon[PropsEncoder[Select.Props]].encode(
-      Select.Props(
-        "test",
-        Seq(option),
-        onChange = Some((value, _) => wasCleared = value == null)
-      )
-    ).asInstanceOf[js.Dynamic]
-    callback.onChange(null, js.Dynamic.literal(action = "clear"))
-    assert(wasCleared)
-  }
-
   test(
     "zoomable images preserve the original image and open the dialog on demand"
   ) {

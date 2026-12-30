@@ -11,7 +11,7 @@ import marubinotto.fui.Cmd
 
 import cotoami.{Context, Model => CotoamiModel}
 import cotoami.backend.{CotonomaBackend, ErrorJson}
-import cotoami.models.{Coto, Cotonoma, Id, Node}
+import cotoami.models.{Coto, Cotonoma}
 import cotoami.subparts.SelectCotonoma
 import cotoami.subparts.SelectCotonoma.{
   CotonomaOption,
@@ -27,7 +27,7 @@ object CotonomaSelect {
       options: Seq[CotonomaOption] = Seq.empty,
       history: Seq[Cotonoma] = Seq.empty,
       selected: Option[CotonomaOption] = None,
-      loading: Boolean = false,
+      pending: Option[SelectCotonoma.Search] = None,
       creating: Boolean = false,
       error: Option[String] = None
   ) {
@@ -46,7 +46,7 @@ object CotonomaSelect {
   object Msg {
     case class QueryInput(query: String) extends Msg
     case class CotonomasFetched(
-        query: String,
+        request: SelectCotonoma.Search,
         result: Either[ErrorJson, js.Array[Cotonoma]]
     ) extends Msg
     case class Selected(option: Option[CotonomaOption]) extends Msg
@@ -68,22 +68,26 @@ object CotonomaSelect {
   )(using context: Context): (Model, Cmd[Msg], Option[Effect]) =
     msg match {
       case Msg.QueryInput(query) =>
+        val request = new SelectCotonoma.Search(query)
         if (query.isBlank())
           (
-            model.copy(query = query, loading = false, error = None),
+            model.copy(query = query, options = Seq.empty, pending = None, error = None),
             Cmd.none,
             None
           )
         else
           (
-            model.copy(query = query, loading = true, error = None),
+            model.copy(query = query, options = Seq.empty, pending = Some(request), error = None),
             CotonomaBackend.fetchByPartial(query, None).toCmd
-              .map(Msg.CotonomasFetched(query, _)),
+              .map(Msg.CotonomasFetched(request, _)),
             None
           )
 
-      case Msg.CotonomasFetched(query, Right(cotonomas))
-          if query == model.query =>
+      case Msg.CotonomasFetched(request, _) if !model.pending.contains(request) =>
+        (model, Cmd.none, None)
+
+      case Msg.CotonomasFetched(request, Right(cotonomas)) =>
+        val query = request.query
         val targetNodeId = context.repo.nodes.current.map(_.id)
         val newCotonoma =
           targetNodeId
@@ -93,33 +97,30 @@ object CotonomaSelect {
                   cotonoma.name == query && cotonoma.nodeId == nodeId
                 )
             )
-            .map(nodeId => new NewCotonoma(query, nodeId.uuid))
+            .map(nodeId => new NewCotonoma(query, nodeId))
         (
           model.copy(
             options =
               newCotonoma.toSeq ++ cotonomas.map(new ExistingCotonoma(_)).toSeq,
-            loading = false
+            pending = None
           ),
           Cmd.none,
           None
         )
 
-      case Msg.CotonomasFetched(query, Left(_)) if query == model.query =>
+      case Msg.CotonomasFetched(_, Left(_)) =>
         (
-          model.copy(loading = false),
+          model.copy(pending = None),
           Cmd.none,
           None
         )
-
-      case Msg.CotonomasFetched(_, _) =>
-        (model, Cmd.none, None)
 
       case Msg.Selected(Some(option: ExistingCotonoma)) =>
         val select = model.copy(
           query = "",
           options = Seq.empty,
           selected = None,
-          loading = false,
+          pending = None,
           creating = false,
           error = None
         )
@@ -135,7 +136,7 @@ object CotonomaSelect {
             selected = option,
             query = "",
             options = Seq.empty,
-            loading = false,
+            pending = None,
             error = None
           ),
           Cmd.none,
@@ -146,7 +147,7 @@ object CotonomaSelect {
         val select = model.copy(
           query = "",
           selected = None,
-          loading = false,
+          pending = None,
           creating = false,
           error = None
         )
@@ -161,7 +162,7 @@ object CotonomaSelect {
           case Some(dest: NewCotonoma) =>
             val cmd =
               context.repo.nodes
-                .get(Id[Node](dest.targetNodeId))
+                .get(dest.targetNodeId)
                 .flatMap(_.rootCotonomaId)
                 .map(cotonomaId =>
                   CotonomaBackend.post(dest.name, None, None, cotonomaId).toCmd
@@ -183,7 +184,7 @@ object CotonomaSelect {
           query = "",
           options = Seq.empty,
           selected = None,
-          loading = false,
+          pending = None,
           creating = false,
           error = None
         )
@@ -219,23 +220,16 @@ object CotonomaSelect {
         options =
           if (model.query.isBlank()) model.historyOptions
           else model.options,
-        placeholder = Some(app.i18n.text.Cotonoma),
+        placeholder = app.i18n.text.Cotonoma,
         value = focused,
-        onInputChange = Some((input, actionMeta) => {
-          if (actionMeta.action == "input-change")
-            dispatch(Msg.QueryInput(input))
-          else if (input != model.query)
-            dispatch(Msg.QueryInput(input))
-          input
-        }),
-        noOptionsMessage =
-          Some(_ => div()(app.i18n.text.ModalRepost_typeCotonomaName)),
-        allowNewCotonomas = true,
-        isLoading = model.loading,
+        query = model.query,
+        onQuery = Some(input => dispatch(Msg.QueryInput(input))),
+        emptyText = app.i18n.text.ModalRepost_typeCotonomaName,
+        isLoading = model.pending.nonEmpty,
         isClearable = true,
-        onChange = Some((option, _) => {
+        onChange = option => {
           dispatch(Msg.Selected(option))
-        })
+        }
       ),
       model.selected.collect { case _: NewCotonoma =>
         button(

@@ -250,6 +250,7 @@ object en extends Text {
   val ModalRepost_title = "Repost"
   val ModalRepost_repostTo = "Repost to"
   val ModalRepost_typeCotonomaName = "Type cotonoma name"
+  val SelectCotonoma_loading = "Loading…"
   val SelectCotonoma_newCotonoma = "New cotonoma"
   val ModalRepost_root = "root"
   val ModalRepost_alreadyPostedIn = "Already posted in"

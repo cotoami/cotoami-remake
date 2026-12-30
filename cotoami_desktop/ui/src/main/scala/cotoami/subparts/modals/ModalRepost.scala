@@ -33,7 +33,7 @@ object ModalRepost {
       alreadyPostedIn: Seq[Cotonoma],
       query: String = "",
       options: Seq[CotonomaOption] = Seq.empty,
-      optionsLoading: Boolean = false,
+      pending: Option[SelectCotonoma.Search] = None,
       dest: Option[CotonomaOption] = None,
       reposting: Boolean = false,
       error: Option[String] = None
@@ -71,7 +71,7 @@ object ModalRepost {
   object Msg {
     case class CotonomaQueryInput(query: String) extends Msg
     case class CotonomasFetched(
-        query: String,
+        request: SelectCotonoma.Search,
         result: Either[ErrorJson, js.Array[Cotonoma]]
     ) extends Msg
     case class CotonomaSelected(cotonoma: Option[CotonomaOption]) extends Msg
@@ -87,18 +87,23 @@ object ModalRepost {
     val default = (model, context.repo.cotonomas, Cmd.none)
     msg match {
       case Msg.CotonomaQueryInput(query) =>
+        val request = new SelectCotonoma.Search(query)
         if (query.isBlank())
-          default.copy(_1 = model.copy(query = query, options = Seq.empty))
+          default.copy(_1 = model.copy(query = query, options = Seq.empty, pending = None))
         else
           default.copy(
-            _1 = model.copy(query = query),
+            _1 = model.copy(query = query, options = Seq.empty, pending = Some(request), error = None),
             _3 = CotonomaBackend.fetchByPartial(
               query,
               Some(model.targetNodeIds(context.repo))
-            ).toCmd.map(Msg.CotonomasFetched(query, _).into)
+            ).toCmd.map(Msg.CotonomasFetched(request, _).into)
           )
 
-      case Msg.CotonomasFetched(query, Right(cotonomas)) => {
+      case Msg.CotonomasFetched(request, _) if !model.pending.contains(request) =>
+        default
+
+      case Msg.CotonomasFetched(request, Right(cotonomas)) =>
+        val query = request.query
         // If there are no cotonomas whose name is the same as the `query`,
         // add an option to create a new cotonoma with such a name and
         // repost the coto to it.
@@ -109,7 +114,7 @@ object ModalRepost {
                 cotonoma.name == query && cotonoma.nodeId == nodeId
               )
             )
-              Some(new NewCotonoma(query, nodeId.uuid))
+              Some(new NewCotonoma(query, nodeId))
             else
               None
           ).flatten
@@ -124,17 +129,16 @@ object ModalRepost {
         default.copy(
           _1 = model.copy(
             options = (newCotonoma ++ prefixMatches).toSeq,
-            optionsLoading = false
+            pending = None
           )
         )
-      }
 
-      case Msg.CotonomasFetched(query, Left(e)) =>
+      case Msg.CotonomasFetched(_, Left(e)) =>
         default.copy(
           _1 = model.copy(
             error = Some(e.default_message),
             options = Seq.empty,
-            optionsLoading = false
+            pending = None
           )
         )
 
@@ -143,6 +147,7 @@ object ModalRepost {
           model.copy(
             dest = dest,
             query = "",
+            pending = None,
             options = Seq.empty
           )
         )
@@ -163,7 +168,7 @@ object ModalRepost {
           case Some(dest: NewCotonoma) =>
             default.copy(
               _1 = model.copy(reposting = true),
-              _3 = context.repo.nodes.get(Id(dest.targetNodeId))
+              _3 = context.repo.nodes.get(dest.targetNodeId)
                 .flatMap(_.rootCotonomaId)
                 .map(cotonomaId =>
                   CotonomaBackend.post(dest.name, None, None, cotonomaId).toCmd
@@ -197,6 +202,7 @@ object ModalRepost {
             alreadyPostedIn = context.repo.cotonomas.posted(original),
             reposting = false,
             query = "",
+            pending = None,
             options = Seq.empty,
             dest = None
           ),
@@ -236,26 +242,19 @@ object ModalRepost {
       section(className := "repost-form")(
         SelectCotonoma(
           options = model.options,
-          placeholder = Some(s"${context.i18n.text.ModalRepost_repostTo}..."),
+          placeholder = s"${context.i18n.text.ModalRepost_repostTo}...",
           value = model.dest,
-          onInputChange = Some((input, actionMeta) => {
-            if (actionMeta.action == "input-change")
-              dispatch(Msg.CotonomaQueryInput(input))
-            else if (input != model.query)
-              dispatch(Msg.CotonomaQueryInput(input))
-            input
-          }),
-          noOptionsMessage =
-            Some(_ => div()(context.i18n.text.ModalRepost_typeCotonomaName)),
-          allowNewCotonomas = true,
+          query = model.query,
+          onQuery = Some(input => dispatch(Msg.CotonomaQueryInput(input))),
+          emptyText = context.i18n.text.ModalRepost_typeCotonomaName,
           showRootMark = true,
           rootMarkLabel = Some(context.i18n.text.ModalRepost_root),
-          isLoading = model.optionsLoading,
+          isLoading = model.pending.nonEmpty,
           isClearable = true,
           autoFocus = true,
-          onChange = Some((option, _) => {
+          onChange = option => {
             dispatch(Msg.CotonomaSelected(option))
-          })
+          }
         ),
         button(
           className := "repost",

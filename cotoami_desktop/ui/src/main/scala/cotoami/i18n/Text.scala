@@ -207,6 +207,7 @@ trait Text {
   val ModalRepost_root: String
   val ModalRepost_alreadyPostedIn: String
 
+  val SelectCotonoma_loading: String
   val SelectCotonoma_newCotonoma: String
 
   val ModalClients_title: String

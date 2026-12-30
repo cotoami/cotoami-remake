@@ -260,6 +260,7 @@ object fr extends Text {
   val ModalRepost_title = "Republier"
   val ModalRepost_repostTo = "Republier dans"
   val ModalRepost_typeCotonomaName = "Tapez le nom du cotonoma"
+  val SelectCotonoma_loading = "Chargement…"
   val SelectCotonoma_newCotonoma = "Nouveau cotonoma"
   val ModalRepost_root = "racine"
   val ModalRepost_alreadyPostedIn = "Déjà publié dans"
