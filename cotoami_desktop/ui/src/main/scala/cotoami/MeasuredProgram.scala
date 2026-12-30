@@ -5,7 +5,7 @@ import marubinotto.RenderMetrics
 import marubinotto.fui.Program
 import marubinotto.react.{Fragment, FunctionalComponent, Hooks, ReactNode}
 import cotoami.subparts.{Modal, SectionFlowInput, SectionTimeline}
-import cotoami.subparts.EditorCoto.CotoForm
+import cotoami.subparts.EditorCoto.{CotoForm, CotonomaForm}
 import cotoami.subparts.modeless.ModelessNewCoto
 
 /** Correlate an event with its queued message and the model React commits. */
@@ -28,6 +28,12 @@ private object MeasuredProgram {
   private def observe(msg: Msg): Unit = {
     val token = msg.asInstanceOf[js.Any]
     msg match {
+      case Msg.FlowInputMsg(SectionFlowInput.Msg.CotoFormMsg(
+            CotoForm.Msg.SummaryInput(_)
+          )) => RenderMetrics.publishedField("summary")
+      case Msg.FlowInputMsg(SectionFlowInput.Msg.CotonomaFormMsg(
+            CotonomaForm.Msg.CotonomaNameInput(_)
+          )) => RenderMetrics.publishedField("name")
       case Msg.Select(id) => RenderMetrics.clicked(token, "select", id.uuid)
       case Msg.Deselect(id) => RenderMetrics.clicked(token, "deselect", id.uuid)
       case Msg.ModalMsg(Modal.Msg.OpenModal(Modal.Repost(form), _)) =>
@@ -69,7 +75,8 @@ private object MeasuredProgram {
           case Msg.AppWindowShown(Right(_)) => change._1 eq model
           case _                            => matches(msg, change._1)
         }
-        RenderMetrics.updated(valid, change._1.timeline.cotoIds.order.size)
+        val timeline = change._1.timeline
+        RenderMetrics.updated(valid, timeline.cotoIds.order.size, timeline.fetchNumber)
         change
       },
       view = (model: Model, dispatch: Msg => Unit) => {

@@ -126,7 +126,7 @@ if available. Mark these cases NOT TESTED if the trigger cannot be reproduced.
 ## Automated WebView follow-up
 
 The [WebView suite](../../../cotoami_desktop/ui/src/test/js/webview-checks.js)
-runs on a **disposable copy**. It edits Post 0996, prepends test posts
+runs on a **disposable copy**. It changes the node icon, edits Post 0996, prepends test posts
 and tries submission shortcuts while composing. Never use a working
 database. The driver uses DOM events in WKWebView. It cannot open a
 system candidate window or establish physical keyboard or pointer behavior.
@@ -160,7 +160,9 @@ batch name, instrumented flag and each result, including failures.
 Do not merge these timings with the main performance replay.
 
 - Both variants run 10 warm-up and 100 measured select/clear pairs at
-  20 rows. The common observer measures click to the next animation
+  each of 20, 200 and 1,000 rows. The driver scrolls to the bottom
+  for each page and checks the numbered order at both larger sizes.
+  The common observer measures click to the next animation
   callback after observing the expected class, then waits another frame
   before the next click. Even array indices are selection, odd are clear.
 - The remaining tests check scroll stability, theme redraw and folding,
@@ -169,3 +171,32 @@ Do not merge these timings with the main performance replay.
   and invalid/multiple/portrait drops with keyboard crop and cancellation.
   The recorder variant also checks draft synchronization, focus and caret
   across a confirmed unrelated commit. See J1–J7 for native follow-up.
+
+Run `python3 selection-report.py CONTROL_JSON RECORDER_JSON` here for
+the paired observations. Check failures in the rest of each log separately.
+The `scale` results use the same clock as `compare`. Avoid other builds,
+profiling and foreground interaction during this comparison.
+
+The recorder also reports changes in Timeline's model fetch number
+during pre-edit, after confirmation and after clearing, and dispatch
+counts for the inline summary and Cotonoma name. These count application
+messages, not network calls. The synthetic cancellation supplies the
+value and caret that an IME would normally supply. Confirmed shortcuts
+run in Ctrl then Cmd order, immediately and again after 500 ms. Verify
+each generated body in SQLite and inspect the saved icon after quitting.
+
+To include F2, append `_links` to the fixture folder name before building.
+This opens the public fixture link at https://example.com/ from an article
+and the inline preview. Verify the separate window and its Browser menu
+manually. Clear the generated preview draft before the next launch.
+
+For a shorter component run use `check-detail$(date +%s)` as the
+directory name. This skips timing, exercises Timeline unmount and
+restoration via Post 0998, switches to the Japanese repost destination,
+tests inline file selection, posts while scrolled away and repeats
+the icon checks. The same optional `_links` suffix works here.
+The image cases provide a fresh FileList for each choice of the same
+File. The saved portrait starts with a red upper half and blue lower
+half. A 300-pixel square starting at y=160 should change from red to
+blue at row 140 (zero-based). Inspect the decoded node icon separately
+from the CSS preview.

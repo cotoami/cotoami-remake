@@ -13,7 +13,8 @@ object RenderMetrics extends js.Object {
   def markdown(): Unit = js.native
   def publish(message: js.Any, editor: String, content: String): Unit = js.native
   def update(message: js.Any): Unit = js.native
-  def updated(valid: Boolean, loaded: Int): Unit = js.native
+  def publishedField(field: String): Unit = js.native
+  def updated(valid: Boolean, loaded: Int, fetchNumber: Int): Unit = js.native
   def request(): Int = js.native
   def commit(revision: Int): Unit = js.native
   def clicked(message: js.Any, action: String, id: String): Unit = js.native

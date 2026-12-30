@@ -7,6 +7,8 @@ export function installMetrics(win, save = () => {}) {
   const rows = []
   const inputs = new Map()
   let dispatchNoop, dispatchMore, loaded, pendingInputs = new Set()
+  const publications = { summary: 0, name: 0 }
+  let fetchNumber
   let active, revision = 0, recording = false
   let lastFrame, idle = [], frameMs
   const articles = ".timeline .posts [data-flip-id] article.coto"
@@ -249,7 +251,11 @@ export function installMetrics(win, save = () => {}) {
         active.row.revision = revision + 1
       }
     },
-    updated(valid, count) {
+    get fetchNumber() { return fetchNumber },
+    publishedField(field) { publications[field]++ },
+    publicationCount(field) { return publications[field] },
+    updated(valid, count, fetch) {
+      fetchNumber = fetch
       loaded = count
       if (!active) return
       active.viewStart = now()

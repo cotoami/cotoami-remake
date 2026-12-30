@@ -3,7 +3,7 @@ package cotoami.subparts
 import org.scalajs.dom.URL
 import org.scalatest.funsuite.AnyFunSuite
 
-import cotoami.models.{Cotonoma, Id}
+import cotoami.models.{Coto, Cotonoma, Id}
 import cotoami.{Context, Model as AppModel}
 import marubinotto.fui.Cmd
 
@@ -32,6 +32,21 @@ class SectionTimelineSpec extends AnyFunSuite {
     val (cleared, _, _) = update(Msg.ClearQuery, done)
     assert(cleared.queryInput.isEmpty && cleared.queryInputKey != done.queryInputKey)
     assert(cleared.fetchNumber == 6)
+  }
+
+  test("posts away from the latest row wait for an explicit jump") {
+    val first = Id[Coto]("first")
+    val second = Id[Coto]("second")
+    val initial = Model().onScroll(0)
+    val top = initial.post(first)
+    assert(top.scrollToLatestKey == initial.scrollToLatestKey + 1)
+    assert(!top.newPostsAvailable)
+    val away = top.onScroll(350).post(second)
+    assert(away.cotoIds.order.head == second && away.newPostsAvailable)
+    assert(away.scrollToLatestKey == top.scrollToLatestKey)
+    val latest = away.jumpToLatest
+    assert(latest.atLatest && !latest.newPostsAvailable)
+    assert(latest.scrollToLatestKey == away.scrollToLatestKey + 1)
   }
 
   test("scroll restoration is scoped to the saved Cotonoma") {
