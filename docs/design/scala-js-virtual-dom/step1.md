@@ -186,6 +186,26 @@ or establish the effect at larger sizes. Both builds used the original React edi
 completed selection before encountering the component check issues
 described in the [follow-up](react-baseline.md#r3-automated-checks).
 
+### Latency-only write sessions
+
+[Batch writes-lat1](step1-latency.csv) used the
+[latency-only protocol](performance-checks.md#latency-only-follow-up).
+All 80 launches passed SQLite integrity, identity, scope, content and
+row-count checks. The CSV includes 360 setup page loads. Each operation
+below has 20 independent observations, with no exclusions.
+
+| Rows | Operation | Median / p95 / max (ms) | Above 100 ms |
+| ---: | --- | ---: | ---: |
+| 20 | P3 prepend | 50 / 57 / 58 | 0 |
+| 20 | P4 edit | 58 / 63 / 64 | 0 |
+| 200 | P3 prepend | 97 / 116 / 116 | 9 |
+| 200 | P4 edit | 101 / 114 / 114 | 15 |
+
+Both 200-row p95 estimates exceeded the 100 ms target. These synthetic
+second-frame proxies are exploratory. They lack presentation timestamps
+and the three full sets required for a budget decision. No composition
+or shortcut events are used in these write sessions.
+
 ## Behavior to track during migration
 
 **J7 is a known failure with synthetic composition.** With an already valid

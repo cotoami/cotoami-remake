@@ -296,3 +296,14 @@ give total intervals, intervals over 50 ms and their fraction per burst.
 Each callback interval belongs to the most recent input until publication.
 An interval that straddles the first key can include time before it.
 The first callback after publication belongs outside the burst.
+
+### Latency-only follow-up
+
+For an independent 20 observations per operation and size, use the same
+recipe with `export VITE_WRITE_LATENCY=1` inside the subshell, replace
+`{0..17}` with `{0..79}`, and pass `--latency` to write-report.py.
+This repeats edit then prepend at 20 and 200 rows for 20 rounds. It
+waits 600 ms after starting the recorder, skips frame calibration and
+P6 bursts and goes directly to the editor for P4. Keep these results
+separate from the original sessions. The second largest observation
+is the nearest-rank p95, still exploratory at this sample size.

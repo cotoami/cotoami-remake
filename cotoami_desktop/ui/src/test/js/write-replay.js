@@ -5,11 +5,15 @@ import { relaunch } from "@tauri-apps/plugin-process"
 
 export function writeReplay(root, metrics, save) {
   if (!root.match(/\/desktop-webview-v1\/writes-[a-z0-9_]+$/)) throw Error("Unexpected test directory")
+  // A separate latency-only protocol. No P6 bursts or frame calibration.
+  const latency = import.meta.env.VITE_WRITE_LATENCY === "1"
+  const sizes = latency ? [20, 200] : [20, 200, 1000]
+  const launches = latency ? 80 : 18
   const key = "fixture:" + root
   const index = Number(localStorage.getItem(key))
-  if (!Number.isInteger(index) || index < 0 || index >= 18) return
+  if (!Number.isInteger(index) || index < 0 || index >= launches) return
   const folder = root + "/" + index
-  const size = [20, 200, 1000][Math.floor(index / 2) % 3]
+  const size = sizes[Math.floor(index / 2) % sizes.length]
   const action = index % 2 ? "prepend" : "edit"
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   const find = s => document.querySelector(s)
@@ -41,7 +45,7 @@ export function writeReplay(root, metrics, save) {
     await until(() => find(posts)?.textContent.includes("Post 1000") && metrics.loaded === 20, "timeline")
     await until(() => !document.hidden, "window hidden")
     metrics.start()
-    await wait(5200)
+    await wait(latency ? 600 : 5200)
     while (metrics.loaded < size) {
       const before = metrics.last
       metrics.nextPage()
@@ -61,12 +65,14 @@ export function writeReplay(root, metrics, save) {
       metrics.stop()
       require(size === 20, "unexpected stale draft")
       metrics.start()
-      await wait(5200)
+      await wait(latency ? 600 : 5200)
     }
     require(draft && !draft.value, "existing draft")
-    draft.focus()
-    await wait(500)
-    if (action === "edit") {
+    if (!latency || action === "prepend") {
+      draft.focus()
+      await wait(500)
+    }
+    if (!latency && action === "edit") {
       for (let n = 0; n < 5; n++) {
         const before = metrics.last
         const text = n % 2 ? "ABCDEFGHIJKLMNOPQRST" : "abcdefghijklmnopqrst"
@@ -81,6 +87,8 @@ export function writeReplay(root, metrics, save) {
       await wait(700)
       draft.blur()
       await wait(500)
+    }
+    if (action === "edit") {
       list[0].querySelector("button.edit-coto").click()
       await until(() => find(".modeless-edit-coto textarea")?.value.startsWith("Post 1000"), "editor")
       const field = find(".modeless-edit-coto textarea")
@@ -104,7 +112,7 @@ export function writeReplay(root, metrics, save) {
   if (sessionStorage.DatabaseFolder || localStorage.getItem(key + ":active")) return
   localStorage.setItem(key + ":active", "1")
   sessionStorage.DatabaseFolder = folder
-  const meta = { batch: root.split("/").pop(), index, action, size }
+  const meta = { batch: root.split("/").pop(), index, action, size, latency }
   async function run() {
     const timeout = setTimeout(() => save({ ...meta, error: "stalled", stage,
       hidden: document.hidden, loaded: metrics.loaded }), 60000)
@@ -120,7 +128,7 @@ export function writeReplay(root, metrics, save) {
     localStorage.setItem(key, String(index + 1))
     localStorage.removeItem(key + ":active")
     await wait(500)
-    if (index < 17) await relaunch()
+    if (index + 1 < launches) await relaunch()
   }
   setTimeout(run, 500)
 }

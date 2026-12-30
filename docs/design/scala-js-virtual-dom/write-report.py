@@ -16,7 +16,9 @@ def contents(folder):
                 db.execute("select uuid,posted_in_id,content from cotos")}
 
 
-def report(logs, root):
+def report(logs, root, latency=False):
+    sizes = (20, 200) if latency else (20, 200, 1000)
+    launches = 80 if latency else 18
     original = contents(root.parent / "baseline")
     post, = [uid for uid, (_, text) in original.items() if (text or "").startswith("Post 1000 ")]
     scope, body = original[post]
@@ -27,10 +29,12 @@ def report(logs, root):
             continue
         index = data["index"]
         size, action = data["size"], data["action"]
-        if index in seen or data.get("error") or not data.get("frameMs"):
+        if index in seen or data.get("error") or (not latency and not data.get("frameMs")):
             raise ValueError(f"{path.name}: {data.get('error') or 'duplicate or uncalibrated'}")
         seen.add(index)
-        if size != (20, 200, 1000)[index // 2 % 3] or action != ("edit", "prepend")[index % 2]:
+        if data.get("latency", False) != latency:
+            raise ValueError(f"{path.name}: wrong protocol")
+        if size != sizes[index // 2 % len(sizes)] or action != ("edit", "prepend")[index % 2]:
             raise ValueError(f"{path.name}: wrong session")
         rows = contents(root / str(index))
         expected = original.copy()
@@ -53,7 +57,7 @@ def report(logs, root):
                 raise ValueError(f"{path.name}: unexpected timeline size")
             yield [index, path.name, s["action"], s["before"], round(s["durationMs"], 2),
                    s["articles"], s["markdown"], s["requests"], s["commits"], "", "", ""]
-        if action == "edit":
+        if action == "edit" and not latency:
             edits = [s for s in samples if s["action"] == "input"]
             if len(edits) != 101:
                 raise ValueError(f"{path.name}: unexpected input count")
@@ -62,16 +66,17 @@ def report(logs, root):
                 long = sum(dt > 50 for dt in intervals)
                 yield [index, path.name, f"burst-{burst + 1}", size, "", "", "", "", "",
                        len(intervals), long, round(long / len(intervals), 5)]
-    if seen != set(range(18)):
-        raise ValueError(f"incomplete batch ({len(seen)}/18)")
+    if seen != set(range(launches)):
+        raise ValueError(f"incomplete batch ({len(seen)}/{launches})")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("logs", type=Path)
     parser.add_argument("root", type=Path)
+    parser.add_argument("--latency", action="store_true")
     args = parser.parse_args()
-    result = list(report(args.logs, args.root.resolve()))
+    result = list(report(args.logs, args.root.resolve(), args.latency))
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow("index source action size proxy_ms articles markdown requests commits frames over50 fraction".split())
     writer.writerows(result)
