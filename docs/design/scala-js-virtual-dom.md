@@ -43,6 +43,35 @@ measurements justify the extra dependency tracking. If a behavior seems to
 require another lifecycle phase, first write down the observable ordering it
 needs and test whether the existing phases suffice.
 
+## How could the renderer let application logic bypass fui?
+
+React hooks give application code a second way to manage state and start
+work. For example, a pane could use `useEffect` to fetch data on mount and
+`useState` to store the result. The application model would tell us that
+the pane is open, but a test of `update` could tell us neither that a
+request started nor how its result changed the pane. Remounting the pane
+could issue another request without any change in application state.
+
+This matters for AI-assisted maintenance. An agent asked to add loading
+behavior can follow a familiar hook pattern and produce a working pane
+while duplicating a request already issued by `update`. Reviewers then
+have to trace both the message flow and the component lifecycle to see
+what a single action does.
+
+The replacement renderer should make that bypass harder. Keep view
+construction pure and expose no general-purpose local state or effect
+hooks. Apply the same boundary to controllers. A controller may retain a
+resize observer and dispatch a message when the element changes size.
+It should neither cache application data nor initiate a fetch in response
+to mounting. Scala.js still permits direct calls to browser APIs, so review
+controller code for this boundary even after React is gone.
+
+Test the distinction with a pane that loads data when opened. Without a
+DOM, send the open message, observe one request through a fake data source
+and verify that the response message updates the model. Then remount the
+pane with the same model. Check that the controller reconnects its observer,
+the loaded data remains visible and the request count stays at one.
+
 ## Where the current UI spends work
 
 [Runtime.scala][runtime] processes messages sequentially. For every update,
