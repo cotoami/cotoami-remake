@@ -51,7 +51,7 @@ fully loaded timeline. Record actual loaded and mounted counts separately.
 | --- | --- |
 | A, C | Beside the database folders, use landscape.png, portrait.png and not-image.txt. The grid and four colored quadrants identify the crop. |
 | B, D | Posts 0001–1000 include 500 short notes, 250 Markdown lists, 100 code samples, 100 linked quotes and 50 embedded PNGs. Post 0998 has six outgoing Itos to 0991–0996. Select several posts for ModalSelection. |
-| E, J | Search for Station (24 destinations) or 日本 (日本, 日本語, 日本語入力 and a long name). Repost 0997 to see 日本語 already used. Use 1000 for an unused destination. |
+| E, J | Search for Station (24 matching destinations, 10 returned per partial search) or 日本 (日本, 日本語, 日本語入力 and a long name). Repost 0997 to see 日本語 already used. Use 1000 for an unused destination. |
 | F | Post 0996 contains Rust, duplicate Mermaid diagrams, a local footnote and an HTTPS link. Compare the link in article and preview. |
 | Performance | Prepend a short note, edit 1000, switch selection between 1000 and 0999, type in the editor and open and close Repost on 0997. Restore the same starting data between independent trials. |
 
@@ -122,3 +122,50 @@ if available. Mark these cases NOT TESTED if the trigger cannot be reproduced.
    EditorCoto with temporary development logpoints. A logpoint can call
    `cotoamiImeTrace.mark("draft sync")` during a trace. Record the observation
    method and leave unobserved internal checks NOT TESTED.
+
+## Automated WebView follow-up
+
+The [WebView suite](../../../cotoami_desktop/ui/src/test/js/webview-checks.js)
+runs on a **disposable copy**. It edits Post 0996, prepends test posts
+and tries submission shortcuts while composing. Never use a working
+database. The driver uses DOM events in WKWebView. It cannot open a
+system candidate window or establish physical keyboard or pointer behavior.
+
+Build each variant separately from the repository root using zsh.
+Set `VITE_RENDER_METRICS` to 0 for the control and 1 for the recorder.
+The control still has the common driver, clock and Tauri JSON export.
+Use a new folder for each launch. Quit other builds using this identifier.
+
+```sh
+(
+  set -e
+  export VITE_RENDER_METRICS=0
+  fixture="$PWD/cotoami_node/target/desktop-webview-v1"
+  export VITE_CHECK_FIXTURE="$fixture/check-$(date +%s)"
+  test ! -s "$fixture/baseline/cotoami.db-wal"
+  mkdir "$VITE_CHECK_FIXTURE"
+  cp "$fixture/baseline/cotoami.db" "$VITE_CHECK_FIXTURE/"
+  cd cotoami_desktop/ui
+  yarn run build --outDir target/check-dist
+  cd ../tauri
+  cargo tauri build --features render-metrics --bundles app --config '{"identifier":"app.cotoami.webviewchecks","productName":"Cotoami Checks","build":{"beforeBuildCommand":"","frontendDist":"../ui/target/check-dist"},"bundle":{"createUpdaterArtifacts":false}}'
+)
+```
+
+Launch the dedicated build. On the welcome screen press Ctrl+Shift+Y
+once. The driver reloads to open the copy and selects Timeline 1000.
+Leave the application in front. Inspect the latest `run-*.json` under
+`~/Library/Logs/app.cotoami.webviewchecks/render-metrics`. Check the
+batch name, instrumented flag and each result, including failures.
+Do not merge these timings with the main performance replay.
+
+- Both variants run 10 warm-up and 100 measured select/clear pairs at
+  20 rows. The common observer measures click to the next animation
+  callback after observing the expected class, then waits another frame
+  before the next click. Even array indices are selection, odd are clear.
+- The remaining tests check scroll stability, theme redraw and folding,
+  pre-edit search and reset, Repost keyboard navigation, animation
+  lifetime under both simulated motion preferences, shortcut behavior
+  and invalid/multiple/portrait drops with keyboard crop and cancellation.
+  The recorder variant also checks draft synchronization, focus and caret
+  across a confirmed unrelated commit. See J1–J7 for native follow-up.

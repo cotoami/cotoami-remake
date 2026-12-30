@@ -1,3 +1,4 @@
+import { checkWebView } from "../../src/test/js/webview-checks.js"
 import { writeReplay } from "../../src/test/js/write-replay.js"
 import { emit } from "@tauri-apps/api/event"
 import { installMetrics } from "./render-metrics.js"
@@ -10,4 +11,8 @@ if (import.meta.env.VITE_RENDER_METRICS === "1") {
   if (import.meta.env.VITE_WRITE_FIXTURES) {
     writeReplay(import.meta.env.VITE_WRITE_FIXTURES, window.cotoamiMetrics, save)
   }
+}
+
+if (import.meta.env.VITE_CHECK_FIXTURE) {
+  checkWebView(import.meta.env.VITE_CHECK_FIXTURE, window.cotoamiMetrics)
 }
