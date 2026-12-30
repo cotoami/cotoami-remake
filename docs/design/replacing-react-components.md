@@ -145,15 +145,66 @@ pagination and scrolling to the right as content arrives asynchronously.
 
 ### 5. Searchable Cotonoma selection
 
-Use [SelectCotonoma][cotonoma] to define the required subset of [Select][select].
-Keep query text, selected value, highlighted option, menu visibility and
-loading state distinct. Model typing, navigation, selection and clearing as
-explicit actions. Preserve custom option labels and disabled options.
+All production uses of `react-select` 5.10.2 go through [Select][select] and
+[SelectCotonoma][cotonoma]. Replace them with one Cotonoma-specific single
+select with searchable and fixed-list modes. All three callers supply the
+selected value, even when empty. None supplies `inputValue` or `defaultValue`.
 
-Test keyboard navigation and screen-reader announcements using the ARIA
-combobox pattern. Enter during Japanese IME composition must not select an
-option. Also cover focus loss during a click, out-of-order search results,
-scrolling the highlighted option into view and menu clipping inside modals.
+#### Current callers
+
+| Caller | Candidates | Selection and presentation |
+| --- | --- | --- |
+| [Browser timeline][browser-select] | Blank query shows up to 10 recent Cotonomas. Otherwise search without a node restriction. Offer creation on the current node if it has a root. | Show the pending new option or the focused Cotonoma. Selecting an existing one navigates immediately. Clearing removes focus from the Cotonoma. A separate button confirms creation. |
+| [Repost modal][repost] | Blank query shows no candidates. Search only target nodes and offer creation per target node. Disable destinations already posted to. | Autofocus, show root marks and allow clearing. Selection stages a destination. The Repost button performs creation if needed and reposts. |
+| [Subcoto form][subcoto] | Fixed list of existing destinations. Disable those lacking posting or Ito editing permission. Initially select the first enabled destination, if any. | Open above the field, mark the current Cotonoma and allow neither typing nor clearing. Selection updates the posting destination. |
+
+Both search callers use automatic menu placement, allow clearing and show a
+localized prompt when no candidates are available. They prepend new options
+only for nodes without an exact name match in the results. Selecting a new
+option must never create a Cotonoma by itself.
+
+#### Replacement contract
+
+- Keep candidate generation, permissions, history, requests and side effects
+  in the callers. Accept ordered options, an optional selection, loading state,
+  placeholder and empty text. Emit query changes and selection changes
+  (including `None`). No caller needs the JavaScript action metadata beyond
+  distinguishing edits from input resets.
+- Identify existing options by Cotonoma ID and new ones by name and target
+  node ID. Render the same node icon, name, optional marks and localized
+  creation prefix in the menu and selected field. Keep the selection visible
+  even when absent from the current results. Show disabled rows but prevent
+  activation by any input method.
+- Keep query text, selection, highlighted option, menu visibility and loading
+  independent. Synchronize input resets on selection, menu close and blur with
+  the caller. Dismissing the menu must preserve the selection. Reconcile the
+  highlight when results change. Distinguish loading from an empty result.
+- Check filtering before removing the library. Its default substring filter
+  also runs on backend results, matching the combined label and value with
+  trimming and case and accent folding. This includes internal IDs. Decide
+  explicitly whether backend results alone should determine visibility.
+- Fix two gaps in Repost when integrating search. It currently resets
+  `optionsLoading` without setting it to true and accepts stale responses.
+  The browser checks the query. Test both callers with reversed responses,
+  clearing during a request and repeated queries (A → B → A). Use request
+  identity to ensure only the latest success or failure updates the field.
+
+#### Acceptance checks
+
+Test state transitions separately from DOM behavior. [ReactInteropSpec][select-test]
+checks label rendering, clearing and JS encoding. Replace encoding assertions
+with selection and reset tests, including duplicate names across nodes and
+all-disabled lists.
+
+In the WebView, verify pointer selection despite blur, outside dismissal,
+arrow navigation, Home/End, Page Up/Down, Enter, Escape, Tab (currently
+selects a focused option when applicable) and clearing via the clear button
+or Backspace/Delete on empty input. Enter during Japanese IME composition
+must not select or submit. Verify focus and screen-reader announcements
+using the ARIA combobox pattern, including disabled and loading states.
+Scroll the highlight into view and check menu clipping in both placement
+modes. Revisit [Pico input overrides][select-css] and check long input and
+caret visibility after removing library-specific markup.
 
 ### 6. Markdown rendering
 
@@ -215,3 +266,8 @@ custom renderer warrants its maintenance cost.
 [cotonoma]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/SelectCotonoma.scala
 [content]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/PartsCoto.scala
 [package]: ../../cotoami_desktop/ui/package.json
+[browser-select]: ../../cotoami_desktop/ui/src/main/scala/cotoami/browser/CotonomaSelect.scala
+[repost]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modals/ModalRepost.scala
+[subcoto]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modeless/ModelessSubcoto.scala
+[select-test]: ../../cotoami_desktop/ui/src/test/scala/marubinotto/components/ReactInteropSpec.scala
+[select-css]: ../../cotoami_desktop/ui/assets/css/app/_cotonoma.scss
