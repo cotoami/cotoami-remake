@@ -677,6 +677,11 @@ messages, focus, selection and node identity. Record Japanese IME behavior
 in the desktop WebView. Set interaction budgets before comparing builds.
 Keep the original React baseline for regression checks.
 
+Follow the [Desktop WebView checks](scala-js-virtual-dom/webview-checks.md)
+and use the [IME trace script](scala-js-virtual-dom/ime-trace.js) for
+development diagnostics. Record the environment, observations and release
+measurements in the [React baseline](scala-js-virtual-dom/react-baseline.md).
+
 ### 2. Test improvements under React
 
 Use the release measurements to choose expensive views. Try opt-in
