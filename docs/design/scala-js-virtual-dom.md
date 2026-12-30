@@ -699,6 +699,9 @@ model-owned EditorCoto drafts and debounce. Add regression tests for the
 SplitPane and ModelessDialogFrame callbacks identified in the audit.
 Keep these experiments small and measure each change separately.
 
+See the [Step 2 experiments](scala-js-virtual-dom/step2.md) for the
+first controlled comparison of keyed row construction.
+
 Compare optimized React with the baseline. If it meets the interaction
 budgets and resolves the maintenance problems, keep those improvements
 and stop here. Otherwise record which remaining costs or behaviors the
