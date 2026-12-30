@@ -23,7 +23,7 @@ implementation.
 | Functional components, children, fragments | Compose views, including zero or many siblings without extra markup | Scala functions and VNode groups |
 | Element types and keys | Keep the right DOM and resources on reorder, reset them for a new instance | Renderer |
 | Synthetic events and controlled inputs | Deliver edits once, preserve native focus, selection and composition | Typed native listeners and a tested form adapter |
-| `useState` | Remember a menu selection, draft or open viewer across renders | Application model and messages |
+| `useState` | Preserve interaction state across renders | Model and messages for application decisions, browser or controller for presentation, [open question](#who-owns-component-specific-ui-state) for widget state that changes view structure |
 | Context and `useCallback` | Supply current labels, pane data and event targets | Explicit arguments, stable addresses and dispatch |
 | Refs and layout effects | Measure committed nodes, manage focus and release browser resources | Element-bound controllers |
 | Other effects | Run work for a transition or maintain a stream | `Cmd` and `Sub` for work independent of DOM lifetime, controllers otherwise |
@@ -206,6 +206,83 @@ in preview cleanup and also reads it during asynchronous cropping. Test
 replacing or closing the preview during a save. Either give the crop command
 its own scoped URL from the blob or retain the shared URL until both users
 release it.
+
+## Where should the current `useState` values live?
+
+A static audit at `ed6db2a2` found 43 calls to `useState` in 14 Desktop UI
+production Scala files and no calls to `useReducer`, excluding React
+bindings and tests. The table proposes owners for the values. Several
+calls currently serve more than one purpose.
+
+| Component | Calls | Proposed migration |
+| --- | ---: | --- |
+| [BrowserShell][shell] | 11 | Model actual and draft URLs, loading, back/forward availability, errors and both panel flags. Measure toolbar height in the controller. Check whether the two unread state values for title and selection can be removed while preserving native updates. |
+| [EditorCoto][editor] | 5 | Model summary, content and name drafts and the two composition flags. Test the input boundary below. |
+| MermaidDiagram | 5 | Observe visibility in the controller. Decide who owns render status, source mode, expansion and action feedback together with the view that displays them. |
+| SelectCotonoma | 3 | Supply a stable, unique ARIA list ID per instance. Model menu navigation and coordinate text with the input adapter. |
+| ImageViewer | 3 | Keep measured fit and pan/zoom in the controller. Decide where to track the open viewer. |
+| Masonry | 3 | Keep width and layout in the controller. Remeasure directly and remove the measurement counter. |
+| SplitPane | 2 | Track live size and drag status in the controller. Report size changes to the owner for persistence. |
+| MarkdownEditor | 2 | Keep measured line heights in the controller and drop the remeasurement counter. |
+| MapLibre | 2 | Synchronize inputs when the map becomes ready and let the controller own the zoom class. |
+| ShiftToolButton | 2 | Track hover and Shift locally to update the tooltip. |
+| ModelessDialogFrame | 2 | Keep position and dimensions with the mounted panel while only its layout uses them. |
+| FixedAspectCrop | 1 | Preview the crop locally and publish the committed area to the model. |
+| InputFile | 1 | Let drag events toggle the controller-owned `drag-active` class. |
+| [PartsCoto][parts] | 1 | Preserve independent disclosure state for each occurrence of a Coto. |
+
+### When must the browser and model agree?
+
+**Text input.** A synchronous DOM commit still leaves a delay between an
+input event and [Runtime][runtime] processing its message. SelectCotonoma
+currently hides old options while local text differs from the caller's
+query. Distinguish the live DOM value, the last edit processed by fui and
+the query that produced the options. Test rapid edits with delayed results
+and an intervening unrelated commit. Stale options must be unselectable.
+For both SelectCotonoma and EditorCoto, verify that an older model value
+cannot overwrite composition or move the caret, and that an intentional
+external reset still takes effect.
+
+**Pointer input.** FixedAspectCrop already separates a drag preview from
+the area used for saving. Preserve the starting crop on pointer down,
+update the preview on movement, restore it on cancellation and publish
+the final area on release. Preserve keyboard commits too. For SplitPane,
+check which consumers need live resize events before deferring updates
+until release.
+
+### Who owns component-specific UI state?
+
+Some choices change which children exist. Putting every choice in the
+application model makes callers track widget internals and their lifetime.
+Building each branch imperatively inside a controller duplicates the
+renderer and loses declarative Scala views. Keep this decision open and
+test three cases before adding any renderer API.
+
+- **CollapsibleContent.** Show the same Coto in the timeline and pins.
+  Opening one occurrence must leave the other alone. A Coto ID alone
+  cannot identify the state. Preserve the choice across keyed moves and
+  use the initial `opened` value on a fresh mount. Try native `details`
+  and `summary`. Measure the cost of keeping hidden children mounted,
+  including observers and diagrams that currently disappear on collapse.
+- **MermaidDiagram.** Render several diagrams in one Markdown block.
+  Keep loading, failure, preview, source, expansion and copy/save feedback
+  declarative and independent per diagram. Test changing the source or
+  theme while rendering and removing a diagram before completion. A late
+  result must never update a different instance.
+- **ImageViewer.** Compare a viewer selected by the enclosing model with
+  a native dialog per preview. Verify close and focus restoration, reset
+  pan and zoom on reopening, and check what happens when the source
+  preview disappears while the dialog is open.
+
+Start with browser behavior where it preserves the interaction. For
+structural changes, prototype a small model and pure transitions composed
+into the enclosing fui model. Compare the caller code, instance keys,
+cleanup, transition tests and render cost. If callers must maintain a
+registry of widget instances, evaluate whether a restricted per-instance
+model would simplify that code. Any proposal must explain state lifetime,
+message routing and invalidation of skipped views within the existing
+runtime. The prototype adds no generic state hook, independent queue,
+component effect system or controller-triggered render.
 
 ## Where the current UI spends work
 
@@ -396,6 +473,7 @@ interaction budget before comparing implementations so that a faster
 microbenchmark alone cannot justify a full migration.
 
 [runtime]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/Runtime.scala
+[parts]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/PartsCoto.scala
 [main]: ../../cotoami_desktop/ui/src/main/scala/cotoami/Main.scala
 [react]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/react/React.scala
 [html]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/react/html.scala
