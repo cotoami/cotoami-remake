@@ -669,21 +669,26 @@ must invalidate every enclosing boundary whose output it changes.
 
 ### 1. Capture the existing behavior
 
-Finish the WebView checks in the component replacement plan and record the
-release baseline below. Start with a small timeline fixture containing a keyed
-list, optional controls, an editable field and a selection action. Replay the
-same message sequences against both backends. Assert visible text, emitted
-messages, focus, selection and node identity. Record Japanese IME behavior
-in the desktop WebView. Set interaction budgets before comparing builds.
-Keep the original React baseline for regression checks.
+Step 1 is complete when the keyed Timeline regression suite runs against
+React, the release measurements and interaction budgets are recorded,
+and the WebView record distinguishes observed behavior, known failures
+and untested cases. Preserve the original React revision and fixture for
+comparisons. Replay the same message sequences against later backends,
+checking visible text, emitted messages, focus, selection and node identity.
 
-Follow the [Desktop WebView checks](scala-js-virtual-dom/webview-checks.md)
-and use the [IME trace script](scala-js-virtual-dom/ime-trace.js) for
-development diagnostics. Use the [performance checks and interaction budgets](scala-js-virtual-dom/performance-checks.md)
-to measure each release build. Record the environment, observations and release
-measurements in the [React baseline](scala-js-virtual-dom/react-baseline.md).
-See the [Step 1 record](scala-js-virtual-dom/step1.md) for the results,
-remaining checks and recommended React experiments.
+The [Step 1 record](scala-js-virtual-dom/step1.md) meets these conditions.
+The [React baseline](scala-js-virtual-dom/react-baseline.md) includes
+exploratory write timings and frame proxies. Use them to choose experiments.
+Apply the [performance protocol](scala-js-virtual-dom/performance-checks.md)
+when comparing builds. Collect more samples or traces if the evidence
+cannot resolve a migration decision.
+
+Prioritize [native Japanese IME checks](scala-js-virtual-dom/webview-checks.md#japanese-input)
+on the original React build before evaluating editor changes. Use the
+[IME trace](scala-js-virtual-dom/ime-trace.js) for diagnostics. Carry the
+[remaining WebView checks](scala-js-virtual-dom/step1.md#open-checks)
+into regression testing for the affected views. Starting Step 2 does
+not establish interaction parity or authorize expanding the migration.
 
 ### 2. Test improvements under React
 

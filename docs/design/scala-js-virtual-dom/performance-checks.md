@@ -224,6 +224,11 @@ python3 replay-report.py "$HOME/Library/Logs/app.cotoami.webviewmetrics/render-m
 
 ## Sampling and reporting
 
+The [Step 1 baseline](step1.md) is sufficient for choosing experiments.
+Keep its undersampled cells exploratory. For a budget decision, collect
+comparable samples for the affected actions on both builds. Extend traces
+or recorder comparisons when uncertainty could change that decision.
+
 For each build, size and repeatable action, run three independent sets of
 10 warm-ups followed by 100 measured trials. For typing use five warm-up
 bursts and five measured bursts per set for 100 measured edits. For P7 run 10 warm-up and 100 measured bursts per set,

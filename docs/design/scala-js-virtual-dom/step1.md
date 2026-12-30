@@ -1,5 +1,9 @@
 # Step 1 — Original React behavior and cost
 
+**Step 1 complete.** The recorded React baseline is sufficient to start
+Step 2. Native Japanese IME verification is the highest-priority
+[open check](#open-checks).
+
 This is the reference for [the renderer experiments](../scala-js-virtual-dom.md#implementation-sequence).
 Keep measurements from later implementations separate.
 
@@ -247,8 +251,7 @@ excluded from the timing comparison.
 build succeeded and its JavaScript contained none of the probe names,
 proxy marker or test post strings checked.
 
-**D4 failed with and
-without recording.** Closing Post 0998 details reset a 350 px offset to
+**D4 failed with and without recording.** Closing Post 0998 details reset a 350 px offset to
 zero. A new post while scrolled away preserved 350 px until the new-post
 button was clicked. The two cases exercise different paths. No product
 fix is included.
@@ -269,7 +272,7 @@ The [automated checks](react-baseline.md#r3-automated-checks) distinguish
 this from ordinary Enter, pre-edit search and draft publication.
 The final profiled WebView run measured a 421.2 MB process footprint
 (543.6 MB peak). See R3 for the scope and trace locations.
-The Scala suite now has 128 passing tests, including Timeline search
+At R3 the Scala suite had 128 passing tests, including Timeline search
 and scroll scope plus an editor test for a parent render, caret, focus,
 ordinary Enter and blur. All 14 Node recorder tests passed. The WebView
 tests run separately from these suites.
@@ -295,20 +298,24 @@ establish a benefit from replacing the renderer.
 
 ## Open checks
 
-Step 1 remains open. Keep the [R1 checklist](react-baseline.md),
-[R2](react-baseline.md#r2-follow-up), [R3](react-baseline.md#r3-automated-checks) and [R4](react-baseline.md#r4-extended-checks)
-as separate observations of the original React UI.
-The following evidence is still needed before declaring parity.
+Preserve [R1](react-baseline.md), [R2](react-baseline.md#r2-follow-up),
+[R3](react-baseline.md#r3-automated-checks) and
+[R4](react-baseline.md#r4-extended-checks) as separate observations.
 
-- Run J1–J7 with a working Japanese candidate session. Record the IME
-  and Live Conversion setting. Capture node identity, first-page request
-  counts and draft publications for J2, J4 and J6. The automated keys
-  produced literal Latin text. Pasting Japanese checks committed text only.
-- Follow up the R1 cases not covered by R3 or R4, including native file drag
-  and icon keyboard access, actual reduced motion, Ito list reordering,
-  native crop dragging, trackpad and horizontal restoration, remote
-  arrivals, long and disabled menu options and VoiceOver. Track the
-  observed D4 and J7 failures separately from untested cases.
-- Collect enough independent writes for a p95 decision at 20 and 200.
-  Cross-check presentation times and GC with a WebView trace. Repeat
-  the single recorder comparison in counterbalanced order.
+1. **First priority, native Japanese IME.** Run J1–J7 on the original
+   React build with a working candidate session before evaluating editor
+   changes. Record the IME and Live Conversion setting, node identity,
+   first-page requests and draft publications. Automated keys produced
+   literal Latin text. Pasting Japanese checks committed text only.
+2. **During migration**, repeat the relevant WebView cases on the
+   original and changed views. Cover native file drag and icon keyboard
+   access, OS reduced motion, Ito list reordering, native crop dragging,
+   trackpad and horizontal restoration, remote arrivals, long and disabled
+   menu options and VoiceOver. Track D4 and synthetic J7 as baseline
+   defects separately from untested cases.
+3. **Only if needed for a decision**, extend P3/P4 sampling at 20 and
+   200, counterbalance recorder order or correlate presentation, GC and
+   allocation traces with operations. Preserve the exploratory label on
+   the existing write results. Apply the original budgets and
+   [decision criteria](../scala-js-virtual-dom.md#experiments-and-decision-criteria)
+   before expanding the migration.

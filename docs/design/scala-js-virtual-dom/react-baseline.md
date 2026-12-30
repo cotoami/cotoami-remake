@@ -1,6 +1,6 @@
 # Original React baseline
 
-**In progress.** The first release run covers a subset of the
+**Baseline recorded.** R1–R4 cover a subset of the
 [WebView checks](webview-checks.md). See the [Step 1 record](step1.md) for release
 measurements and outstanding checks. Keep later renderer results separate.
 
