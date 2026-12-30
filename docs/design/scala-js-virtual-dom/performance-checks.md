@@ -1,0 +1,130 @@
+# Desktop rendering performance checks
+
+Use this protocol for the [original React baseline](react-baseline.md#release-performance),
+optimized React and subsequent renderers. It defines the measurements for
+[Step 1](../scala-js-virtual-dom.md#1-capture-the-existing-behavior).
+Instrumentation and automated replay are planned. No timings are reported here.
+
+Start with P5, P7 and P8. These operations leave post bodies unchanged.
+Compare article construction and Markdown parsing per operation as the
+timeline grows. Then complete the remaining scenarios before evaluating
+the [migration criteria](../scala-js-virtual-dom.md#experiments-and-decision-criteria).
+
+## Interaction budgets
+
+These provisional targets apply separately at 20 and 200 loaded posts.
+Use 1,000 as a stress test and report the same metrics. Freeze the targets
+before comparing builds. Document any revisions and retain the original
+results.
+
+| Scenario | p95 target | Interval |
+| --- | ---: | --- |
+| P3 Prepend | 100 ms | Submit to first paint of the saved post |
+| P4 Edit | 100 ms | Save to first paint of the revised article |
+| P5 Selection | 50 ms | Click to first paint of the new selection state |
+| P6 Typing | 33 ms | Input to first paint containing the edit |
+| P7 Draft sync | 50 ms | Publication to commit of the corresponding model update |
+| P8 Open and close | 100 ms each | Click to first paint with the dialog present or absent |
+
+P1, P2 and P9 are diagnostic measurements without a pass threshold. For P6
+also report the number and fraction of frame intervals over 50 ms per burst.
+Investigate recurring stalls even when the latency target is met.
+
+## Prepare each run
+
+1. Follow the [fixture instructions](webview-checks.md#desktop-fixture-v1).
+   Make a fresh performance copy from the same closed original for each
+   independent run. Record its original checksum and the build revision.
+   Leave the checks copy and original untouched.
+2. Use full Scala.js optimization and a release Tauri build. Record build
+   commands, instrumentation mode, hardware, OS, WebView version, refresh
+   rate, power mode and display scale. Keep the window foregrounded at
+   900 × 800, default zoom, dark theme and normal motion. Keep pane sizes
+   fixed. Close the inspector during timing runs.
+3. For P1 begin outside Timeline 1000. Otherwise focus Timeline 1000, clear
+   search and selection, and disable the Cotonoma-only filter. Load pages
+   through normal pagination until 20, 200 or 1,000 posts are present.
+   Check descending numbers without gaps or duplicates. Record stored,
+   model-loaded and mounted article counts separately. A database count or
+   accessibility snapshot alone cannot establish the mounted count.
+4. Return to Post 1000 at the top unless the scenario specifies another
+   position. Wait for outstanding fetches, visible images, diagrams and
+   animations to settle. Check that the target is visible before starting.
+   Repeat the same preparation between trials outside the measured interval.
+5. Measure idle frame cadence for five seconds with requestAnimationFrame.
+   Record the median interval T. Repeat after a display or refresh-rate
+   change. Reject runs interrupted by backgrounding or a display change
+   and record why they were repeated.
+
+## Scenarios
+
+Use a monotonic clock in the WebView. For clicks start at the capture-phase
+click timestamp and for text edits use the native input timestamp. Record
+whether the start is the event timestamp or handler entry. Use a consistent
+clock origin. A replay starting at dispatch measures a shorter interval.
+Report it separately from native input and exclude it from input budgets.
+
+| ID | Action and completion check |
+| --- | --- |
+| P1 | From a fresh app launch with the DB open, select Timeline 1000. End at first paint of the initial page with Post 1000 visible. Verify 20 posts loaded. Record app startup and later media readiness separately. |
+| P2 | Scroll to the loaded end at 20 and 200 posts. Time the fetch trigger through the first paint containing the next numbered row. Verify 20 additional posts in order. Restore the starting count before repeating. At 1,000 there is no next page. |
+| P3 | At the top submit the fixed text `Desktop performance probe`. Verify a new persisted ID above Post 1000. Record any optimistic placeholder and animation completion separately. Restore the starting snapshot before repeating. |
+| P4 | Edit Post 1000 by appending ` updated` to its original text and save. Verify that the same post ID displays the new text after the editor closes. Restore the text outside timing and verify the starting order. |
+| P5 | Select and deselect Post 1000 using its selection control. Repeat on 0999. Verify the target and selection count after each click. Report the two directions separately. |
+| P6 | In a new Coto body, type `abcdefghijklmnopqrst` at a requested 100 ms between keys with composition off. Record actual intervals, verify the final value and retain per-edit timestamps. If one paint covers several edits, assign each the first paint containing it. Clear and settle between bursts. |
+| P7 | After the last P6 edit allow the draft to sync. Start when EditorCoto publishes the changed content and stop at the commit reflecting that model revision. Verify one final publication and the expected value. Report the last-input-to-publication delay separately, including the nominal 300 ms debounce. |
+| P8 | Open Repost on 0997. Verify the destination field receives focus. Close without posting and verify the dialog disappears. Time opening and closing separately. Exclude the pause between actions. |
+| P9 | In a diagnostic build dispatch a message returning the identical model reference and no command. Measure queue time, update, view construction and render submission separately. Record whether a commit occurred. No visible change is expected. |
+
+For approaches that publish each edit immediately, report publication count
+and total work per burst alongside P7. Mark missing phases as inapplicable.
+Never infer zero latency from an absent commit.
+
+## Collect and interpret measurements
+
+- **Release timing.** Compare an ordinary release with a minimally instrumented
+  release on the same operations to estimate overhead. Buffer samples in memory
+  and export after the run. Keep per-event logging and the IME trace off.
+- **Frame timing.** Record consecutive animation frame intervals while each
+  operation is active. Estimate missed frames per interval as
+  `max(0, round(interval / T) - 1)`. Count each interval once per burst.
+  Report long intervals separately. Variable refresh and throttling limit
+  this estimate.
+- **Paint.** Match a visible result to the corresponding update and commit.
+  When presentation timestamps are unavailable, record the second animation
+  frame callback after the result appears in the DOM as a proxy. Label this
+  interval explicitly. It includes scheduling delay and cannot confirm a
+  paint budget. Cross-check representative samples against WebView traces.
+- **Work counts.** Correlate operation IDs with messages, updates, calls to
+  program.view, render requests and actual commits. React may batch requests
+  and execute component bodies later. Count SectionTimeline.articleCoto calls
+  separately from Markdown parses and DOM mutations. Reset counters after
+  setup. Keep work during the P7 tail separate from P6.
+- **Diagnostic traces.** In separate profiling runs capture representative
+  and slow samples. Break down queueing, backend requests, Scala view work,
+  component rendering, DOM commit, layout, paint, allocations and GC where
+  available. Record tool versions and any build differences. Mark unavailable
+  metrics explicitly. Avoid adding nested durations together.
+
+## Sampling and reporting
+
+For each build, size and repeatable action, run three independent sets of
+10 warm-ups followed by 100 measured trials. For typing use five warm-up
+bursts and five measured bursts per set for 100 measured edits. For P7 run 10 warm-up and 100 measured bursts per set,
+including eligible P6 bursts. Each burst contributes only one final sync. For P1 use ten fresh launches and report median and
+range as exploratory data. Where resetting state limits sampling, report
+the actual count and mark undersampled results exploratory.
+
+Retain raw samples with run ID, operation, input source, size, trial index,
+start and end markers, counts and outcome. Log timeouts and incorrect results
+as failures. Do not silently drop them or trim slow samples. Report median,
+nearest-rank p95 (rank ceil(0.95 × n)), maximum and failure count per set.
+Keep cold, warmed, native, replayed and proxy measurements separate.
+
+Expand the [baseline table](react-baseline.md#release-performance) by size,
+direction and scenario, including P2, P7 and P9. Link raw samples and traces.
+Compare the same cells across builds. If results vary across sets or only a
+proxy is available, record the uncertainty before drawing conclusions.
+Use the breakdown to choose the next experiment. For example, rising article
+counts during P8 justify testing view reuse. Dominant layout time warrants
+investigating the number of mounted rows.
