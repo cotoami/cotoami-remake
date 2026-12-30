@@ -291,12 +291,22 @@ def localState[S](initial: => S)(
     view: (S, (S => S) => Unit) => VNode
 ): VNode
 
-localState(false) { (opened, update) =>
-  button(onClick := (_ => update(!_)))(
-    if (opened) "Close" else "Open"
-  )
-}
+def collapsible(summary: VNode, details: => VNode): VNode =
+  localState(false) { (opened, update) =>
+    div()(
+      button(onClick := (_ => update(!_)))(summary),
+      Option.when(opened)(details)
+    )
+  }
 ```
+
+The braces show where the state is available and which subtree a toggle
+would rebuild. A reusable widget is an ordinary Scala function. It needs
+no component registration, props class or local message type. Passing
+`details` by name also lets the caller defer building a large subtree
+until it opens. Since each state boundary occupies a place in the tree,
+the renderer can match it without tracking hook call order or maintaining
+a global current component.
 
 Group related values in one immutable case class so a single transition
 can change several fields. For example, expanding a diagram could also
@@ -318,6 +328,9 @@ localState(DiagramUi()) { (state, update) =>
 }
 ```
 
+As transitions grow, extract pure methods on `DiagramUi` and test them
+without a DOM. The same API then accepts calls such as `update(_.expand)`.
+
 Evaluate the pure initializer once per mount. Store the value on the
 mounted node and apply each pure transition to its latest state. A parent
 render supplies a fresh view closure without resetting the value. Separate
@@ -330,6 +343,44 @@ insufficient to guarantee safe reuse.
 Provide no local effect watchers, `Cmd` or `Sub`. A callback can still
 capture `update` in Scala.js. Review uses for application work such as
 fetching data into widget state, even when the updater itself is pure.
+
+### What should an event handler be allowed to do?
+
+Start the prototype with typed `Event => Unit` handlers. A click has an
+explicit trigger, and the handler can call `preventDefault()` or
+`stopPropagation()` during native event delivery. Keep the distinction
+between a presentation change and an application request visible at the
+call site.
+
+```scala
+button(onClick := (_ => update(!_)))("Details")
+button(onClick := (_ => dispatch(Msg.Delete(id))))("Delete")
+```
+
+The first handler submits a local transition. The second lets application
+`update` decide whether to issue a command. A `Unit` handler can also
+start a fetch directly, so review handlers for the same bypass as
+controllers. Compare two more restrictive alternatives before committing
+to the public API.
+
+**Elm-style messages.** With `VNode[Msg]` and `Attr[Msg]`, the renderer
+could dispatch a prebuilt value such as `onClick := Msg.Save`. Views could
+omit `dispatch` and map child messages with `child.map(Msg.Child.apply)`.
+For input events, `onInput := Msg.TextChanged.apply` would receive only
+the extracted string. Scala accepts any `String => Msg` here, including
+one that performs I/O. Only the prebuilt click value removes the need to
+run user code to construct the message at event time. Routing every local
+toggle through messages would add a local message type and an update
+function even for a Boolean. They could still share the runtime queue.
+
+**Messages and local actions.** Keep `onClick := Msg.Save` and also allow
+`onClick := update(!_)`. In this variant, `update` builds an action that
+pairs a mounted target with an `S => S` transition. The renderer submits
+it when clicked. This avoids per-widget messages but adds action routing
+and still relies on pure Scala transitions by convention. Both declarative
+variants need a way to express synchronous browser behavior. Compare them
+on a disclosure toggle, a nested button that stops propagation and a
+SelectCotonoma key press that conditionally prevents the default action.
 
 ### How would local updates cooperate with the fui Runtime?
 
