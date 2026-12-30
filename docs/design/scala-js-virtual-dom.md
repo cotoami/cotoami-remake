@@ -673,17 +673,31 @@ Finish the WebView checks in the component replacement plan and record the
 release baseline below. Start with a small timeline fixture containing a keyed
 list, optional controls, an editable field and a selection action. Replay the
 same message sequences against both backends. Assert visible text, emitted
-messages, focus and node identity. A markup snapshot cannot detect an input
-being recreated. Keep the optimized React comparison separate from this
-correctness baseline.
+messages, focus, selection and node identity. Record Japanese IME behavior
+in the desktop WebView. Set interaction budgets before comparing builds.
+Keep the original React baseline for regression checks.
 
-### 2. Build a standalone renderer in scalafui
+### 2. Test improvements under React
+
+Use the release measurements to choose expensive views. Try opt-in
+memoization in the upstream React facade with explicit inputs, including
+repository entries and labels passed through `using`. In Cotoami, prototype
+model-owned EditorCoto drafts and debounce. Add regression tests for the
+SplitPane and ModelessDialogFrame callbacks identified in the audit.
+Keep these experiments small and measure each change separately.
+
+Compare optimized React with the baseline. If it meets the interaction
+budgets and resolves the maintenance problems, keep those improvements
+and stop here. Otherwise record which remaining costs or behaviors the
+renderer prototype needs to address.
+
+### 3. Build a minimal standalone renderer in scalafui
 
 The [UI source policy][ui] keeps `fui`, `router`, `react` and their tests
 synchronized with upstream scalafui. Develop reusable code and tests upstream
 in a sibling `marubinotto.vdom` package. Keep the fixture and compatibility
-adapters in Cotoami outside the vendored packages. Leave Program unchanged
-for the first experiment.
+adapters in Cotoami outside the vendored packages. Start with eager views.
+Keep production `Program` and `Runtime` unchanged through step 7.
 
 1. Define immutable empty, text, element and group nodes. Retain the familiar
    [HTML DSL][html] syntax where practical. Separate attributes, properties,
@@ -700,15 +714,15 @@ for the first experiment.
    for output and separately assert identity and disposal counts.
 4. Patch only changed values and remove stale styles and attributes. Treat
    `value` and `checked` as live properties. Compare with the DOM before
-   writing and defer conflicting writes during IME composition. Map text
-   edits to native `input` and test checkbox and select changes separately.
-   Replace stale callbacks without accumulating listeners. Verify bubbling,
-   cancellation and delivery to the latest model.
+   writing. Map text edits to native `input` and test checkbox and select
+   changes separately.
+   Use `EventBinding` to replace callbacks without accumulating listeners.
+   Verify bubbling, cancellation and delivery to the latest model.
 
 Use scalafui's serial jsdom tests for DOM operations. Verify focus and
 selection after moves, IME, layout and animation in the desktop WebView.
 
-### 3. Add one DOM lifecycle and test it in isolation
+### 4. Add controllers and typed DOM references
 
 Attach a controller by stable kind to an element. On removal or replacement,
 dispose descendants before parents while still attached. After all DOM writes,
@@ -718,34 +732,74 @@ and animations exactly once. Queue messages raised during commit until the
 current runtime step completes. Test the trace including dispatch from mount,
 replacement, root teardown and late callbacks from disposed instances.
 
-Use ScrollArea to test measurement and cleanup. Switch timelines and verify
-one final offset for the outgoing ID, with no late scroll events. Patch a
-renderer-owned style on a Masonry item and verify its controller-owned
-position survives. For Flipper, retain the
-previous geometry and measure again after commit. Verify animation during
-rapid prepends. If layout can change between commits, test whether a
-pre-mutation read is necessary. Keep imperative DOM writers such as diagram
-renderers inside a dedicated host whose descendants they own exclusively.
-
-### 4. Exercise a real subtree under React
-
-Mount the fixture through a React ref on an empty host. Pass current inputs
-and dispatch after each React commit and unmount the nested root on cleanup.
+In Cotoami, mount each example through a React ref on an empty host. Pass
+current inputs and dispatch after each React commit and unmount the nested
+root on cleanup.
 Only the nested renderer writes descendants. Keep this bridge one-way.
-Port a timeline slice including Markdown and controls, then compare eager
-and lazy versions. Verify that changing theme preserves an open Mermaid
-viewer and that changing permissions updates actions. Include bridge costs
-in measurements. Removing the host adapter should restore the React path.
+Removing the host adapter should restore the React path.
 
-### 5. Integrate the runtime only after the comparison
+Start with ViewMessages scrolling to one element. Use SplitPane to test
+dragging, controller-owned styles and stable listeners reading fresh inputs.
+Then use ScrollArea to resolve typed child references before controller
+updates. Replace the viewport and verify observer cleanup. Switch timelines
+and verify one final offset for the outgoing ID, with no late scroll events.
+
+### 5. Prototype `localState` and update ordering
+
+Start with CollapsibleContent. Compare native disclosure and an enclosing
+model with the proposed state node. Test independent occurrences, nested
+state, keyed moves, incompatible state types and updates after disposal.
+Refresh the parent-supplied view closure while retaining local state.
+
+Use a shared test queue in scalafui to serialize application messages and
+local transitions. Exercise both orders from one handler, two rapid toggles
+and a parent replacing the target before delivery. Verify that a local
+commit updates affected controllers and typed references without running
+application commands or reconciling subscriptions.
+
+Try ImageViewer and MermaidDiagram in the WebView. Check focus restoration,
+source changes and late completions after removal. Give imperative diagram
+writers exclusive ownership of their host's descendants. Record whether
+the examples justify retaining `localState` and which ordering guarantees
+need verification against the real runtime in step 8.
+
+### 6. Test browser behavior with focused examples
+
+Reproduce the following interactions in the desktop WebView before
+extending the renderer API. A small example for each is sufficient.
+
+- **SelectCotonoma and MarkdownEditor.** Defer conflicting writes during
+  IME composition. Test delayed search results, keyboard navigation, focus,
+  caret restoration, wrapped lines and scroll alignment.
+- **Masonry.** Check layout convergence after resize and image load. Patch
+  a renderer-owned style and verify controller-owned positions survive.
+- **Flipper.** Retain previous geometry and measure again after commit.
+  Test rapid prepends and layout changes between commits to determine
+  whether a pre-mutation read is necessary.
+- **MapLibre.** Change inputs during initialization and replace the host
+  before completion. Verify current inputs win and old resources are freed.
+
+### 7. Compare a real timeline subtree under React
+
+Use the bridge from step 4 to port a Cotoami timeline slice with Markdown,
+images and controls. Compare optimized React, eager VDOM and, where traces
+justify reuse, lazy VDOM on the same workload. Include bridge costs.
+Check repository-only edits, permission changes and language switches.
+Preserve an open Mermaid viewer across theme changes. If using local
+state, update it beneath a skipped parent and verify the next root patch.
+
+Apply the [decision criteria](#experiments-and-decision-criteria) before
+expanding the migration. Keep the optimized React path if the prototype
+does not justify the additional renderer and adapter maintenance.
+
+### 8. Integrate the renderer with the upstream fui runtime
 
 If the decision criteria below are met, parameterize the view result and
 inject a renderer at the browser root upstream. Preserve the existing React
 entry point during migration. Cover `Program` and `Runtime`, which currently
-reference `ReactNode`. When reopening an editor for the same Coto, use a
-fresh visit ID as its key to reset DOM resources. Check the visit ID in
-the application update to reject stale responses as described in the
-[Feature removal decision](removing-fui-feature.md).
+reference `ReactNode`. If retaining `localState`, integrate its transitions
+into the runtime queue and replay the ordering tests from step 5 with
+the real dispatch path, including pending updates during shutdown.
 
 Test the synchronous order explicitly. Store the model, build the view,
 commit DOM and controllers, run commands, reconcile subscriptions, then
@@ -753,13 +807,20 @@ process queued messages. Check runtime error handling and shutdown. React's
 render request can return before commit, so audit commands that read DOM
 and move those reads into controllers. Do not add frame batching in this step.
 
+### 9. Migrate Cotoami incrementally and remove React
+
 Synchronize the upstream packages and tests together. Expand the migrated
 subtree from leaves toward the root, keeping [BrowserShell][shell] and the
 editor until focus, caret, Japanese IME and repeated teardown checks pass.
+When reopening an editor for the same Coto, use a fresh visit ID as its
+key to reset DOM resources. Check the visit ID in the application update
+to reject stale responses as described in the
+[Feature removal decision](removing-fui-feature.md).
 Switch the application root when all descendants can render independently
 of React. Remove the bridge and React dependencies after a production build,
 dependency audit, full UI tests and WebView replay confirm the new path.
-Repeat those checks with React removed.
+Repeat those checks with React removed and rerun the release measurements
+against the original and optimized React baselines.
 
 ## Experiments and decision criteria
 
