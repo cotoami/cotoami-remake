@@ -38,7 +38,10 @@ fn main() {
         )
         .setup(|app| {
             #[cfg(feature = "render-metrics")]
-            if app.config().identifier == "app.cotoami.webviewmetrics" {
+            if matches!(
+                app.config().identifier.as_str(),
+                "app.cotoami.webviewmetrics" | "app.cotoami.webviewwrites"
+            ) {
                 use std::{fs, io::Write};
                 use tauri::Listener;
 

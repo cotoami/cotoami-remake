@@ -244,3 +244,55 @@ proxy is available, record the uncertainty before drawing conclusions.
 Use the breakdown to choose the next experiment. For example, rising article
 counts during P8 justify testing view reuse. Dominant layout time warrants
 investigating the number of mounted rows.
+
+## Independent write sessions (macOS)
+
+This optional build **edits or submits a post and relaunches itself**.
+Use only a fresh test directory. It consumes 18 private copies in three
+rounds of edit then prepend at 20, 200 and 1,000 rows, starting a new
+process for each cell. The test identifier isolates both draft storage
+and logs. Keep the window visible and the Mac awake. Do not interact
+during a session. Each edit session also records five P6 bursts before
+the edit. This is an exploratory sample, too small for a write p95.
+
+From the repository root in zsh, with the fixture generator finished
+and the original database closed, use the following commands.
+
+```sh
+(
+  set -e
+  fixture="$PWD/cotoami_node/target/desktop-webview-v1"
+  export VITE_WRITE_FIXTURES="$fixture/writes-$(date +%s)"
+  echo "$VITE_WRITE_FIXTURES"
+  test ! -s "$fixture/baseline/cotoami.db-wal"
+  mkdir "$VITE_WRITE_FIXTURES"
+  for i in {0..17}; do
+    mkdir "$VITE_WRITE_FIXTURES/$i"
+    cp "$fixture/baseline/cotoami.db" "$VITE_WRITE_FIXTURES/$i/"
+  done
+  export VITE_RENDER_METRICS=1
+  cd cotoami_desktop/ui
+  yarn run build --outDir target/writes-dist
+  cd ../tauri
+  cargo tauri build --features render-metrics --bundles app --config '{"identifier":"app.cotoami.webviewwrites","productName":"Desktop Trials","build":{"beforeBuildCommand":"","frontendDist":"../ui/target/writes-dist"},"bundle":{"createUpdaterArtifacts":false}}'
+)
+```
+
+Launch Desktop Trials.app once. A failed session leaves its copy for
+inspection. Start a new batch with a new directory after an interruption.
+Do not reuse a batch after clearing application storage. The runner
+recognizes its own generated values in the isolated draft store and
+stops on other existing content. After the last session quit the app.
+From this document's directory run the following, using the absolute
+directory printed above as the second argument.
+
+```sh
+python3 write-report.py "$HOME/Library/Logs/app.cotoami.webviewwrites/render-metrics" "$BATCH_DIR"
+```
+
+The report verifies the edited UUID and text or a separate new row,
+SQLite integrity, pagination, mounted counts and completion. P6 rows
+give total intervals, intervals over 50 ms and their fraction per burst.
+Each callback interval belongs to the most recent input until publication.
+An interval that straddles the first key can include time before it.
+The first callback after publication belongs outside the burst.
