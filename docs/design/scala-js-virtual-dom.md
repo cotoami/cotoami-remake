@@ -72,6 +72,54 @@ and verify that the response message updates the model. Then remount the
 pane with the same model. Check that the controller reconnects its observer,
 the loaded data remains visible and the request count stays at one.
 
+### How do we keep controllers from becoming another `useEffect`?
+
+Decide what should trigger the work. When a pane opens, let `update` issue
+a `Cmd` to load its data. Derive a `Sub` from the model if the open pane
+needs a live feed. Observe the mounted element to measure its viewport.
+Even dispatching `LoadData` from a controller would tie the request to
+mounting and repeat it on remount, despite routing it through `update`.
+
+Separate the API for writing views from the API for implementing components.
+
+**Application views** describe DOM operations through named modifiers or
+component properties. Inputs are values and outputs map observations to
+messages. For example, a possible API for [ScrollArea][scroll-area] is
+
+```scala
+ScrollArea(
+  scrollToTopWhen = model.scrollRequestId,
+  onResize = Msg.ViewportResized
+)(content)
+```
+
+Keep generic `onMount`, `onUpdate`, `onUnmount` and `afterCommit` callbacks
+out of the view DSL. A modifier that accepts an arbitrary
+`Element => Unit` would reopen the same path. Add a named operation when
+a concrete interaction needs it. Keep widget-specific operations on the
+widget until another component needs the same behavior.
+
+**Component implementations** use a separate low-level API to bind a
+controller to a host element. Keep this API out of the default view
+imports and hide each controller behind its component. Give the controller
+its host, typed inputs and a way to emit component events. The binding
+maps events to application messages using the current handler. Keep the
+application model, services and runtime out of the controller's interface.
+
+Specify when each operation repeats. A resize observer stays connected
+across updates and reports only changes after its initial measurement.
+For scrolling, let `update` supply a fresh ID for each request. The
+controller remembers the last handled ID so unrelated updates leave the
+user's scroll position alone. A fresh ID scrolls again to the same target.
+A new controller will replay a still-present request on remount. If that
+would be undesirable, acknowledge the scroll with a message and clear the
+matching pending ID in `update`.
+
+Test the public contract by rendering the same inputs twice, changing
+only the message handler, issuing a second scroll request and removing
+the host. Verify one observer registration, delivery to the latest
+handler, one scroll per request and no events after disposal.
+
 ## Where the current UI spends work
 
 [Runtime.scala][runtime] processes messages sequentially. For every update,
@@ -267,3 +315,4 @@ microbenchmark alone cannot justify a full migration.
 [editor]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/EditorCoto.scala
 [shell]: ../../cotoami_desktop/ui/src/main/scala/cotoami/browser/BrowserShell.scala
 [ui]: ../../cotoami_desktop/ui/README.md#scalafui-sources-and-tests
+[scroll-area]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ScrollArea.scala
