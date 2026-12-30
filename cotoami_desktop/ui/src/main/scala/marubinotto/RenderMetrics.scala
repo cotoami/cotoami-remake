@@ -7,6 +7,8 @@ import scala.scalajs.js.annotation.JSGlobal
 @js.native
 @JSGlobal("cotoamiMetrics")
 object RenderMetrics extends js.Object {
+  def bind(noop: js.Function0[Unit], more: js.Function0[Unit]): Unit = js.native
+  def noop(token: js.Any): Unit = js.native
   def article(): Unit = js.native
   def markdown(): Unit = js.native
   def publish(message: js.Any, editor: String, content: String): Unit = js.native

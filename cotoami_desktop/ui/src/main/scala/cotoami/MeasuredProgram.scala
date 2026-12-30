@@ -4,7 +4,7 @@ import scala.scalajs.js
 import marubinotto.RenderMetrics
 import marubinotto.fui.Program
 import marubinotto.react.{Fragment, FunctionalComponent, Hooks, ReactNode}
-import cotoami.subparts.{Modal, SectionFlowInput}
+import cotoami.subparts.{Modal, SectionFlowInput, SectionTimeline}
 import cotoami.subparts.EditorCoto.CotoForm
 import cotoami.subparts.modeless.ModelessNewCoto
 
@@ -65,10 +65,22 @@ private object MeasuredProgram {
       update = (msg: Msg, model: Model) => {
         RenderMetrics.update(msg.asInstanceOf[js.Any])
         val change = program.update(msg, model)
-        RenderMetrics.updated(matches(msg, change._1), change._1.timeline.cotoIds.order.size)
+        val valid = msg match {
+          case Msg.AppWindowShown(Right(_)) => change._1 eq model
+          case _                            => matches(msg, change._1)
+        }
+        RenderMetrics.updated(valid, change._1.timeline.cotoIds.order.size)
         change
       },
       view = (model: Model, dispatch: Msg => Unit) => {
+        RenderMetrics.bind(
+          () => {
+            val msg = Msg.AppWindowShown(Right(()))
+            RenderMetrics.noop(msg.asInstanceOf[js.Any])
+            dispatch(msg)
+          },
+          () => dispatch(Msg.SectionTimelineMsg(SectionTimeline.Msg.FetchMore))
+        )
         val tree = program.view(model, msg => {
           observe(msg)
           dispatch(msg)

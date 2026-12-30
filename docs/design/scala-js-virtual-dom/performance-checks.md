@@ -3,7 +3,7 @@
 Use this protocol for the [original React baseline](react-baseline.md#release-performance),
 optimized React and subsequent renderers. It defines the measurements for
 [Step 1](../scala-js-virtual-dom.md#1-capture-the-existing-behavior).
-The opt-in recorder covers P5, P7 and P8. Automated replay is pending.
+The opt-in recorder covers P1–P9. The replay below automates a subset.
 
 Start with P5, P7 and P8. These operations leave post bodies unchanged.
 Compare article construction and Markdown parsing per operation as the
@@ -80,7 +80,7 @@ For approaches that publish each edit immediately, report publication count
 and total work per burst alongside P7. Mark missing phases as inapplicable.
 Never infer zero latency from an absent commit.
 
-## Record P5, P7 and P8 in Desktop
+## Record in Desktop
 
 From the repository root build the instrumented macOS app in a separate
 output directory. Set the environment variable in the shell so Vite and
@@ -91,7 +91,7 @@ servers when changing modes.
 cd cotoami_desktop/ui
 VITE_RENDER_METRICS=1 yarn run build --outDir target/metrics-dist
 cd ../tauri
-VITE_RENDER_METRICS=1 cargo tauri build --bundles app --config '{"identifier":"app.cotoami.webviewmetrics","productName":"Cotoami Metrics","build":{"beforeBuildCommand":"","frontendDist":"../ui/target/metrics-dist"},"bundle":{"createUpdaterArtifacts":false}}'
+VITE_RENDER_METRICS=1 cargo tauri build --features render-metrics --bundles app --config '{"identifier":"app.cotoami.webviewmetrics","productName":"Cotoami Metrics","build":{"beforeBuildCommand":"","frontendDist":"../ui/target/metrics-dist"},"bundle":{"createUpdaterArtifacts":false}}'
 ```
 
 Open `target/release/bundle/macos/Cotoami Metrics.app` from the Tauri
@@ -142,6 +142,51 @@ Only `ok` samples enter the summary. A P7 update observed only in a later
 commit is marked `batched`. Other exclusions include a mismatched input,
 target, model or DOM, overlapping actions, a five-second timeout or stopping
 during an operation. Evaluate latency targets separately from the state checks.
+
+### Additional probes
+
+In the same recording mode, click the Timeline 1000 navigation link for
+P1, submit the fixture text for P3, or save the modified first article for
+P4. These checks depend on the fixture strings and inspect the DOM at each
+commit. Verify the saved ID and persistence in the DB independently.
+P6 records each body input until the second frame after the input event
+and checks the typed prefix. It can end before a React commit. It measures
+a different boundary from the commit-based P5 and P8 proxies.
+
+With the Rust feature and identifier above, manual recordings and replay
+blocks are also written to unique JSON files in
+`~/Library/Logs/app.cotoami.webviewmetrics/render-metrics/` on macOS.
+The feature uses a fixed output directory. No path is supplied by the page.
+
+### Replay on a disposable copy
+
+Start with an empty inline draft and an unfiltered Timeline 1000 showing
+the first 20 posts. Keep the window visible. Press **Control+Shift+B**
+once with manual recording off. Adding **Option** runs a short smoke check.
+Pressing the shortcut again requests cancellation at the next check.
+Avoid other UI input until the final JSON contains `complete: true`.
+Inspect the last file for an error if the run stops early. Discard partial
+runs for comparisons. The replay changes local selection and drafts but
+does not submit posts. Never run it on personal data.
+
+The [replay](../../../cotoami_desktop/ui/assets/js/metrics-replay.js)
+uses ordinary application pagination messages without scrolling the viewport.
+P2 therefore measures request to DOM growth plus two frame callbacks, which
+may cover offscreen content. P9 dispatches a successful AppWindowShown
+message, checks model identity and ends at render submission. It separately
+observes the later commit. Each size gets three consecutive sets within the
+same process, with separate warm-up blocks. These sets share caches.
+
+For each cycle the replay selects and deselects both posts, opens and
+closes Repost and issues P9. For each typing block it sends five full
+20-character bursts at 100 ms spacing, then single whole-value replacements
+to isolate the remaining draft publications. Case alternates to ensure a
+change. Limit P6 burst statistics to the first 100 input events. Keep P7
+burst and replacement populations distinguishable. The input source is
+synthetic. No physical typing or IME latency can be inferred.
+
+Run `node --test src/test/js/render-metrics.test.js` in the UI directory
+to check the collector independently of the Scala tests.
 
 ## Collect and interpret measurements
 

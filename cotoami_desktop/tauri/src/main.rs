@@ -37,6 +37,28 @@ fn main() {
                 .build(),
         )
         .setup(|app| {
+            #[cfg(feature = "render-metrics")]
+            if app.config().identifier == "app.cotoami.webviewmetrics" {
+                use std::{fs, io::Write};
+                use tauri::Listener;
+
+                let dir = app.path().app_log_dir()?.join("render-metrics");
+                fs::create_dir_all(&dir)?;
+                app.listen("render-metrics", move |event| {
+                    let save = || -> std::io::Result<()> {
+                        let mut file = tempfile::Builder::new()
+                            .prefix("run-")
+                            .suffix(".json")
+                            .tempfile_in(&dir)?;
+                        file.write_all(event.payload().as_bytes())?;
+                        file.keep()?;
+                        Ok(())
+                    };
+                    if let Err(error) = save() {
+                        log::error!("Cannot save metrics: {error}");
+                    }
+                });
+            }
             commands::db::migrate_settings(app.handle());
             #[cfg(desktop)]
             app.handle()

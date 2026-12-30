@@ -74,7 +74,7 @@ test("P7 reports debounce separately and never exports the content", t => {
   const revision = request(msg)
   advance(7)
   metrics.commit(revision)
-  const [row] = metrics.stop().samples
+  const row = metrics.stop().samples.find(r => r.scenario === "P7")
   assert.equal(row.status, "ok")
   assert.equal(row.debounceMs, 302)
   assert.equal(row.durationMs, 12)
@@ -169,7 +169,7 @@ test("P7 flags replaced drafts and later commits instead of reporting a fast syn
   request(msg)
   metrics.commit(request({}))
   const result = metrics.stop()
-  assert.deepEqual(result.samples.map(r => r.status), ["input-mismatch", "batched"])
+  assert.deepEqual(result.samples.filter(r => r.scenario === "P7").map(r => r.status), ["input-mismatch", "batched"])
   assert.ok(result.summary.every(group => group.count === 0))
 })
 
@@ -182,4 +182,98 @@ test("P5 requires the expected article to be selected in the DOM", t => {
   frame(16)
   frame(16)
   assert.equal(metrics.stop().samples[0].status, "dom-mismatch")
+})
+
+test("P6 keeps per-edit timing separate from P7 and omits text", t => {
+  const { metrics, window, find, frame } = fixture(t)
+  const field = find("textarea")
+  for (const text of ["private", "private phrase"]) {
+    field.value = text
+    field.dispatchEvent(new window.Event("input", { bubbles: true }))
+    frame(12)
+    frame(16)
+  }
+  const result = metrics.stop()
+  assert.deepEqual(result.samples.map(s => [s.scenario, s.durationMs, s.status]),
+    [["P6", 28, "ok"], ["P6", 28, "ok"]])
+  assert.equal(result.samples[1].intervalMs, 28)
+  assert.ok(!JSON.stringify(result).includes("private"))
+})
+
+test("P9 times submission and retains the later commit separately", t => {
+  const { metrics, request, advance } = fixture(t)
+  const msg = {}
+  metrics.bind(() => metrics.noop(msg), () => {})
+  metrics.dispatchNoop()
+  const revision = request(msg)
+  advance(10)
+  metrics.commit(revision)
+  const [sample] = metrics.stop().samples
+  assert.equal(sample.durationMs, 5)
+  assert.equal(sample.commitMs, 15)
+})
+
+test("P2 waits for the extra page and checks the mounted count", t => {
+  const { metrics, find, frame } = fixture(t)
+  const post = find("[data-flip-id]")
+  metrics.updated(true, 20)
+  metrics.bind(() => {}, () => {})
+  metrics.nextPage()
+  for (let i = 1; i < 40; i++) post.parentNode.append(post.cloneNode(true))
+  metrics.update({})
+  metrics.updated(true, 40)
+  metrics.commit(metrics.request())
+  frame(16)
+  frame(16)
+  const [sample] = metrics.stop().samples
+  assert.equal(sample.status, "ok")
+  assert.equal(sample.before, 20)
+  assert.equal(sample.mounted, 40)
+})
+
+test("P1 waits for the focused room and first page after navigation", t => {
+  const { metrics, window, find, frame } = fixture(t)
+  window.document.body.insertAdjacentHTML("beforeend",
+    '<nav class="cotonomas"><a title="Timeline 1000">Timeline</a></nav>')
+  find("a").click()
+  metrics.update({})
+  metrics.updated(true, 20)
+  metrics.commit(metrics.request())
+  assert.ok(metrics.busy)
+  find("nav").innerHTML = '<div class="current-cotonoma">Timeline 1000</div>'
+  find("article").textContent = "Post 1000"
+  metrics.update({})
+  metrics.updated(true, 20)
+  metrics.commit(metrics.request())
+  frame(16)
+  frame(16)
+  assert.equal(metrics.stop().samples[0].status, "ok")
+})
+
+test("P3 ignores the old head and P4 waits for editor dismissal", t => {
+  const { metrics, window, find, frame, request } = fixture(t)
+  const first = find("[data-flip-id]")
+  window.document.body.insertAdjacentHTML("beforeend",
+    '<div class="modeless-edit-coto"><button class="save"></button></div>')
+  find(".save").click()
+  find("article").textContent = "Post 1000 updated"
+  metrics.commit(request({}))
+  assert.ok(metrics.busy)
+  find(".modeless-edit-coto").remove()
+  metrics.commit(request({}))
+  frame(16)
+  frame(16)
+  find(".flow-input").innerHTML = '<button class="post"></button>'
+  find(".post").click()
+  metrics.commit(request({}))
+  assert.ok(metrics.busy)
+  const saved = first.cloneNode(true)
+  saved.dataset.flipId = "b"
+  saved.querySelector("article").textContent = "Desktop performance probe"
+  first.before(saved)
+  metrics.commit(request({}))
+  frame(16)
+  frame(16)
+  assert.deepEqual(metrics.stop().samples.map(r => [r.scenario, r.status]),
+    [["P4", "ok"], ["P3", "ok"]])
 })

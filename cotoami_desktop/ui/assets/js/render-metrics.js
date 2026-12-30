@@ -1,11 +1,12 @@
 // Only installed in a metrics build. The Scala probes identify the exact
 // queued message and stamp the tree with its render request number.
-export function installMetrics(win) {
+export function installMetrics(win, save = () => {}) {
   const doc = win.document
   const now = () => win.performance.now()
   const frame = cb => win.requestAnimationFrame(cb)
   const rows = []
   const inputs = new Map()
+  let dispatchNoop, dispatchMore, loaded, pendingInputs = new Set()
   let active, revision = 0, recording = false
   let lastFrame, idle = [], frameMs
   const articles = ".timeline .posts [data-flip-id] article.coto"
@@ -68,6 +69,29 @@ export function installMetrics(win) {
   doc.addEventListener("click", event => {
     if (!recording) return
     const start = now()
+    const link = event.target.closest?.('nav.cotonomas a[title="Timeline 1000"]')
+    const submit = event.target.closest?.(".flow-input button.post, .modeless-new-coto button.post")
+    const edit = event.target.closest?.(".modeless-edit-coto button.save")
+    if (link || submit || edit) {
+      const action = link ? "initial" : submit ? "prepend" : "edit"
+      const scenario = link ? "P1" : submit ? "P3" : "P4"
+      const sample = begin(action, start, {
+        scenario, source: event.isTrusted ? "trusted-click" : "synthetic-click",
+        endpoint: "second-frame-proxy", before: loaded
+      })
+      sample.old = doc.querySelector(articles)?.closest("[data-flip-id]")
+      sample.ready = () => {
+        const first = doc.querySelector(articles)
+        if (!first) return false
+        if (link) return loaded === 20 && first.textContent.includes("Post 1000") &&
+          doc.querySelector("nav.cotonomas .current-cotonoma")?.textContent.includes("Timeline 1000")
+        if (submit) return first.closest("[data-flip-id]") !== sample.old &&
+          first.textContent.includes("Desktop performance probe")
+        return first.textContent.includes("Post 1000") &&
+          first.textContent.includes(" updated") && !doc.querySelector(".modeless-edit-coto")
+      }
+      return
+    }
     const button = event.target.closest?.("button")
     const post = button?.closest(".timeline .posts [data-flip-id]")
     let action
@@ -91,11 +115,29 @@ export function installMetrics(win) {
     const field = event.target
     const editor = field.closest(".modeless-new-coto") ? "new" :
       field.closest(".flow-input") ? "flow" : null
-    if (editor) inputs.set(editor, { time, field, trusted: event.isTrusted })
+    if (!editor) return
+    const previous = inputs.get(editor)
+    inputs.set(editor, { time, field, trusted: event.isTrusted })
+    const sample = {
+      scenario: "P6", action: "input", editor, startMs: time, loaded,
+      source: event.isTrusted ? "trusted-input" : "synthetic-input",
+      endpoint: "second-frame-proxy", intervalMs: previous && time - previous.time
+    }
+    const value = field.value
+    pendingInputs.add(sample)
+    frame(() => frame(() => {
+      if (!pendingInputs.delete(sample)) return
+      sample.endMs = now()
+      sample.durationMs = sample.endMs - time
+      sample.status = field.isConnected && field.value.startsWith(value) ? "ok" : "superseded"
+      sample.index = rows.length + 1
+      rows.push(sample)
+    }))
   }, true)
 
   function visibleResult(sample) {
     const { action } = sample.row
+    if (sample.ready) return sample.ready()
     if (action === "open") return doc.activeElement?.matches(dialog + " .repost-form input")
     if (action === "close") return !doc.querySelector(dialog)
     const article = sample.post.querySelector("article.coto")
@@ -105,6 +147,9 @@ export function installMetrics(win) {
 
   function stop() {
     if (active) finish("stopped")
+    for (const sample of pendingInputs)
+      rows.push({ ...sample, index: rows.length + 1, status: "stopped" })
+    pendingInputs.clear()
     recording = false
     inputs.clear()
     win.cancelAnimationFrame(frameId)
@@ -121,6 +166,7 @@ export function installMetrics(win) {
       return
     }
     const result = stop()
+    save(result)
     const panel = doc.createElement("dialog")
     const text = doc.createElement("textarea")
     text.readOnly = true
@@ -138,6 +184,35 @@ export function installMetrics(win) {
 
   return {
     start, stop,
+    get busy() { return !!active || pendingInputs.size > 0 },
+    get recording() { return recording },
+    get loaded() { return loaded },
+    get last() { return rows.at(-1) },
+    bind(noop, more) {
+      dispatchNoop = noop
+      dispatchMore = more
+    },
+    dispatchNoop() { dispatchNoop() },
+    nextPage() {
+      if (recording) {
+        const before = loaded
+        const sample = begin("page", now(), {
+          scenario: "P2", source: "dispatch", endpoint: "second-frame-proxy", before
+        })
+        sample.ready = () => loaded === before + 20 &&
+          doc.querySelectorAll(articles).length === loaded
+      }
+      dispatchMore()
+    },
+    noop(message) {
+      if (!recording) return
+      const start = now()
+      const sample = begin("noop", start, {
+        scenario: "P9", source: "dispatch", endpoint: "render-request"
+      })
+      sample.message = message
+      sample.dispatched = start
+    },
     clicked(message, action, id) {
       if (!active || active.row.scenario === "P7" || active.message) return
       if (active.row.action !== action || (id && active.row.target !== id)) {
@@ -171,7 +246,8 @@ export function installMetrics(win) {
         active.row.revision = revision + 1
       }
     },
-    updated(valid, loaded) {
+    updated(valid, count) {
+      loaded = count
       if (!active) return
       active.viewStart = now()
       active.row.updateMs += active.viewStart - active.updateStart
@@ -185,6 +261,9 @@ export function installMetrics(win) {
         active.row.requests++
         active.row.viewMs += now() - active.viewStart
       }
+      if (active?.row.scenario === "P9" && active.match) {
+        active.row.requestMs = now() - active.row.startMs
+      }
       return ++revision
     },
     article() { if (active) active.row.articles++ },
@@ -195,9 +274,17 @@ export function installMetrics(win) {
       const sample = active
       const row = sample.row
       row.commits++
+      if (sample.ready && !row.revision && sample.ready()) {
+        row.loaded = loaded
+        row.revision = committed
+      }
       if (!row.revision || committed < row.revision || row.commitMs !== undefined) return
       row.commitMs = time - row.startMs
       row.committedRevision = committed
+      if (row.scenario === "P9") {
+        finish("ok", row.startMs + row.requestMs)
+        return
+      }
       if (row.scenario === "P7") {
         finish(committed === row.revision ? "ok" : "batched", time)
         return
