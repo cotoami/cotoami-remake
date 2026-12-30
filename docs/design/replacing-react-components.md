@@ -114,16 +114,29 @@ CSS before compression. Saving through the desktop backend remains untested.
 
 ### 4. Scroll containers
 
-[ScrollArea][scroll] already handles position restoration, bottom detection
-and requests to scroll to the top or right. First test native overflow and
-CSS scrollbar styling in the desktop WebViews. If the appearance or auto-hide
-behavior is unacceptable, integrate the framework-independent SimpleBar
-library directly. That option retains a JavaScript dependency.
+Replace SimpleBar in [ScrollArea][scroll] with overlay scrollbars built
+with Scala.js and CSS for a consistent appearance across operating systems.
+Keep `overflow: auto` on a focusable element and hide its native scrollbars.
+The WebView handles wheel, trackpad, touch and keyboard scrolling, including
+momentum. Keep the existing scroll ref on this element for position
+restoration, bottom detection and requests to scroll to the top or right.
 
-Audit selectors that rely on SimpleBar's generated markup. Verify the actual
-scrollable element, restored offsets after remount, bottom callbacks during
-pagination and horizontal positioning when content arrives asynchronously.
-Include the timeline, panes and modals in cross-platform checks.
+Show a track only when its axis overflows. Use `ResizeObserver` on the
+viewport and content to recalculate thumb sizes and positions. On scroll,
+update thumb transforms directly without re-rendering the component.
+Use pointer capture for thumb drags and map drags and track clicks to
+`scrollTop` or `scrollLeft`.
+
+With `autoHide` enabled by default, show the bars on scroll and restart
+an idle timer on each scroll event. Fade them out with CSS after scrolling
+stops. Keep a bar visible while hovered or dragged. With `autoHide` disabled,
+keep bars visible whenever their axes overflow.
+
+Migrate selectors that depend on SimpleBar's markup and dragging state.
+In desktop WebViews across operating systems, check the timeline, panes
+and modals for consistent styling, auto-hide behavior, pointer and keyboard
+operation, restored offsets after remount, bottom callbacks during pagination
+and horizontal positioning when content arrives asynchronously.
 
 ### 5. Searchable Cotonoma selection
 
