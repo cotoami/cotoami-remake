@@ -188,6 +188,14 @@ synthetic. No physical typing or IME latency can be inferred.
 Run `node --test src/test/js/render-metrics.test.js` in the UI directory
 to check the collector independently of the Scala tests.
 
+Use the UTC `run` string from one replay block to reproduce per-set CSV
+statistics. Run the following from this directory, substituting the actual
+run ID. The script checks sample counts and sizes and flags incomplete runs.
+
+```sh
+python3 replay-report.py "$HOME/Library/Logs/app.cotoami.webviewmetrics/render-metrics" "$RUN_ID"
+```
+
 ## Collect and interpret measurements
 
 - **Release timing.** Compare an ordinary release with a minimally instrumented
