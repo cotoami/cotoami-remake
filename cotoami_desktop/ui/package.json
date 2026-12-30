@@ -33,7 +33,6 @@
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
     "remark-stringify": "^11.0.0",
-    "simplebar-react": "^3.3.0",
     "strip-markdown": "^6.0.0"
   },
   "devDependencies": {

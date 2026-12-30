@@ -1,9 +1,9 @@
 # Replacing third-party React components in Cotoami Desktop
 
-**Status** — In progress. Cotoami has replaced three of six libraries,
-`react-dropzone`, `react-flip-toolkit` and `react-easy-crop`. Automated tests
-pass. Manual checks in the desktop WebView and performance measurements
-are pending.
+**Status** — In progress. Cotoami has replaced four of six libraries,
+`react-dropzone`, `react-flip-toolkit`, `react-easy-crop` and `simplebar-react`.
+Automated tests pass. Manual checks in the desktop WebView and performance
+measurements are pending.
 
 React and React DOM remain the renderer. Each migration can ship independently
 so the team can reassess the remaining work after each step.
@@ -43,7 +43,7 @@ on hooks, context, refs and React nodes in the view layer.
 | 1 | `react-dropzone` | [InputFile][file] | Low | Implemented |
 | 2 | `react-flip-toolkit` | [Flipper and Flipped][flip] | Low to medium | Implemented |
 | 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium | Implemented |
-| 4 | `simplebar-react` | [ScrollArea][scroll] | Medium | Proposed |
+| 4 | `simplebar-react` | [ScrollArea][scroll] | Medium | Implemented |
 | 5 | `react-select` | [Select][select] | Medium to high | Proposed |
 | 6 | `react-markdown` | [Markdown][markdown] | High | Proposed |
 
@@ -114,29 +114,34 @@ CSS before compression. Saving through the desktop backend remains untested.
 
 ### 4. Scroll containers
 
-Replace SimpleBar in [ScrollArea][scroll] with overlay scrollbars built
-with Scala.js and CSS for a consistent appearance across operating systems.
-Keep `overflow: auto` on a focusable element and hide its native scrollbars.
-The WebView handles wheel, trackpad, touch and keyboard scrolling, including
-momentum. Keep the existing scroll ref on this element for position
-restoration, bottom detection and requests to scroll to the top or right.
+[ScrollArea][scroll] uses Scala.js and CSS to draw overlay scrollbars
+consistently across operating systems. A focusable viewport with
+`overflow: auto` and hidden native scrollbars handles wheel, trackpad,
+touch and keyboard scrolling. Its ref still supports position restoration,
+bottom detection and requests to scroll to the top or right.
 
-Show a track only when its axis overflows. Use `ResizeObserver` on the
-viewport and content to recalculate thumb sizes and positions. On scroll,
-update thumb transforms directly without re-rendering the component.
-Use pointer capture for thumb drags and map drags and track clicks to
-`scrollTop` or `scrollLeft`.
+Each axis maps the scroll range to the space the thumb can travel.
+Dragging with pointer capture and clicking the track use the inverse
+mapping. Scroll events update thumb transforms directly. A `ResizeObserver`
+watches the viewport and content. A `MutationObserver` also detects added
+or removed columns that change the scroll width of a fixed-size container.
 
-With `autoHide` enabled by default, show the bars on scroll and restart
-an idle timer on each scroll event. Fade them out with CSS after scrolling
-stops. Keep a bar visible while hovered or dragged. With `autoHide` disabled,
-keep bars visible whenever their axes overflow.
+With `autoHide` enabled by default, entering the area or scrolling reveals
+the bars immediately at 50% opacity. Moving within the content does not
+restart the timer. After 175 ms of inactivity, CSS waits another 500 ms
+then fades the bars out linearly over 200 ms, matching SimpleBar’s timing.
+Hovering over a track keeps its bar visible and dragging
+keeps both visible. With `autoHide` disabled, bars stay visible on scrollable
+axes. The outer horizontal viewport in the pins column layout leaves vertical
+scrolling to the nested areas.
 
-Migrate selectors that depend on SimpleBar's markup and dragging state.
-In desktop WebViews across operating systems, check the timeline, panes
-and modals for consistent styling, auto-hide behavior, pointer and keyboard
-operation, restored offsets after remount, bottom callbacks during pagination
-and horizontal positioning when content arrives asynchronously.
+**Verification** — All 191 UI tests passed. The production build reduced
+minified JavaScript by 23,620 bytes and CSS by 2,102 bytes before compression.
+A standalone check in Chromium and WebKit covered restoration, keyboard
+scrolling, hover previews, re-entry during fade-out, track clicks, dragging
+on both axes, bottom detection, resizing and dynamically added content.
+Check the timeline, panes and modals in desktop WebViews, including
+pagination and scrolling to the right as content arrives asynchronously.
 
 ### 5. Searchable Cotonoma selection
 

@@ -1,12 +1,11 @@
 package marubinotto.components
 
 import scala.scalajs.js
-import scala.scalajs.js.annotation.JSImport
 import org.scalajs.dom
-import org.scalajs.dom.html
+import org.scalajs.dom.html.Div
 
 import marubinotto.react._
-import marubinotto.react.{ReactNode, DomRef}
+import marubinotto.react.html.*
 import marubinotto.react.Hooks._
 
 object ScrollArea {
@@ -65,7 +64,7 @@ object ScrollArea {
   val DefaultScrollToRightMaxFrames = 30
 
   val component = FunctionalComponent[Props] { props =>
-    val scrollableNodeRef = useDomRef[html.Div]()
+    val scrollableNodeRef = useDomRef[Div]()
     val bottomThreshold =
       props.bottomThreshold.getOrElse(DefaultBottomThreshold)
 
@@ -83,7 +82,7 @@ object ScrollArea {
           props.onScrollToBottom.map(_())
         }
       },
-      Seq(props.onScrollToBottom, props.onScrollTopChange)
+      Seq(props.onScrollToBottom, props.onScrollTopChange, bottomThreshold)
     )
 
     // setScrollTop
@@ -116,6 +115,7 @@ object ScrollArea {
     // scroll to right end after the content width has settled.
     useEffect(
       () => {
+        var frame = 0
         props.scrollToRightWhen.foreach { _ =>
           val scrollable = scrollableNodeRef.value.orNull
           var frameCount = 0
@@ -126,7 +126,7 @@ object ScrollArea {
             (scrollable.scrollWidth - scrollable.clientWidth).max(0).toDouble
 
           def loop(): Unit =
-            dom.window.requestAnimationFrame { _ =>
+            frame = dom.window.requestAnimationFrame { _ =>
               val nextTarget = targetLeft
               val targetChanged = (nextTarget - lastTarget).abs > 1
               if (targetChanged) {
@@ -148,6 +148,7 @@ object ScrollArea {
 
           loop()
         }
+        () => dom.window.cancelAnimationFrame(frame)
       },
       Seq(props.scrollToRightWhen.getOrElse(""))
     )
@@ -161,7 +162,7 @@ object ScrollArea {
           scrollable.removeEventListener("scroll", onScroll)
         }
       },
-      Seq.empty
+      Seq(onScroll)
     )
 
     // onUnmounted
@@ -175,47 +176,181 @@ object ScrollArea {
       Seq.empty
     )
 
-    SimpleBar(
-      className = s"${DefaultClassName} ${props.className.getOrElse("")}",
-      autoHide = props.autoHide,
-      scrollableNodeProps = SimpleBar.ScrollableNodeProps(
-        props.scrollableElementId,
-        props.scrollableClassName,
-        Some(scrollableNodeRef)
-      )
-    )(props.getChildren*)
+    val area = useDomRef[Div]()
+    val content = useDomRef[Div]()
+    val vertical = useDomRef[Div]()
+    val horizontal = useDomRef[Div]()
+    val drag = useRef(Option.empty[Drag])
+
+    useLayoutEffect(
+      () => {
+        val root = area.value.get
+        val viewport = scrollableNodeRef.value.get
+        val inner = content.value.get
+        val bars = Seq(
+          new Bar(vertical.value.get, viewport, true),
+          new Bar(horizontal.value.get, viewport, false)
+        )
+        def refresh(): Unit = bars.foreach(_.refresh())
+        var timer = 0
+        // Entry and scrolling share a timer so a pending hide cannot
+        // interrupt a scroll that started just after the mouse entered.
+        def reveal(): Unit =
+          if (props.autoHide) {
+            root.classList.add("scroll-active")
+            dom.window.clearTimeout(timer)
+            timer = dom.window.setTimeout(
+              () => root.classList.remove("scroll-active"),
+              175
+            )
+          }
+        val enter: js.Function1[dom.Event, Unit] = _ => reveal()
+        val update: js.Function1[dom.Event, Unit] = _ => {
+          bars.foreach(_.position())
+          reveal()
+        }
+        val resize = new dom.ResizeObserver((_, _) => refresh())
+        resize.observe(viewport)
+        resize.observe(inner)
+        // Flex columns can change scrollWidth without resizing their wrapper.
+        val changes = new dom.MutationObserver((_, _) => refresh())
+        changes.observe(inner, new dom.MutationObserverInit {
+          childList = true
+          subtree = true
+        })
+        refresh()
+        root.addEventListener("mouseenter", enter)
+        viewport.addEventListener("scroll", update)
+        () => {
+          resize.disconnect()
+          changes.disconnect()
+          root.removeEventListener("mouseenter", enter)
+          viewport.removeEventListener("scroll", update)
+          dom.window.clearTimeout(timer)
+          root.classList.remove("scroll-active")
+        }
+      },
+      Seq(props.autoHide)
+    )
+
+    def finish(e: SyntheticPointerEvent[Div]): Unit =
+      drag.current.filter(_.id == e.pointerId).foreach { _ =>
+        drag.current = None
+        area.value.get.classList.remove("scroll-dragging")
+      }
+
+    def track(node: DomRef[Div], isVertical: Boolean) = {
+      val axis = if (isVertical) "vertical" else "horizontal"
+      def coordinate(e: SyntheticPointerEvent[Div]) =
+        if (isVertical) e.clientY else e.clientX
+
+      div(
+        ref := node,
+        className := s"scroll-track $axis",
+        aria - "hidden" := "true",
+        onPointerDown := (e =>
+          if (e.button == 0 && drag.current.isEmpty) {
+            e.preventDefault()
+            val bar = new Bar(
+              e.currentTarget,
+              scrollableNodeRef.value.get,
+              isVertical
+            )
+            val point = coordinate(e)
+            if (e.target == bar.thumb) {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              area.value.get.classList.add("scroll-dragging")
+              drag.current = Some(Drag(e.pointerId, bar, point - bar.thumbStart))
+            } else bar.seek(point - bar.geometry.thumbSize / 2)
+          }
+        ),
+        onPointerMove := (e =>
+          drag.current.filter(_.id == e.pointerId).foreach { d =>
+            d.bar.seek(coordinate(e) - d.offset)
+          }
+        ),
+        onPointerUp := finish,
+        onPointerCancel := finish,
+        onLostPointerCapture := finish
+      )(div(className := "scroll-thumb")())
+    }
+
+    val mode = if (props.autoHide) " auto-hide" else ""
+    div(
+      ref := area,
+      className := s"$DefaultClassName$mode ${props.className.getOrElse("")}".trim
+    )(
+      div(
+        ref := scrollableNodeRef,
+        id := props.scrollableElementId,
+        className := s"scroll-viewport ${props.scrollableClassName.getOrElse("")}".trim,
+        tabIndex := 0
+      )(div(ref := content, className := "scroll-content")(props.getChildren*)),
+      track(vertical, true),
+      track(horizontal, false)
+    )
   }
-}
 
-@js.native
-@JSImport("simplebar-react", JSImport.Default)
-object SimpleBarReact extends js.Object
+  private case class Drag(id: Double, bar: Bar, offset: Double)
 
-@js.native
-@JSImport("simplebar-react/dist/simplebar.min.css", JSImport.Namespace)
-object SimpleBarCSS extends js.Object
+  private class Bar(track: Div, viewport: Div, vertical: Boolean) {
+    val thumb = track.firstElementChild.asInstanceOf[Div]
+    private def length(node: Div): Double =
+      if (vertical) node.clientHeight else node.clientWidth
+    private def start(node: Div): Double = {
+      val rect = node.getBoundingClientRect()
+      if (vertical) rect.top else rect.left
+    }
+    private def extent: Double =
+      if (vertical) viewport.scrollHeight else viewport.scrollWidth
+    def geometry = Geometry(length(viewport), extent, length(track))
+    def thumbStart = start(thumb)
 
-object SimpleBar extends ExternalComponent {
-  val css = SimpleBarCSS
+    def refresh(): Unit = {
+      val style = dom.window.getComputedStyle(viewport)
+      val overflow = if (vertical) style.overflowY else style.overflowX
+      if (extent <= length(viewport) || overflow == "hidden")
+        track.style.display = "none"
+      else {
+        track.style.display = ""
+        val size = s"${geometry.thumbSize}px"
+        if (vertical) thumb.style.height = size
+        else thumb.style.width = size
+        position()
+      }
+    }
 
-  case class Props(
-      className: String,
-      autoHide: Boolean,
-      scrollableNodeProps: ScrollableNodeProps
-  ) derives PropsEncoder
+    def position(): Unit =
+      if (track.style.display != "none") {
+        val offset = if (vertical) viewport.scrollTop else viewport.scrollLeft
+        val axis = if (vertical) "Y" else "X"
+        thumb.style.transform = s"translate$axis(${geometry.thumbOffset(offset)}px)"
+      }
 
-  case class ScrollableNodeProps(
-      id: Option[String] = None,
-      className: Option[String] = None,
-      ref: Option[DomRef[html.Div]] = None
-  ) derives PropsEncoder
+    def seek(point: Double): Unit = {
+      val offset = geometry.scrollOffset(point - start(track))
+      if (vertical) viewport.scrollTop = offset
+      else viewport.scrollLeft = offset
+    }
+  }
 
-  def apply(
-      className: String,
-      autoHide: Boolean,
-      scrollableNodeProps: ScrollableNodeProps
-  )(children: ReactNode*) =
-    super.apply(Props(className, autoHide, scrollableNodeProps))(children*)
+  private[components] case class Geometry(
+      viewport: Double,
+      content: Double,
+      track: Double
+  ) {
+    // Leave room for dragging even in a viewport shorter than the minimum thumb.
+    private val minimum = 24.0.min(track / 2)
+    val thumbSize =
+      if (content <= viewport) track
+      else (track * viewport / content).max(minimum)
+    private val travel = track - thumbSize
+    private val range = content - viewport
 
-  override val component = SimpleBarReact
+    private def fraction(value: Double, total: Double): Double =
+      if (total <= 0) 0 else (value / total).max(0).min(1)
+
+    def thumbOffset(scroll: Double): Double = travel * fraction(scroll, range)
+    def scrollOffset(point: Double): Double = range * fraction(point, travel)
+  }
 }

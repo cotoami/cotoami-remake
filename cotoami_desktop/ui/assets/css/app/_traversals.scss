@@ -21,7 +21,7 @@ section.traversals {
       }
 
       // Make auto-scroll smooth (ex. open a next step)
-      div.scroll-area.traversal:not(.simplebar-dragging) div.scrollable-traversal {
+      div.scroll-area.traversal:not(.scroll-dragging) div.scrollable-traversal {
         scroll-behavior: smooth;
       }
     }

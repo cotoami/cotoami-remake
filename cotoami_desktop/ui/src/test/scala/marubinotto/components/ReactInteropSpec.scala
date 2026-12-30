@@ -141,27 +141,18 @@ class ReactInteropSpec extends AnyFunSuite {
     assert(!rendered.contains("multiple"))
   }
 
-  test("SimpleBar receives nested props and a native ref object") {
-    var encodedRef: js.Dynamic = null
-    val wrapper = FunctionalComponent[Unit] { _ =>
-      val scrollRef = Hooks.useDomRef[org.scalajs.dom.html.Div]()
-      val props = SimpleBar.Props(
-        "scroll-test",
-        true,
-        SimpleBar.ScrollableNodeProps(
-          Some("scroll-node"),
-          Some("scroll-content"),
-          Some(scrollRef)
-        )
-      )
-      val encoded = summon[PropsEncoder[SimpleBar.Props]].encode(props)
-      encodedRef = encoded.asInstanceOf[js.Dynamic].scrollableNodeProps.ref
-      React.createElement(SimpleBarReact, encoded, div("scroll content"))
-    }
-    val rendered = markup(wrapper(()))
-    assert(rendered.contains("scroll-node"))
+  test("ScrollArea keeps the public id and class on the native viewport") {
+    val rendered = markup(
+      ScrollArea(
+        scrollableElementId = Some("scroll-node"),
+        scrollableClassName = Some("custom"),
+        autoHide = false
+      )(div("scroll content"))
+    )
+    assert(rendered.contains("""id="scroll-node" class="scroll-viewport custom" tabindex="0""""))
     assert(rendered.contains("scroll content"))
-    assert(encodedRef.current == null)
+    assert(rendered.contains("scroll-track vertical"))
+    assert(rendered.contains("scroll-track horizontal"))
+    assert(!rendered.contains("auto-hide"))
   }
-
 }

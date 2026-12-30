@@ -72,7 +72,7 @@ section.pins {
     padding-top: 10px;
 
     // Make auto-scroll smooth (ex. jump to a pin by clicking on a TOC item)
-    >div.scroll-area:not(.simplebar-dragging) .scrollable-pins {
+    >div.scroll-area:not(.scroll-dragging) .scrollable-pins {
       scroll-behavior: smooth;
     }
   }
@@ -334,7 +334,7 @@ section.pins {
         position: sticky;
         top: 0;
 
-        .simplebar-content-wrapper {
+        .scroll-viewport {
           padding-right: 10px;
         }
 
@@ -420,11 +420,11 @@ section.pins {
   .columns-layout {
     padding-right: 16px;
 
-    .simplebar-content-wrapper {
+    >.scroll-area >.scrollable-pins {
       overflow-x: auto;
       overflow-y: hidden;
 
-      .simplebar-content {
+      >.scroll-content {
         height: 100%;
       }
     }
@@ -467,7 +467,7 @@ section.pins {
       .scrollable-sub-cotos {
         min-height: 0; // let this item shrink below the content size
 
-        .simplebar-content-wrapper {
+        .scroll-viewport {
           padding-right: 10px;
         }
       }

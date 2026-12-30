@@ -30,7 +30,7 @@ section.coto-graph {
         overflow-x: auto;
         overflow-y: hidden;
 
-        >.simplebar-content {
+        >.scroll-content {
           display: flex;
           flex-direction: row;
           height: 100%;
@@ -42,13 +42,13 @@ section.coto-graph {
       }
 
       // Make auto-scroll smooth (ex. open a new traversal)
-      &:not(.simplebar-dragging) .scrollable-coto-graph {
+      &:not(.scroll-dragging) .scrollable-coto-graph {
         scroll-behavior: smooth;
       }
     }
 
     // prevent the column-view horizontal scrollbar from overlapping with the stock's scrollbar
-    .column-view .simplebar-horizontal {
+    .column-view .scroll-track.horizontal {
       bottom: 10px;
     }
   }
