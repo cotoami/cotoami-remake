@@ -24,7 +24,7 @@ implementation.
 | Element types and keys | Keep the right DOM and resources on reorder, reset them for a new instance | Renderer |
 | Synthetic events and controlled inputs | Deliver edits once, preserve native focus, selection and composition | Typed native listeners and a tested form adapter |
 | `useState` | Preserve interaction state across renders | Model and messages for application decisions, browser or controller for presentation, [open question](#who-owns-component-specific-ui-state) for widget state that changes view structure |
-| Context | Supply current labels and pane data | Explicit arguments |
+| Context | Supply current labels and pane data | [Ordinary arguments and Scala contextual parameters](#how-can-scala-replace-react-context) |
 | `useCallback` | Deliver events to current handlers and reliably unregister listeners | [Renderer and controller bindings](#who-owns-event-listeners) |
 | Refs and layout effects | Measure committed nodes, manage focus and release browser resources | Element-bound controllers |
 | Other effects | Run work for a transition or maintain a stream | `Cmd` and `Sub` for work independent of DOM lifetime, controllers otherwise |
@@ -557,6 +557,54 @@ registration. Repeat across a keyed move and check for silence on the
 old target after replacement or removal. Include a drag spanning a commit.
 A skipped view cannot supply a fresh closure, so include captured values
 in the reuse decision or route events through a stable address.
+
+## How can Scala replace React Context?
+
+A static audit at `b4aad67f` found two React contexts in Desktop UI
+production Scala sources, excluding bindings and tests. These uses need
+no provider registry or consumer subscriptions in the renderer.
+
+| Context | Provider sites | `useContext` calls | Proposed replacement |
+| --- | ---: | ---: | --- |
+| `SplitPane.splitPaneContext` | 1 | 2 | Pass layout arguments directly to Primary and Secondary. |
+| `ImageViewer.labels` | 2 | 1 | Supply `ImageViewer.Labels` through Scala `given` and `using`. |
+
+**SplitPane.** All nine call sites already give the parent both pane
+descriptions. The parent can pass `vertical` and `reverse` directly to
+the two child views. Only Primary uses `primarySize` and neither child
+uses `setPrimarySize`. Let the controller apply the live primary size.
+The current effect reads `vertical` but depends only on `primarySize`.
+Test switching axes at the same size and clearing the old width or height.
+
+**ImageViewer.** Main supplies labels around the application and the
+standalone browser wraps its timeline. Bind labels where [PartsCoto][parts]
+builds content in both applications. Scala resolves contextual arguments
+at the call site, so wrapping an already constructed timeline cannot
+provide labels to its children. Pass them along both paths, through
+`sectionMediaContent` and `ImageViewer.zoomable` for images, and through
+`sectionTextContent`, `Markdown` and `MermaidDiagram` for diagrams.
+
+```scala
+// In the application view that constructs the content
+given ImageViewer.Labels = context.i18n.text.imageViewer
+
+// In ImageViewer
+def apply(url: String, alt: String, close: () => Unit)(
+    using labels: Labels
+): VNode
+```
+
+Declare `using ImageViewer.Labels` on intermediate helpers that forward
+the value. This keeps reusable components independent of `cotoami.Context`
+and makes the dependency visible in their signatures.
+
+**Invalidation.** Contextual arguments have no automatic change notification.
+Include labels in the reuse checks of every lazy boundary that can skip
+their propagation, even when the Coto is unchanged. Refresh the view
+closure of retained `localState` nodes without changing their keys. In
+both applications, switch languages with an image or diagram open. Verify
+that control labels and accessible names update while the dialog stays
+open and preserves pan and zoom.
 
 ## Where the current UI spends work
 
