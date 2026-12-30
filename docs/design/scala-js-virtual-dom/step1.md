@@ -206,7 +206,56 @@ second-frame proxies are exploratory. They lack presentation timestamps
 and the three full sets required for a budget decision. No composition
 or shortcut events are used in these write sessions.
 
+### Recorder comparison at larger sizes
+
+[Individual observations](step1-selection.csv) from the R4 common
+observer, in ms (median / nearest-rank p95 / max). The recorder ran
+first (`run-azAr9k.json`), then the control (`run-jtt0fC.json`).
+Each size used ten warm-up pairs and 100 recorded pairs per build.
+Both completed all 49 bottom-scroll page loads in order. There were no
+excluded selection timings. The later shortcut and image checks are
+reported separately in [R4](react-baseline.md#r4-extended-checks).
+
+| Rows | Action | Control | Recorder |
+| ---: | --- | ---: | ---: |
+| 20 | Select | 33 / 34 / 42 | 33 / 34 / 35 |
+| 20 | Clear | 33 / 35 / 37 | 33 / 34 / 35 |
+| 200 | Select | 33 / 34 / 36 | 34 / 35 / 38 |
+| 200 | Clear | 33 / 36 / 43 | 34 / 36 / 38 |
+| 1,000 | Select | 102 / 124 / 130 | 103.5 / 125 / 132 |
+| 1,000 | Clear | 127.5 / 136 / 141 | 129.5 / 139 / 140 |
+
+At 1,000 rows the recorder medians were 1.5 and 2 ms higher.
+The slowdown at this size also appeared with probes compiled out.
+A single fixed-order comparison with frame-based endpoints cannot
+separate small recorder costs from run-to-run variation.
+
+### Instruments follow-up
+
+A separate 35-second Animation Hitches capture attached to the WebContent
+process during the detail suite (`/tmp/coto-wk8.trace`, local only).
+The export contained 1,917 frame-lifetime records and no rows in the
+hitches table. The lifetime records lack an operation identifier. This
+capture cannot establish when a particular interaction was presented,
+rule out missed frames or measure JavaScriptCore GC pauses. It is
+excluded from the timing comparison.
+
 ## Behavior to track during migration
+
+[R4](react-baseline.md#r4-extended-checks) adds WebView checks, with
+129 Scala tests and 15 JavaScript tests passing. A normal optimized UI
+build succeeded and its JavaScript contained none of the probe names,
+proxy marker or test post strings checked.
+
+**D4 failed with and
+without recording.** Closing Post 0998 details reset a 350 px offset to
+zero. A new post while scrolled away preserved 350 px until the new-post
+button was clicked. The two cases exercise different paths. No product
+fix is included.
+
+The four synthetic J7 shortcuts after confirmation saved complete text,
+including when dispatched immediately after compositionend. The failure
+below concerns shortcuts during composition.
 
 **J7 is a known failure with synthetic composition.** With an already valid
 draft and an active pre-edit, Ctrl+Enter and Cmd+Enter each saved the
@@ -247,7 +296,7 @@ establish a benefit from replacing the renderer.
 ## Open checks
 
 Step 1 remains open. Keep the [R1 checklist](react-baseline.md),
-[R2](react-baseline.md#r2-follow-up) and [R3](react-baseline.md#r3-automated-checks)
+[R2](react-baseline.md#r2-follow-up), [R3](react-baseline.md#r3-automated-checks) and [R4](react-baseline.md#r4-extended-checks)
 as separate observations of the original React UI.
 The following evidence is still needed before declaring parity.
 
@@ -255,10 +304,11 @@ The following evidence is still needed before declaring parity.
   and Live Conversion setting. Capture node identity, first-page request
   counts and draft publications for J2, J4 and J6. The automated keys
   produced literal Latin text. Pasting Japanese checks committed text only.
-- Follow up the R1 cases not covered by R3, including native file drag
-  and icon keyboard access, actual reduced motion, interrupted reorders,
-  crop resizing, trackpad and scroll restoration, Browser and Subcoto
-  menus, VoiceOver and external navigation.
+- Follow up the R1 cases not covered by R3 or R4, including native file drag
+  and icon keyboard access, actual reduced motion, Ito list reordering,
+  native crop dragging, trackpad and horizontal restoration, remote
+  arrivals, long and disabled menu options and VoiceOver. Track the
+  observed D4 and J7 failures separately from untested cases.
 - Collect enough independent writes for a p95 decision at 20 and 200.
   Cross-check presentation times and GC with a WebView trace. Repeat
-  the recorder comparison at larger sizes before generalizing it.
+  the single recorder comparison in counterbalanced order.

@@ -159,6 +159,32 @@ volume, pause duration or actual presentation time to an individual
 interaction. Local trace files are `/tmp/coto-step1-react.txt` and
 `/tmp/coto-step1-react-memory.txt`.
 
+## R4 extended checks
+
+The [automated checks](webview-checks.md#automated-webview-follow-up)
+used four new copies on the same Mac. The common suite ran with the
+recorder (`run-azAr9k.json`) and without it (`run-jtt0fC.json`).
+Both had 1,039 Cotos after eight inserts and passed SQLite integrity
+checks. The shorter detail suite ran with probes and Instruments
+(`run-kOTjcY.json`) and without either (`run-7g3VLi.json`). Each had
+1,032 Cotos after one insert and passed integrity checks. Logs are
+local under the R3 identifier. No real IME candidate session was used.
+
+| Case | Observation |
+| --- | --- |
+| A1, A2 | The common runs timed out waiting for a preview when reusing a FileList. The detail runs provided a fresh list with the same File on each change. Inline preview, delete and reselect worked. The icon picker reset after each selection. In both views synthetic enter/leave toggled the highlight, an outside drop was prevented, two files and text were rejected and one image was accepted. Tab traversal did not establish keyboard focus on the icon picker. |
+| B1, B2 | In ModalSelection, deselecting two of four posts interrupted motion on the surviving last row. After closing the moving list both animation objects were idle. The Timeline prepend test again observed 250 ms and no animation under simulated reduced motion. |
+| C1, C2 | Halving the frame width retained source y=161. The zoom control changed image width to 300% and back to 100%. Cancel preserved the icon. Shift+Up from center set y=160. Both the returned icon and the PNG read from SQLite had the red/blue boundary at row 140 of 300. The database check decoded the saved bytes with Core Graphics. |
+| D1, D2 | The vertical thumb moved at 350 px. A synthetic midpoint track click reached exactly half the scroll range. Scrolling loaded all 49 further pages in order in both builds. |
+| D3 | A local submission at 350 px retained that offset and showed the new-message button. Clicking it returned to zero. A model test covers posts at and away from the latest row. Remote arrival remains separate. |
+| D4 | **Failed twice.** At 350 px, open Post 0998 details, then close with the focused view's close button. The remounted Timeline was at zero after 600 ms. Switching to the Japanese repost room also showed zero. The passing model test for scoped saved positions does not establish DOM restoration. |
+| E1, E2 | Subcoto had one read-only destination, no clear button, an above-field menu and visible active option during keyboard navigation. Escape dismissed it. In the separate Browser window End selected Station 15, Home then Down reached Station 24 and Tab navigated there. Backspace cleared it. Clicking Station 23 navigated there and Delete cleared it. These checks do not count navigation requests or exercise a disabled destination. |
+| F2 | The article opened the stock pane with the fixture URL. The inline preview opened a separate Example Domain window with its own Timeline and Cotonoma selector. |
+| J3 | After synthetic Backspace and Escape with the resulting edits supplied by the driver, the focused body retained AB with a collapsed caret between the letters. |
+| J4 | Timeline model fetch-number deltas were 0 during pre-edit, 1 after confirmation and 2 after clear, relative to the initial number. |
+| J6 | The summary and Cotonoma name each dispatched zero field updates during a 650 ms pre-edit and one by 650 ms after confirmation. The body retained focus and caret through an unrelated commit. |
+| J7 | In both builds SQLite contained the full confirmed text for Ctrl and Cmd with no delay and with a 500 ms delay. Both builds also saved the two unintended pre-edit posts from R3. |
+
 ## Release performance
 
 See the [Step 1 measurements](step1.md#react-release-run) for P1–P9
