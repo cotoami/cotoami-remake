@@ -1,17 +1,10 @@
 package cotoami.subparts
 
-import scala.scalajs.js
-import scala.scalajs.js.Dynamic.{literal => jso}
-
 import marubinotto.react._
-import marubinotto.react.{Fragment, React, ReactNode}
 import marubinotto.react.Hooks._
 import marubinotto.react.html._
 
 import marubinotto.optionalClasses
-import marubinotto.libs.lowlight
-import marubinotto.libs.tauri
-import marubinotto.libs.unified.{rehypePlugins, remarkPlugins}
 import marubinotto.components.{materialSymbol, toolButton, ImageViewer, Markdown}
 
 import cotoami.{Context, Into, Msg => AppMsg}
@@ -281,81 +274,22 @@ object PartsCoto {
   )(using context: Context): ReactNode =
     section(className := "text-content")(
       Markdown(
-        remarkPlugins = Seq(
-          remarkPlugins.Breaks,
-          remarkPlugins.RemarkGfm
-        ),
-        rehypePlugins = Seq(
-          js.Tuple2(rehypePlugins.ExternalLinks, jso(target = "_blank")),
-          js.Tuple2(
-            rehypePlugins.Highlight,
-            jso(
-              languages = lowlight.all,
-              detect = false,
-              plainText = js.Array("mermaid")
-            )
+        source = content.getOrElse(""),
+        dark = context.uiState.fold(
+          UiState.DefaultTheme == UiState.DarkMode
+        )(_.isDarkMode),
+        openUrl = onBrowserUrl.getOrElse(url =>
+          cotoami.browser.openUrlInBrowser(
+            url,
+            Some(context.i18n.locale.toLanguageTag()),
+            context.databaseFolder,
+            context.repo.nodes.focusedId.map(_.uuid),
+            context.repo.cotonomas.focusedId.map(_.uuid),
+            context.uiState.map(_.theme)
           )
-        ),
-        components = markdownComponents(onBrowserUrl),
-        dark = context.uiState.fold(UiState.DefaultTheme == UiState.DarkMode)(_.isDarkMode)
-      )(content)
-    )
-
-  @js.native
-  private trait MarkdownAnchorProps extends js.Object {
-    val children: js.Any = js.native
-    val href: js.UndefOr[String] = js.native
-    val rel: js.UndefOr[String] = js.native
-    val target: js.UndefOr[String] = js.native
-    val title: js.UndefOr[String] = js.native
-  }
-
-  private def markdownComponents(onBrowserUrl: Option[String => Unit])(using
-      context: Context
-  ) = js.Dynamic
-    .literal(
-      pre = Markdown.Pre,
-      a = React.component((props: MarkdownAnchorProps) => {
-        val href = props.href.getOrElse("")
-        val anchorProps = js.Dynamic.literal(
-          href = props.href,
-          rel = props.rel,
-          target = props.target,
-          title = props.title,
-          onClick = ((e: js.Dynamic) => {
-            val isPlainLeftClick =
-              !e.defaultPrevented.asInstanceOf[Boolean] &&
-                e.button.asInstanceOf[Int] == 0 &&
-                !e.metaKey.asInstanceOf[Boolean] &&
-                !e.ctrlKey.asInstanceOf[Boolean] &&
-                !e.shiftKey.asInstanceOf[Boolean] &&
-                !e.altKey.asInstanceOf[Boolean]
-            if (isPlainLeftClick && tauri.isSupportedBrowserUrl(href)) {
-              e.preventDefault()
-              e.stopPropagation()
-              onBrowserUrl match {
-                case Some(open) => open(href)
-                case None =>
-                  cotoami.browser.openUrlInBrowser(
-                    href,
-                    Some(context.i18n.locale.toLanguageTag()),
-                    context.databaseFolder,
-                    context.repo.nodes.focusedId.map(_.uuid),
-                    context.repo.cotonomas.focusedId.map(_.uuid),
-                    context.uiState.map(_.theme)
-                  )
-              }
-            }
-          }): js.Function1[js.Dynamic, Unit]
         )
-        React.createElement(
-          "a",
-          anchorProps.asInstanceOf[js.Dictionary[js.Any]],
-          ReactNode.fromJs(props.children)
-        )
-      })
+      )
     )
-    .asInstanceOf[js.Object]
 
   def sectionMediaContent(urlAndType: (String, String)): ReactNode = {
     val (url, mediaType) = urlAndType

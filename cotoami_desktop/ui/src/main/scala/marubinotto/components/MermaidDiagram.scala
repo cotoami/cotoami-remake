@@ -20,8 +20,8 @@ object MermaidDiagram {
 
   private case class Props(source: String, dark: Boolean)
 
-  def apply(source: String, dark: Boolean): ReactNode =
-    component(Props(source, dark)).withKey(source)
+  def apply(source: String, dark: Boolean, key: String): ReactNode =
+    component(Props(source, dark)).withKey(s"$key:$source")
 
   private def useDiagram(
       container: DomRef[dom.html.Div],

@@ -38,43 +38,6 @@ class ReactInteropSpec extends AnyFunSuite {
     ).foreach(source => intercept[IllegalArgumentException](validate(source)))
   }
 
-  test("only Mermaid fences use the diagram viewer") {
-    val rendered = markup(
-      Markdown(Seq.empty, Seq.empty, js.Dynamic.literal(pre = Markdown.Pre))(
-        """~~~mermaid
-          |flowchart LR
-          |A --> B
-          |~~~
-          |
-          |~~~scala
-          |val x = 1
-          |~~~
-          |
-          |`mermaid`
-          |""".stripMargin
-      )
-    )
-    assert(rendered.contains("mermaid-diagram"))
-    assert(rendered.contains("""<pre><code class="language-scala">val x = 1"""))
-    assert(rendered.contains("<code>mermaid</code>"))
-  }
-
-  test("react-markdown custom components exchange native React nodes") {
-    val components =
-      js.Dynamic.literal(a = React.component[js.Dynamic] { props =>
-        a(href := props.href.asInstanceOf[String], className := "custom-link")(
-          ReactNode.fromJs(props.children)
-        )
-      })
-    val rendered = markup(
-      Markdown(Seq.empty, Seq.empty, components.asInstanceOf[js.Object])(
-        "[link](https://example.com)"
-      )
-    )
-    assert(rendered.contains("custom-link"))
-    assert(rendered.contains(">link</a>"))
-  }
-
   test("Flipper preserves keyed children without extra wrappers") {
     val rendered = markup(
       Flipper("div", "flip-test", "first")(

@@ -93,15 +93,10 @@ static markup from dynamic values.
 
 ## Migration constraints
 
-The [package dependencies][packages] include React components that expect a
-React tree. Each needs an explicit integration or replacement plan.
-
-| Dependency | Possible approach |
-| --- | --- |
-| react-markdown | Retain a React subtree initially. Verify plugin behavior, links and highlighting before replacing it. |
-| react-select, react-easy-crop | Keep isolated React components until equivalent controls are available. |
-| react-dropzone, simplebar-react | Evaluate native drag-and-drop events and the underlying SimpleBar library. |
-| react-flip-toolkit | Verify transitions and element identity during list changes. |
+The [UI package][packages] now depends directly on React and React DOM
+as its only React runtime packages. The [six component replacements](replacing-react-components.md)
+still use React adapters. Preserve their lifecycle requirements, including
+list identity during animations and open Mermaid viewers across theme changes.
 
 [EditorCoto][editor] and [BrowserShell][shell] use effects extensively.
 Before moving either, test effect ordering and cleanup, focus, selection,

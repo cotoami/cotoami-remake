@@ -12,6 +12,10 @@ package object unified {
         options: js.Object = js.Dynamic.literal()
     ): Processor = js.native
 
+    def parse(source: String): js.Object = js.native
+
+    def runSync(tree: js.Object): js.Object = js.native
+
     def process(file: String | VFile): js.Promise[VFile] = js.native
 
     def processSync(file: String | VFile): VFile = js.native

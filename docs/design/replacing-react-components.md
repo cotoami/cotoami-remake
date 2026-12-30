@@ -1,13 +1,13 @@
 # Replacing third-party React components in Cotoami Desktop
 
-**Status** — In progress. Cotoami has replaced five of six libraries,
-`react-dropzone`, `react-flip-toolkit`, `react-easy-crop`, `simplebar-react`
-and `react-select`.
+**Status** — Cotoami has replaced all six libraries,
+`react-dropzone`, `react-flip-toolkit`, `react-easy-crop`, `simplebar-react`,
+`react-select` and `react-markdown`.
 Automated tests pass. Manual checks in the desktop WebView and performance
 measurements are pending.
 
-React and React DOM remain the renderer. Each migration can ship independently
-so the team can reassess the remaining work after each step.
+React and React DOM are the only direct React runtime dependencies in the
+[UI package manifest][package].
 
 The goal is to make component behavior reusable across renderers. This work
 can proceed independently of the [Scala.js virtual DOM proposal](scala-js-virtual-dom.md).
@@ -46,7 +46,7 @@ on hooks, context, refs and React nodes in the view layer.
 | 3 | `react-easy-crop` | [FixedAspectCrop][crop] | Medium | Implemented |
 | 4 | `simplebar-react` | [ScrollArea][scroll] | Medium | Implemented |
 | 5 | `react-select` | [SelectCotonoma][cotonoma] | Medium to high | Implemented |
-| 6 | `react-markdown` | [Markdown][markdown] | High | Proposed |
+| 6 | `react-markdown` | [Markdown][markdown] | High | Implemented |
 
 ### 1. File input
 
@@ -207,7 +207,7 @@ modes. Check long input and caret visibility.
 #### Current callers
 
 [PartsCoto.sectionTextContent][content] is the only production caller of
-[Markdown][markdown] (`react-markdown` 9.0.3). It renders optional text inside
+[Markdown][markdown], which replaces `react-markdown` 9.0.3. It renders optional text inside
 `section.text-content`. Preserve an empty section for absent content and
 avoid an extra wrapper because [existing styles][markdown-css] depend on
 the generated elements. Keep parsing inside the mounted view so collapsed
@@ -227,21 +227,20 @@ separate paths.
 
 #### Replacement boundary
 
-Keep the existing plugins. Replace the React-specific conversion with a
-Scala.js traversal of the HTML abstract syntax tree (HAST). The production
-API only needs source text, dark mode and a URL callback. Arbitrary plugin
-lists and component overrides are only needed by the current test harness.
+[MarkdownParser][markdown-parser] reuses a single remark processor and
+the existing plugins. The [unified facade][processor] exposes `parse` and
+`runSync` so the parser can return an HTML abstract syntax tree (HAST)
+without serializing HTML or constructing React nodes.
 
 ```text
-remark-parse → remark-breaks → remark-gfm → remark-rehype
-  → rehype-external-links → rehype-highlight → filtered HAST → view
+remark → remark-breaks → remark-gfm → remark-rehype
+  → rehype-external-links → rehype-highlight → HAST → Scala.js view
 ```
 
-Extend the [unified facade][processor] with `parse` and `runSync` to obtain
-the tree without serializing HTML. Use the existing `Remark.remark()` parser
-or import `remark-parse` directly. Declare `remark-rehype` and any other
-direct imports in the [manifest][package] before removing transitive
-dependencies. Keep React nodes and events out of the parser.
+The mounted view takes source text, dark mode and a URL callback. During
+traversal it selects supported elements and attributes, filters URLs and
+creates React nodes. No plugin configuration or component overrides cross
+the view boundary.
 
 #### Behavior to preserve and test
 
@@ -260,7 +259,7 @@ dependencies. Keep React nodes and events out of the parser.
   case-insensitively, plus references without a scheme. A colon after
   `/`, `?` or `#` does not introduce a scheme. Test mixed-case
   `javascript:`, `data:` and `file:` on links and images. Blocked URLs
-  become empty strings in the tree. React omits the empty image source.
+  become empty link destinations. The view omits empty image sources.
 - **Links.** Preserve formatted children, `href`, `title`, `target` and
   `rel`. External HTTP(S) and protocol-relative links get `target="_blank"`
   and `rel="nofollow"`. Intercept only button 0 with no Meta, Ctrl, Shift
@@ -279,42 +278,35 @@ dependencies. Keep React nodes and events out of the parser.
   component identity and keys stable across theme changes. Verify an open
   viewer stays open and the diagram updates.
 
-**Known limitation.** The current anchor override drops footnote reference
+**Known limitation.** As before, the anchor renderer omits footnote reference
 IDs and accessibility attributes. The generated backlink therefore has no
 target. Treat restoring those attributes as a deliberate change and test
 for duplicate IDs across multiple Cotos.
 
 #### Verification and optional caching
 
-[ReactInteropSpec][markdown-test] checks Mermaid versus ordinary code and
-custom link children with empty plugin lists. Add fixtures using the full
-production pipeline before switching implementations. Compare rendered
-DOM and exercise both routing paths in mounted tests. Check theme changes,
-editing and folding in the desktop WebView.
+[MarkdownSpec][markdown-test] exercises the production pipeline. Static
+markup tests cover GFM, HTML escaping, URL filtering, code blocks and
+footnotes. Mounted jsdom tests cover both link routes with a mocked Tauri
+command, modified clicks, edits and independent source views for identical
+Mermaid blocks across theme changes. The diagrams remain offscreen in
+these tests. Check SVG rendering, an expanded viewer during theme changes,
+folding and real navigation in the desktop WebView.
+
+All 198 UI tests passed. On the same machine, Vite reported a reduction
+in the main JavaScript chunk from 5,390.10 to 5,359.80 kB (1,509.37 to
+1,496.70 kB gzip).
 
 Measure parsing time before adding a cache. If justified, bound it by
 memory usage, key immutable trees by source and plugin settings and resolve
 theme and callbacks at render time. Measure hit rate and retained memory
 and verify edits never display stale content.
 
-## How to decide whether to proceed
+## Follow-up
 
-Before each remaining change, record release bundle size and representative
-interaction timings on a fixed dataset and WebView. Capture the existing
-behavior of each component before replacing it. Use one pull request per
-library so regressions and changes in bundle size can be attributed to a
-specific replacement.
-
-For each step, run pure Scala tests for state transitions and browser tests
-for DOM behavior. Exercise repeated mounting and unmounting to catch leaked
-listeners, observers and animations. Remove the old facade, package and unused
-styles only after checking all callers. Compare the release build against the
-previous one and document any deliberate behavior changes.
-
-If all six migrations succeed, React and React DOM should be the remaining
-direct React runtime dependencies in the [UI package manifest][package].
-Reassess performance with memoized React views before deciding whether a
-custom renderer warrants its maintenance cost.
+Measure representative interactions on a fixed dataset in the desktop
+WebView. Reassess performance with memoized React views before deciding
+whether a custom renderer warrants its maintenance cost.
 
 [file]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/InputFile.scala
 [animator]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ListAnimator.scala
@@ -338,4 +330,5 @@ custom renderer warrants its maintenance cost.
 [markdown-css]: ../../cotoami_desktop/ui/assets/css/app/_coto-html.scss
 [editor-preview]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/EditorCoto.scala
 [processor]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/libs/unified/package.scala
-[markdown-test]: ../../cotoami_desktop/ui/src/test/scala/marubinotto/components/ReactInteropSpec.scala
+[markdown-test]: ../../cotoami_desktop/ui/src/test/scala/cotoami/subparts/MarkdownSpec.scala
+[markdown-parser]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/libs/unified/MarkdownParser.scala
