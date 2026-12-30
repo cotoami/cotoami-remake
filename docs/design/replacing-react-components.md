@@ -204,29 +204,98 @@ modes. Check long input and caret visibility.
 
 ### 6. Markdown rendering
 
-Keep the existing remark and rehype plugins where possible. Replace the
-React-specific conversion step with a Scala.js traversal of the HTML abstract
-syntax tree (HAST). Keep the parser independent of the HTML DSL so a future
-renderer can consume the same tree.
+#### Current callers
+
+[PartsCoto.sectionTextContent][content] is the only production caller of
+[Markdown][markdown] (`react-markdown` 9.0.3). It renders optional text inside
+`section.text-content`. Preserve an empty section for absent content and
+avoid an extra wrapper because [existing styles][markdown-css] depend on
+the generated elements. Keep parsing inside the mounted view so collapsed
+details remain lazy.
+
+| Path | Destination for a plain click on an absolute HTTP(S) URL |
+| --- | --- |
+| Ordinary Coto in `divContent`, including expanded details | Dispatch `PaneStock.Msg.OpenBrowser` |
+| Ordinary Coto in `divContentPreview` or `divWaitingPostContent` | Call `openUrlInBrowser` |
+| Cotonoma descriptions, including those in `divContent`, pins and node profiles | Call `openUrlInBrowser` |
+| [Editor preview][editor-preview] | Call `openUrlInBrowser` |
+
+The fallback passes the current locale, database folder, focused node and
+Cotonoma IDs and theme. Keep routing in PartsCoto. Attached media, summary
+generation (`Coto.stripMarkdown`) and HTML import (`WebClipMarkdown`) are
+separate paths.
+
+#### Replacement boundary
+
+Keep the existing plugins. Replace the React-specific conversion with a
+Scala.js traversal of the HTML abstract syntax tree (HAST). The production
+API only needs source text, dark mode and a URL callback. Arbitrary plugin
+lists and component overrides are only needed by the current test harness.
 
 ```text
-Markdown source → remark → rehype → HAST → Scala.js view → React
+remark-parse → remark-breaks → remark-gfm → remark-rehype
+  → rehype-external-links → rehype-highlight → filtered HAST → view
 ```
 
-[PartsCoto][content] configures line breaks, GitHub Flavored Markdown,
-external links, syntax highlighting and custom link handling. [Markdown][markdown]
-also recognizes Mermaid code blocks and keeps viewers mounted across theme
-changes. Build regression fixtures for each behavior, including plain and
-modified clicks on links. Explicitly preserve URL filtering and the handling
-of untrusted HTML and attributes before rendering user content.
+Extend the [unified facade][processor] with `parse` and `runSync` to obtain
+the tree without serializing HTML. Use the existing `Remark.remark()` parser
+or import `remark-parse` directly. Declare `remark-rehype` and any other
+direct imports in the [manifest][package] before removing transitive
+dependencies. Keep React nodes and events out of the parser.
 
-A separate parsing stage makes caching possible. Key a bounded cache by
-source and all settings affecting the tree, including plugin configuration.
-Treat cached trees as immutable. Resolve theme, click handlers and other
-view-specific values during rendering. Verify that editing a Coto invalidates
-its entry and that changing the theme updates Mermaid without closing an open
-viewer. Measure parsing time, cache hits and retained memory before adopting
-the cache.
+#### Behavior to preserve and test
+
+- **Text and structure.** Preserve CommonMark paragraphs, headings, emphasis,
+  strong text, quotes, thematic breaks, nested lists, ordered list starts,
+  links, images, escapes and code whitespace. A soft line break becomes
+  `<br>`. Test GFM autolinks, strikethrough, aligned tables, disabled task
+  checkboxes in both states and footnotes. Convert HAST properties to the
+  expected DOM representation, including class lists, cell alignment as
+  `text-align`, boolean attributes, image alt text and titles.
+- **Untrusted input.** Keep raw HTML as literal text through
+  `remark-rehype` (`allowDangerousHtml: true` retains raw nodes), then render
+  raw nodes as text. Never inject HTML. Map only expected elements and
+  properties. Apply the current URL transform after plugins, before creating
+  DOM attributes or callbacks. Allow HTTP(S), IRC(S), mailto and XMPP
+  case-insensitively, plus references without a scheme. A colon after
+  `/`, `?` or `#` does not introduce a scheme. Test mixed-case
+  `javascript:`, `data:` and `file:` on links and images. Blocked URLs
+  become empty strings in the tree. React omits the empty image source.
+- **Links.** Preserve formatted children, `href`, `title`, `target` and
+  `rel`. External HTTP(S) and protocol-relative links get `target="_blank"`
+  and `rel="nofollow"`. Intercept only button 0 with no Meta, Ctrl, Shift
+  or Alt, no prior default prevention and a URL accepted by
+  `tauri.isSupportedBrowserUrl`. Prevent default and stop propagation only
+  then. Leave other events alone, including clicks on protocol-relative
+  URLs, fragments, relative paths and mailto links.
+- **Code.** Keep inline code separate from blocks. Use `lowlight.all` with
+  detection off and `mermaid` excluded. Preserve `pre > code`, language
+  classes, highlighted token spans and trailing newlines. Test known,
+  unknown and unspecified languages. Unknown languages retain plain text
+  even when the plugin adds the `hljs` class.
+- **Mermaid.** For a `pre` whose first child is `code` with the exact class
+  token `language-mermaid`, concatenate its text and strip one final LF.
+  Pass that source and dark mode to the existing `MermaidDiagram`. Keep
+  component identity and keys stable across theme changes. Verify an open
+  viewer stays open and the diagram updates.
+
+**Known limitation.** The current anchor override drops footnote reference
+IDs and accessibility attributes. The generated backlink therefore has no
+target. Treat restoring those attributes as a deliberate change and test
+for duplicate IDs across multiple Cotos.
+
+#### Verification and optional caching
+
+[ReactInteropSpec][markdown-test] checks Mermaid versus ordinary code and
+custom link children with empty plugin lists. Add fixtures using the full
+production pipeline before switching implementations. Compare rendered
+DOM and exercise both routing paths in mounted tests. Check theme changes,
+editing and folding in the desktop WebView.
+
+Measure parsing time before adding a cache. If justified, bound it by
+memory usage, key immutable trees by source and plugin settings and resolve
+theme and callbacks at render time. Measure hit rate and retained memory
+and verify edits never display stale content.
 
 ## How to decide whether to proceed
 
@@ -266,3 +335,7 @@ custom renderer warrants its maintenance cost.
 [subcoto]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/modeless/ModelessSubcoto.scala
 [select-test]: ../../cotoami_desktop/ui/src/test/scala/cotoami/subparts/SelectCotonomaSpec.scala
 [select-css]: ../../cotoami_desktop/ui/assets/css/app/_cotonoma.scss
+[markdown-css]: ../../cotoami_desktop/ui/assets/css/app/_coto-html.scss
+[editor-preview]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/EditorCoto.scala
+[processor]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/libs/unified/package.scala
+[markdown-test]: ../../cotoami_desktop/ui/src/test/scala/marubinotto/components/ReactInteropSpec.scala
