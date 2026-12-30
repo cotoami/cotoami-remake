@@ -19,15 +19,43 @@ investigate before making it a requirement for another renderer.
    installing dependencies, then `cargo tauri dev` in the Tauri directory.
    Use development runs for diagnosis. Repeat the user-facing checks in the
    release app built with `cargo tauri build`, with the inspector closed.
-3. Use a disposable local database without personal data or remote peers.
-   Prepare more than two pages of numbered posts, a post with several Itos,
-   and enough Cotonomas to scroll the menu. Include 日本, 日本語, 日本語入力,
-   a long name and a destination already used for a repost. Include posts
-   matching 日本語 and unrelated posts. Keep a copy of the starting data
-   while the app is closed so later runs can repeat mutations.
-4. Prepare landscape and portrait images with distinct corners, a text file,
-   and Markdown with code, footnotes, internal and external links and two
-   identical Mermaid diagrams. Record unavailable prerequisites as NOT TESTED.
+3. Use the disposable fixture below. Keep it offline from other nodes.
+   Record unavailable prerequisites as NOT TESTED.
+
+## Desktop fixture v1
+
+Run the [generator](../../../cotoami_node/crates/db/examples/desktop_fixture.rs)
+from the repository root. Choose a fresh output name for each generation.
+An existing directory fails before any writes.
+
+```sh
+cd cotoami_node
+cargo run --locked -p cotoami_db --example desktop_fixture -- target/desktop-webview-v1
+```
+
+Open the **checks** folder in Desktop for manual tests and **performance**
+for measurements. Both start as copies of **baseline**. Keep the original
+closed. For a fresh trial close Desktop and copy the entire baseline folder
+to a new path. Use one copy at a time since all copies share a node identity.
+The build directory is disposable. Keep an offline copy outside it before
+cleaning build artifacts. Regeneration preserves content and order but assigns
+fresh IDs and timestamps. Compare builds using copies of the same original.
+
+Focus **Timeline 1000** with search cleared and the Cotonoma-only filter off.
+The node-wide view also includes room records and a repost. The generator
+checks all 1,000 posts in descending order and verifies 251 matches for
+日本語 in the focused room. Allow pagination to finish before measuring a
+fully loaded timeline. Record actual loaded and mounted counts separately.
+
+| Cases | Starting data |
+| --- | --- |
+| A, C | Beside the database folders, use landscape.png, portrait.png and not-image.txt. The grid and four colored quadrants identify the crop. |
+| B, D | Posts 0001–1000 include 500 short notes, 250 Markdown lists, 100 code samples, 100 linked quotes and 50 embedded PNGs. Post 0998 has six outgoing Itos to 0991–0996. Select several posts for ModalSelection. |
+| E, J | Search for Station (24 destinations) or 日本 (日本, 日本語, 日本語入力 and a long name). Repost 0997 to see 日本語 already used. Use 1000 for an unused destination. |
+| F | Post 0996 contains Rust, duplicate Mermaid diagrams, a local footnote and an HTTPS link. Compare the link in article and preview. |
+| Performance | Prepend a short note, edit 1000, switch selection between 1000 and 0999, type in the editor and open and close Repost on 0997. Restore the same starting data between independent trials. |
+
+The fixture does not generate incoming network traffic or trigger J2 by itself.
 
 ## Component checks
 
@@ -50,7 +78,7 @@ window size and starting data when comparing builds.
 | E2 | In both searches and the Subcoto destination list, try arrows, Home/End, Page Up/Down, Enter, Escape and Tab. Test near window edges and with long names. | Highlight stays visible and skips disabled entries. Escape dismisses. Tab accepts a focused option where applicable. Automatic and above-field menus remain visible. Subcoto disallows typing and clearing. |
 | E3 | With VoiceOver, focus the combobox and navigate during loading and after results appear. | Focus and active option announcements match the UI. Record disabled and loading feedback and any state too brief to observe. |
 | F1 | Render the Markdown sample, expand one diagram, change theme, fold, edit and reopen. | Code highlights, SVGs render, the expanded viewer updates and the two blocks retain independent state. |
-| F2 | Follow a footnote and return. Open an internal link and a harmless external link. | Footnote navigation works, internal navigation stays in Cotoami and the external link opens in the browser. |
+| F2 | Follow a footnote and return. Open the HTTPS link from the article and from the preview. | Footnote navigation works, the article opens the browser pane and the preview opens a separate Desktop browser window. |
 
 ## Japanese input
 

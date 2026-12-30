@@ -20,7 +20,7 @@ Copy this section and the relevant tables per environment. Follow the
 | Hardware, display refresh rate and scale | |
 | Viewport, zoom and accessibility settings | |
 | IME, input mode and Live Conversion | |
-| Dataset revision or seed and setup steps | |
+| [Desktop fixture v1](webview-checks.md#desktop-fixture-v1) revision, original DB checksum and setup steps | |
 | Cotos stored, loaded and mounted | |
 
 ## Interaction results
