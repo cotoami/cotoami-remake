@@ -14,6 +14,7 @@ object Markdown {
 
   // Defer parsing until the content is actually mounted, including folded Cotos.
   private val component = FunctionalComponent[Props] { props =>
+    if (marubinotto.RenderMetricsBuild.installed) marubinotto.RenderMetrics.markdown()
     Fragment(children(MarkdownParser.parse(props.source), props)*)
   }
 

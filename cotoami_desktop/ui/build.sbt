@@ -55,3 +55,16 @@ lazy val cotoami = project
       "org.scala-lang" % "tasty-core_3" % scala3Version
     )
   )
+
+// Let the linker inline this method. A Scala inline val can leave stale
+// call sites in Zinc when switching between instrumented and ordinary builds.
+Compile / sourceGenerators += Def.task {
+  val file = (Compile / sourceManaged).value / "RenderMetricsBuild.scala"
+  val enabled = sys.env.get("VITE_RENDER_METRICS").contains("1")
+  IO.write(file, s"""package marubinotto
+object RenderMetricsBuild {
+  @inline def installed: Boolean = $enabled && scala.scalajs.js.typeOf(RenderMetrics) != "undefined"
+}
+""")
+  Seq(file)
+}.taskValue

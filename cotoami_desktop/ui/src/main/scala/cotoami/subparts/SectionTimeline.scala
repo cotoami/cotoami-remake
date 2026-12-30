@@ -490,6 +490,7 @@ object SectionTimeline {
       dispatch: Into[AppMsg] => Unit
   ): ReactNode = {
     val repo = context.repo
+    if (marubinotto.RenderMetricsBuild.installed) marubinotto.RenderMetrics.article()
     PartsCoto.article(coto, dispatch)(
       Option.when(repo.nodes.unread(post))(
         materialSymbolFilled("brightness_1", "unread-mark")

@@ -1,0 +1,79 @@
+package cotoami
+
+import scala.scalajs.js
+import marubinotto.RenderMetrics
+import marubinotto.fui.Program
+import marubinotto.react.{Fragment, FunctionalComponent, Hooks, ReactNode}
+import cotoami.subparts.{Modal, SectionFlowInput}
+import cotoami.subparts.EditorCoto.CotoForm
+import cotoami.subparts.modeless.ModelessNewCoto
+
+/** Correlate an event with its queued message and the model React commits. */
+private object MeasuredProgram {
+  private val marker = FunctionalComponent[Int] { revision =>
+    Hooks.useLayoutEffect(() => RenderMetrics.commit(revision))
+    ReactNode.empty
+  }
+
+  private def draft(msg: Msg): Option[(String, String)] = msg match {
+    case Msg.FlowInputMsg(SectionFlowInput.Msg.CotoFormMsg(
+          CotoForm.Msg.ContentInput(text)
+        )) => Some(("flow", text))
+    case Msg.ModelessNewCotoMsg(ModelessNewCoto.Msg.CotoFormMsg(
+          CotoForm.Msg.ContentInput(text)
+        )) => Some(("new", text))
+    case _ => None
+  }
+
+  private def observe(msg: Msg): Unit = {
+    val token = msg.asInstanceOf[js.Any]
+    msg match {
+      case Msg.Select(id) => RenderMetrics.clicked(token, "select", id.uuid)
+      case Msg.Deselect(id) => RenderMetrics.clicked(token, "deselect", id.uuid)
+      case Msg.ModalMsg(Modal.Msg.OpenModal(Modal.Repost(form), _)) =>
+        RenderMetrics.clicked(token, "open", form.coto.id.uuid)
+      case Msg.ModalMsg(Modal.Msg.CloseModal(t)) if t == classOf[Modal.Repost] =>
+        RenderMetrics.clicked(token, "close", "")
+      case _ =>
+        draft(msg).foreach { case (editor, text) =>
+          RenderMetrics.publish(token, editor, text)
+        }
+    }
+  }
+
+  private def matches(msg: Msg, model: Model): Boolean = msg match {
+    case Msg.Select(id)   => model.repo.cotos.isSelecting(id)
+    case Msg.Deselect(id) => !model.repo.cotos.isSelecting(id)
+    case Msg.ModalMsg(Modal.Msg.OpenModal(Modal.Repost(form), _)) =>
+      model.modalStack.get[Modal.Repost].exists(_.model.coto.id == form.coto.id)
+    case Msg.ModalMsg(Modal.Msg.CloseModal(t)) if t == classOf[Modal.Repost] =>
+      !model.modalStack.opened[Modal.Repost]
+    case _ =>
+      draft(msg).forall {
+        case ("new", text) =>
+          model.modeless.newCoto.exists(_.cotoForm.contentInput == text)
+        case (_, text) =>
+          model.flowInput.form match {
+            case f: CotoForm.Model => f.contentInput == text
+            case _                 => false
+          }
+      }
+  }
+
+  def apply(program: Program[Model, Msg]): Program[Model, Msg] =
+    program.copy(
+      update = (msg: Msg, model: Model) => {
+        RenderMetrics.update(msg.asInstanceOf[js.Any])
+        val change = program.update(msg, model)
+        RenderMetrics.updated(matches(msg, change._1), change._1.timeline.cotoIds.order.size)
+        change
+      },
+      view = (model: Model, dispatch: Msg => Unit) => {
+        val tree = program.view(model, msg => {
+          observe(msg)
+          dispatch(msg)
+        })
+        Fragment(tree, marker(RenderMetrics.request()))
+      }
+    )
+}

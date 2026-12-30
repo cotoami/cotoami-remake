@@ -48,16 +48,18 @@ object Main {
       if (BrowserApp.isCurrentWindow(currentUrl)) {
         BrowserApp.run(container)
       } else {
+        val program = Program[Model, Msg](
+          init,
+          (model: Model, dispatch: Msg => Unit) =>
+            view(model, msg => dispatch(msg.into)),
+          update,
+          subscriptions,
+          Some(Msg.UrlChanged.apply)
+        )
         Browser.run(
           container,
-          Program(
-            init,
-            (model: Model, dispatch: Msg => Unit) =>
-              view(model, msg => dispatch(msg.into)),
-            update,
-            subscriptions,
-            Some(Msg.UrlChanged.apply)
-          )
+          if (marubinotto.RenderMetricsBuild.installed) MeasuredProgram(program)
+          else program
         )
       }
     }

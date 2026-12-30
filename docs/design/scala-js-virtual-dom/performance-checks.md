@@ -3,7 +3,7 @@
 Use this protocol for the [original React baseline](react-baseline.md#release-performance),
 optimized React and subsequent renderers. It defines the measurements for
 [Step 1](../scala-js-virtual-dom.md#1-capture-the-existing-behavior).
-Instrumentation and automated replay are planned. No timings are reported here.
+The opt-in recorder covers P5, P7 and P8. Automated replay is pending.
 
 Start with P5, P7 and P8. These operations leave post bodies unchanged.
 Compare article construction and Markdown parsing per operation as the
@@ -79,6 +79,69 @@ Report it separately from native input and exclude it from input budgets.
 For approaches that publish each edit immediately, report publication count
 and total work per burst alongside P7. Mark missing phases as inapplicable.
 Never infer zero latency from an absent commit.
+
+## Record P5, P7 and P8 in Desktop
+
+From the repository root build the instrumented macOS app in a separate
+output directory. Set the environment variable in the shell so Vite and
+the sbt process it starts see the same flag. Restart any existing development
+servers when changing modes.
+
+```sh
+cd cotoami_desktop/ui
+VITE_RENDER_METRICS=1 yarn run build --outDir target/metrics-dist
+cd ../tauri
+VITE_RENDER_METRICS=1 cargo tauri build --bundles app --config '{"identifier":"app.cotoami.webviewmetrics","productName":"Cotoami Metrics","build":{"beforeBuildCommand":"","frontendDist":"../ui/target/metrics-dist"},"bundle":{"createUpdaterArtifacts":false}}'
+```
+
+Open `target/release/bundle/macos/Cotoami Metrics.app` from the Tauri
+directory. Follow the preparation steps above. Use a disposable fixture
+copy. The ordinary build omits the probes. The recorder runs in the main
+Desktop window and leaves the inspector closed.
+
+1. Warm up the intended action before recording. Press **Control+Shift+M**
+   once in the WebView. Recording starts silently. Leave it idle for at
+   least five seconds to calibrate frame cadence.
+2. Perform one operation at a time. For P5 click the selection checkbox on
+   the timeline toolbar. For P8 click the Repost toolbar button and close
+   with the dialog's × button. For P7 type into the body of the inline
+   editor or New Coto window, then pause for draft publication. Keep each
+   setup/reset out of the recording or identify those samples separately.
+   The recorder does not drive the UI or discard warm-ups.
+3. After the final update settles press **Control+Shift+M** again. Copy
+   the JSON from the selected text area and save it with the run details.
+   Close the dialog. The next recording resets the buffer. Raw samples
+   contain post IDs but omit input text. For development the equivalent
+   console calls are `window.cotoamiMetrics.start()` and
+   `window.cotoamiMetrics.stop()`.
+4. Verify action order and count against the performed trials. A missing
+   publication produces no P7 sample. Document missing trials as failures.
+   Check `loaded` (timeline IDs) and `mounted` (timeline article elements)
+   before comparing groups. The summary groups successful durations by
+   operation, input source, editor, endpoint and size. Inspect `excluded`
+   and the raw statuses before interpreting percentiles.
+
+Each sample begins at click capture or at the main program's dispatch of
+a body change. `queueMs` runs from dispatch to the matching update.
+`revision` identifies its render request and `committedRevision` identifies
+the first corresponding or later root commit observed by a layout effect.
+`commitMs` is relative to the start. For P7 this ends the sample. Its
+`debounceMs` measures the preceding interval from the last input event.
+For P5 and P8, `durationMs` ends at the second animation frame callback
+after commit. This proxy cannot establish input-to-paint compliance.
+
+Counts cover all work observed in the sample window, including follow-up
+messages. `requests` counts completed Scala views submitted for rendering.
+`articles` counts timeline article construction and `markdown` counts parser
+calls across the app. `updateMs` and `viewMs` are aggregate timings of the
+wrapped program, including probe overhead. Inspect `frameIntervalsMs`
+alongside the idle median `frameMs`. Short samples may end before a frame
+callback. Missing calibration leaves the missed-frame estimate unavailable.
+
+Only `ok` samples enter the summary. A P7 update observed only in a later
+commit is marked `batched`. Other exclusions include a mismatched input,
+target, model or DOM, overlapping actions, a five-second timeout or stopping
+during an operation. Evaluate latency targets separately from the state checks.
 
 ## Collect and interpret measurements
 

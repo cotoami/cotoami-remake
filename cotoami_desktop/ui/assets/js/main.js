@@ -1,3 +1,5 @@
+import "./metrics-entry.js"
+
 // Configure MapLibre before Scala.js creates any maps.
 import './maplibre.js'
 
