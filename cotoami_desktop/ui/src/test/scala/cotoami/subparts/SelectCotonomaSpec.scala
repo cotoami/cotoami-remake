@@ -3,7 +3,6 @@ package cotoami.subparts
 import org.scalajs.dom
 import org.scalatest.funsuite.AsyncFunSuite
 import scala.scalajs.js
-import scala.scalajs.js.annotation.JSImport
 
 import marubinotto.react.ReactDOMClient
 import cotoami.{Context, Model as AppModel}
@@ -14,18 +13,6 @@ import SelectCotonoma.*
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import scala.concurrent.duration.DurationInt
-
-@js.native
-@JSImport("react-dom", "flushSync")
-private object FlushSelect extends js.Function1[js.Function0[Unit], Unit] {
-  def apply(f: js.Function0[Unit]): Unit = js.native
-}
-
-@js.native
-@JSImport("jsdom", "JSDOM")
-private class SelectDOM(@scala.annotation.unused markup: String) extends js.Object {
-  val window: js.Dynamic = js.native
-}
 
 class SelectCotonomaSpec extends AsyncFunSuite {
   override implicit def executionContext: scala.concurrent.ExecutionContext =
@@ -83,7 +70,7 @@ class SelectCotonomaSpec extends AsyncFunSuite {
     val globals = js.Dynamic.global.globalThis
     val oldWindow = globals.window
     val oldDocument = globals.document
-    val win = new SelectDOM("<div id='app'></div>").window
+    val win = new TestDOM("<div id='app'></div>").window
     globals.window = win
     globals.document = win.document
     val container = dom.document.getElementById("app")
@@ -94,7 +81,7 @@ class SelectCotonomaSpec extends AsyncFunSuite {
       var selection = Option.empty[CotonomaOption]
       var changes = 0
       var query = ""
-      def render(): Unit = FlushSelect(() => root.render(SelectCotonoma(
+      def render(): Unit = FlushSync(() => root.render(SelectCotonoma(
         options = Seq(disabled, enabled),
         value = selection,
         placeholder = "Choose",
@@ -110,7 +97,7 @@ class SelectCotonomaSpec extends AsyncFunSuite {
       input.attachEvent = (() => ()): js.Function0[Unit]
       input.detachEvent = (() => ()): js.Function0[Unit]
       field.focus()
-      def key(name: String, ime: Boolean = false): Unit = FlushSelect(() => {
+      def key(name: String, ime: Boolean = false): Unit = FlushSync(() => {
         field.dispatchEvent(js.Dynamic.newInstance(win.KeyboardEvent)(
           "keydown", js.Dynamic.literal(key = name, bubbles = true, isComposing = ime)
         ).asInstanceOf[dom.Event])
@@ -120,7 +107,7 @@ class SelectCotonomaSpec extends AsyncFunSuite {
       val active = dom.document.getElementById(field.getAttribute("aria-activedescendant"))
       assert(active.getAttribute("aria-disabled") == "false")
       key("Enter", true)
-      FlushSelect(() => container.querySelector("[aria-disabled=true]")
+      FlushSync(() => container.querySelector("[aria-disabled=true]")
         .asInstanceOf[dom.HTMLElement].click())
       assert(changes == 0)
       key("Enter")
@@ -133,7 +120,7 @@ class SelectCotonomaSpec extends AsyncFunSuite {
       assert(changes == 2 && selection.isEmpty)
       render()
       field.value = "abc"
-      FlushSelect(() => {
+      FlushSync(() => {
         field.dispatchEvent(js.Dynamic.newInstance(win.Event)(
           "input", js.Dynamic.literal(bubbles = true)
         ).asInstanceOf[dom.Event])
@@ -143,7 +130,7 @@ class SelectCotonomaSpec extends AsyncFunSuite {
       render()
       key("Escape")
       assert(query.isEmpty)
-      FlushSelect(() => root.render(SelectCotonoma(
+      FlushSync(() => root.render(SelectCotonoma(
         options = Seq(disabled),
         value = Some(disabled),
         placeholder = "Post to",
@@ -157,9 +144,9 @@ class SelectCotonomaSpec extends AsyncFunSuite {
       key("Enter")
       key("Delete")
       assert(changes == 2)
-      FlushSelect(() => field.blur())
+      FlushSync(() => field.blur())
       assert(container.querySelector("[role=listbox]") == null)
-    }.guarantee(IO(FlushSelect(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
       win.close()
       globals.window = oldWindow
       globals.document = oldDocument
