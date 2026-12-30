@@ -223,8 +223,12 @@ async function shortcuts() {
     results.push({ modifier, submitted })
     if (!submitted) {
       compose(field, "end", "に")
+      // Wait for the confirmation update before starting another trial.
+      await wait(500)
+      require(field.value === value + "に", "confirmation lost the draft")
       input(field, "")
       await wait(500)
+      require(!field.value, "draft did not clear")
     }
   }
   require(!results.some(s => s.submitted), "pre-edit submission " + JSON.stringify(results))

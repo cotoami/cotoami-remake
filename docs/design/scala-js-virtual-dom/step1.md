@@ -80,8 +80,8 @@ At 200, clearing the last selection missed an estimated 543 frames
 across 600 actions versus 26 for selection. At 1,000 those figures
 were 3,704 and 2,969. These estimates cover only callbacks recorded
 during an active operation. A stall spanning its end can be missed.
-P6 has no continuous interval trace, so the fraction over 50 ms is
-unavailable. Zero recorded misses for P9 does not imply smooth frames.
+This original replay has no continuous P6 trace. See the independent
+sessions below for the follow-up. Zero recorded misses for P9 does not imply smooth frames.
 
 ### Navigation and writes
 
@@ -123,10 +123,87 @@ physical footprint. A 24-second sample at 2 ms intervals during search
 included WebCore layout, accessibility cache updates and JavaScriptCore
 heap collection. This includes the accessibility driver. It cannot
 attribute a GC pause to an individual trial. Allocation counts, exact
-paint times, per-operation GC and instrumentation overhead against a
-plain release remain unmeasured. The normal optimized UI build succeeded
+paint times and per-operation GC remain unmeasured. The follow-up
+below estimates recorder overhead at 20 rows. The normal optimized UI build succeeded
 and contained none of the recorder name, proxy marker or probe text.
 All 125 Scala tests and 13 JavaScript recorder tests passed.
+
+## Independent write sessions
+
+[Session results](step1-writes.csv) add 18 fresh processes on the same
+Mac. The opt-in driver at `70ac5bfd` ran three rounds of six writable
+copies, one mutation per launch. See the [instructions](performance-checks.md#independent-write-sessions-macos).
+The run used batch `writes-r3e` and the same original as R1. Earlier
+pilot batches were incomplete because of a sync wait, restored drafts
+and a screen lock. They are excluded in full. In the first completed
+session the runner cleared the previous trial's generated alphabet
+draft and recalibrated before recording.
+
+Each value is median [minimum–maximum] ms with **three** synthetic
+trials per cell. These proxies are exploratory. Keep them separate from
+the accessibility clicks above. The 200-row results warrant a larger
+sample against the 100 ms target.
+
+| Action | 20 | 200 | 1,000 |
+| --- | ---: | ---: | ---: |
+| P3 prepend | 49 [48–55] | 100 [100–105] | 291 [288–307] |
+| P4 edit | 56 [53–57] | 102 [96–114] | 361 [342–363] |
+
+At 1,000 the median edit made five requests, constructed 5,000
+articles and parsed Markdown 3,000 times in three commits. Prepending
+made five requests, constructed 5,003 articles and parsed Markdown
+2,003 times in two commits. These counts differ from the earlier
+single-click sessions, so compare within one protocol.
+
+All 18 databases passed integrity checks. Comparing every Coto UUID,
+scope and body with the original found only the requested mutation.
+The [report](write-report.py) also checked the 348 fetches and mounted
+row counts. P2 from 20 took 44.5 [33–50] ms (n=12), from 200 took
+54.5 [53–61] ms (n=6), and from 980 took 198.5 [191–230] ms (n=6).
+
+For P6 the continuous recorder (`6824416e`) observed 15 bursts per size,
+each with 20 input events. Intervals over 50 ms were 0/2,028 at 20,
+0/2,043 at 200 and 0/2,039 at 1,000. Each burst therefore had a 0%
+long-interval fraction. The window ends at draft publication, excluding
+the expensive P7 update. This does not measure native keystroke delivery.
+
+## Recorder comparison
+
+In two separate launches of the same release UI, a common DOM observer
+measured 10 warm-up and 100 measured select/clear pairs at 20 rows.
+The control had the Scala probes compiled out and no JS recorder.
+Both used the test driver and the Tauri export feature. See the
+[automated checks](webview-checks.md#automated-webview-follow-up).
+
+| Build | Selection median / p95 / max ms | Clear median / p95 / max ms | Log |
+| --- | ---: | ---: | --- |
+| Control | 33 / 34 / 47 | 33 / 34 / 42 | `run-D2BdNY.json` |
+| Recorder active | 34 / 34 / 35 | 34 / 34 / 39 | `run-YzJte2.json` |
+
+The median difference was 1 ms in both directions and p95 was the same.
+One set at frame granularity cannot isolate overhead below one frame
+or establish the effect at larger sizes. Both builds used the original React editor. The first background attempt was discarded. The two timed runs
+completed selection before encountering the component check issues
+described in the [follow-up](react-baseline.md#r3-automated-checks).
+
+## Behavior to track during migration
+
+**J7 is a known failure with synthetic composition.** With an already valid
+draft and an active pre-edit, Ctrl+Enter and Cmd+Enter each saved the
+unconfirmed suffix on a disposable copy. Both builds reproduced this.
+The current editor accepts either modifier with Enter without consulting
+the composition state. Preserve this observation as a baseline defect,
+not a behavior a future renderer should emulate. Native IME reproduction
+remains open. No editor fix is included in Step 1.
+
+The [automated checks](react-baseline.md#r3-automated-checks) distinguish
+this from ordinary Enter, pre-edit search and draft publication.
+The final profiled WebView run measured a 421.2 MB process footprint
+(543.6 MB peak). See R3 for the scope and trace locations.
+The Scala suite now has 128 passing tests, including Timeline search
+and scroll scope plus an editor test for a parent render, caret, focus,
+ordinary Enter and blur. All 14 Node recorder tests passed. The WebView
+tests run separately from these suites.
 
 ## Next experiment under React
 
@@ -149,18 +226,19 @@ establish a benefit from replacing the renderer.
 
 ## Open checks
 
-Step 1 remains open. [R2](react-baseline.md#r2-follow-up) adds Repost,
-pane and search observations to the [R1 checklist](react-baseline.md).
+Step 1 remains open. Keep the [R1 checklist](react-baseline.md),
+[R2](react-baseline.md#r2-follow-up) and [R3](react-baseline.md#r3-automated-checks)
+as separate observations of the original React UI.
 The following evidence is still needed before declaring parity.
 
 - Run J1–J7 with a working Japanese candidate session. Record the IME
   and Live Conversion setting. Capture node identity, first-page request
   counts and draft publications for J2, J4 and J6. The automated keys
   produced literal Latin text. Pasting Japanese checks committed text only.
-- Finish the remaining R1 cases, including file drag and keyboard access,
-  motion and reduced motion, crop geometry, scrolling and restoration,
-  combobox placement and VoiceOver, Markdown folding and navigation.
-- Repeat writes with restored snapshots and independent sessions.
-  Cross-check paint and continuous frame intervals with a WebView trace,
-  then compare the ordinary release with the instrumented release.
-  Use 1,000 as a stress case and keep the budgets at 20 and 200.
+- Follow up the R1 cases not covered by R3, including native file drag
+  and icon keyboard access, actual reduced motion, interrupted reorders,
+  crop resizing, trackpad and scroll restoration, Browser and Subcoto
+  menus, VoiceOver and external navigation.
+- Collect enough independent writes for a p95 decision at 20 and 200.
+  Cross-check presentation times and GC with a WebView trace. Repeat
+  the recorder comparison at larger sizes before generalizing it.

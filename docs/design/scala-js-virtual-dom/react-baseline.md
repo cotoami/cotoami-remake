@@ -112,6 +112,53 @@ replay on writable copies. R1 above remains the original observation.
   日本語 matched Post 0094 and clearing restored the new probe above
   Post 1000. J1–J7 remain unverified.
 
+## R3 automated checks
+
+Dec 31 JST on the R1 Mac. See the [test procedure](webview-checks.md#automated-webview-follow-up).
+The [selection comparison](step1.md#recorder-comparison) used
+`check-probe2` and `check-plain2`. Both used disposable copies.
+The first driver timed out waiting for diagrams below the viewport and
+for 24 Station options. The renderer uses IntersectionObserver and the
+server caps partial searches at ten. The revised driver scrolls each
+diagram into view and checks the returned options.
+
+**J7 — FAIL with synthetic events.** In a valid inline draft, enter
+`IME test ctrlKey` or `IME test metaKey`, wait 500 ms, dispatch
+compositionstart and an input containing the draft plus に, then wait
+350 ms. Dispatch keydown with Enter, the indicated modifier and
+isComposing true. Before compositionend, the original React UI saved
+`IME test ctrlKeyに` and `IME test metaKeyに`. Both strings were present
+as separate SQLite rows on each copy. The test reports a shortcut error
+on this baseline. No physical IME or candidate session was involved.
+
+The final original-React run (`check-baseline6`, `run-MPEK9p.json`)
+reproduced both submissions again. SQLite integrity passed on all
+three copies. Each contained 1,035 Cotos, including the two motion
+posts and the two unintended shortcut posts. No change to the editor
+is included. The control and recorder pilot logs and this final log
+are in `~/Library/Logs/app.cotoami.webviewchecks/render-metrics/`.
+The final run used a profiler and is excluded from the timing comparison.
+
+| Case | Observed in the final run |
+| --- | --- |
+| A1 | In the inline form Shift+Tab reached the file input, Space opened the native picker and Escape returned focus to the file input. The icon picker opened by click and cancelled. Its keyboard focus was inconclusive. |
+| A2, C1 | Synthetic drops rejected two files and a non-image, then accepted a 300 × 600 PNG. The crop started at y=150. Up moved to 151 and Shift+Up to 161. Repeated Shift+Down stopped at zero. Cancel dismissed the dialog. |
+| B1, B2 | Prepending kept the prior first row connected. Web Animations reported 250 ms then no remaining animation. With the reduced-motion query simulated, no animation was observed. This did not change the OS setting. |
+| D4 | The viewport held 350 px through selection. A separate Scala test verified saved offsets are scoped to a Cotonoma. Hide/restore with a real layout remains open. |
+| E1, E2, J5 | Repost returned 11 options including the new-name option. End, PageUp, Home, PageDown and arrows kept the active row in the menu and viewport. Composing ArrowDown, Escape and Enter did not change it. Tab staged a destination and Delete cleared it. |
+| F1 | Both diagrams mounted on scroll. A theme round trip retained previews. Adding a summary, folding and reopening twice restored both previews. |
+| J2, J6 | During a synthetic pre-edit in the body the focused node, value and caret survived a separate no-op commit. No publication occurred during the one-second pause. Publication followed the final composing input by 53 ms and the next edit by 302 ms. The model checks passed. |
+| J4 | Pre-edit kept Post 1000 visible. Confirmation showed matching Japanese results. Clear replaced the field and restored the first post. The Scala test checked the fetch counter separately. This does not count native IME requests. |
+
+A separate diagnostic trace of the final run used macOS `sample` on
+WebContent for 43 seconds at 2 ms intervals, followed by `vmmap -summary`.
+Stacks included JavaScriptCore heap collection, WebCore layout and paint.
+Physical footprint was 421.2 MB with a 543.6 MB peak. This covers the
+whole process, including diagram rendering. It cannot assign allocation
+volume, pause duration or actual presentation time to an individual
+interaction. Local trace files are `/tmp/coto-step1-react.txt` and
+`/tmp/coto-step1-react-memory.txt`.
+
 ## Release performance
 
 See the [Step 1 measurements](step1.md#react-release-run) for P1–P9
