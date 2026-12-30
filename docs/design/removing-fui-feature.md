@@ -30,11 +30,12 @@ harder to see which changes belong together.
 
 ## When does a separate model earn its place?
 
-The [Elm Guide on application structure][elm-structure] warns that
-“Thinking in terms of components encourages you to create modules based
-on the visual design of your application.” The same chapter recommends
-giving each page its own model and update function. These recommendations
-fit together. A page can have its own rules for loading, editing and
+The [Elm Guide on application structure][elm-structure] traces the appeal
+of components to a familiar object-oriented design, “local state + methods”.
+It warns that “Thinking in terms of components encourages you to create
+modules based on the visual design of your application.” The same chapter
+recommends giving each page its own model and update function. These
+recommendations fit together. A page can have its own rules for loading, editing and
 discarding data. The presence of a sidebar alone tells us very little
 about which rules it owns.
 
@@ -84,6 +85,57 @@ may require changes to a context type and its projection, or to an output
 type and its handler. Much of that work exists to preserve the option of
 using the view in another application. We should have a concrete use for
 that option before paying for it.
+
+## Where does the complexity go?
+
+In the [Elm discussion on child models][reuse-motive], rupert suggests
+that we often want “smaller more easily understood units” long before we
+have a second use for one. That is a good reason to extract a function.
+To decide whether to give it an independent interface, follow one change
+through the whole application and account for the work on both sides of
+the boundary.
+
+### Adapting to different contexts
+
+In [The Wrong Abstraction][wrong-abstraction], Sandi Metz argues that
+“duplication is far cheaper than the wrong abstraction”. Each caller
+with a slightly different requirement can add a parameter and another
+branch to the shared implementation. Dan Abramov describes the cost in
+[Goodbye, Clean Code][clean-code] after factoring out common resizing
+logic in a drawing editor. “My code traded the ability to change
+requirements for reduced duplication, and it was not a good trade.”
+Different handles on different shapes later needed their own behavior.
+
+Suppose clicking a Coto in a search result and clicking one in the
+timeline both select it. Later, search should preview a result without
+changing the current selection or navigation history. A shared row
+Feature might acquire a mode in its context and separate outputs for
+preview and selection. If the row only needs to display a Coto and
+report a click, share the rendering function and let each caller supply
+the message. The two actions can evolve independently.
+
+### Keeping state consistent
+
+The [Dear ImGui discussion of immediate mode][imgui] asks API designers
+to “Minimize state synchronization.” A separate copy of the selected ID
+in each pane would turn clearing the selection into a protocol that all
+panes must follow, including panes mounted after the change.
+
+Feature already allows a child to read the current selection through
+`Context` without storing a copy. In that design the cost is projecting
+the value through the hierarchy. Count that wiring separately from the
+risk of stale copies. A single source of truth is compatible with either
+renderer in the [virtual DOM proposal][vdom].
+
+### Finding the behavior
+
+The htmx essay [Locality of Behaviour][locality] asks how much we can
+understand by “looking only at that unit of code”. For a change to row
+styling, the row is a useful unit. For a change to navigation history,
+the useful unit is the selection transition. A reviewer should be able
+to find where the application chooses to record a visit and see which
+actions reach that decision. Naming the action at the call site can
+make this clear while keeping the implementation in one place.
 
 ## Does the parent make a decision?
 
@@ -191,3 +243,8 @@ their behavior easier to follow.
 [react-sharing]: https://react.dev/learn/sharing-state-between-components
 [nested-tea]: https://discourse.elm-lang.org/t/commands-and-messages-from-to-child-models/7665/4
 [runtime]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/Runtime.scala
+[reuse-motive]: https://discourse.elm-lang.org/t/commands-and-messages-from-to-child-models/7665/8
+[wrong-abstraction]: https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction
+[clean-code]: https://overreacted.io/goodbye-clean-code/
+[imgui]: https://github.com/ocornut/imgui/wiki/About-the-IMGUI-paradigm
+[locality]: https://htmx.org/essays/locality-of-behaviour/
