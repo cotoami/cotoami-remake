@@ -404,6 +404,102 @@ would stay unchanged. Resolve these questions before adopting the API.
 - **Shutdown and errors.** Test pending updates during root teardown and
   route failed transitions or commits through runtime error handling.
 
+## What should replace refs?
+
+A static audit at `569a2269` found 33 direct calls to `useRef` and 24 to
+`useDomRef` in 14 Desktop UI production Scala files, excluding the React
+bindings and tests. The counts cover call sites. ImageViewer's dialog
+callback and Flipper's raw list ref are additional lifecycle cases.
+
+| Component | `useRef` | `useDomRef` | Proposed migration |
+| --- | ---: | ---: | --- |
+| [BrowserShell][shell] | 12 | 2 | Separate native resource state from URL editing and toolbar/slot measurements. |
+| [EditorCoto][editor] | 8 | 0 | Revisit six previous/current model mirrors and two timers when moving drafts and debounce into fui. |
+| MarkdownEditor | 3 | 5 | Coordinate textarea, highlight, line numbers, surface and measurement layer. Retain pending selection, IME guard and timer in the input adapter. |
+| [ScrollArea][scroll-area] | 1 | 5 | Bind root, viewport, content and both tracks. Keep drag state in the controller. |
+| SplitPane | 2 | 2 | Track separator position and live size together. Measure the container and size the primary pane. |
+| ImageViewer | 1 | 2 | Keep pan origin during capture and measure viewport and image together. |
+| SelectCotonoma | 1 | 2 | Guard key handling during composition and position the popup against the field. |
+| ModelessDialogFrame | 2 | 1 | Keep drag and resize sessions with the panel. Move bounds reads out of view construction. |
+| MapLibre | 2 | 0 | Own the map instance and last reported bounds in the controller. |
+| DocumentLayout | 0 | 2 | Bind the document root and TOC for observation and sizing. |
+| FixedAspectCrop | 1 | 0 | Keep the pointer ID and starting crop until release or cancellation. |
+| MermaidDiagram | 0 | 1 | Observe the host for visibility. |
+| Masonry | 0 | 1 | Measure items under the layout host. |
+| ViewMessages | 0 | 1 | Bind the end marker as the scroll target. |
+
+### Which state owner should an interaction use?
+
+| Owner | Choose it when | Update behavior |
+| --- | --- | --- |
+| fui model | Other views or application decisions depend on the value, or it must survive a remount. | A message drives `update`, with explicit commands and subscriptions. |
+| Proposed `localState` | A mounted instance needs to change its declarative subtree, such as opening details. | A pure transition requests a subtree update coordinated with the runtime. |
+| Private controller fields | The next native event needs the value immediately, or it tracks a DOM resource. | A write takes effect synchronously and schedules no render. |
+
+Keep a general mutable cell out of the view DSL. Reading one during view
+construction creates a dependency that the renderer cannot track. For
+example, BrowserShell reads `editingRef` to choose the displayed URL. Model
+the editing transition explicitly. Let the native resource owner handle
+attachment, pending resize and late completions. Test a reopen during
+close and a resize arriving while another resize is in flight.
+
+A single interaction can span owners. MarkdownEditor must suppress the
+Enter that confirms Japanese IME input even if `compositionend` arrives
+first. Keep the immediate guard through the current event turn and cancel
+its timer on restart or disposal. Let fui decide when to publish the draft.
+Restore a pending selection only after the corresponding text reaches the
+textarea. Test a superseding edit before that commit.
+
+### Candidate API for typed DOM references
+
+Use the host directly for a single element. For a widget with several
+cooperating elements, give the component private typed names for its parts.
+The view can mark an element with a name. Only the mounted controller
+receives a resolver. The following sketch uses ScrollArea's root as the
+host and shows two of its four child references.
+
+```scala
+private object Parts {
+  val viewport = ElementRef[dom.html.Div]()
+  val content = ElementRef[dom.html.Div]()
+}
+
+def body(children: Seq[VNode]): VNode =
+  div(ref := Parts.viewport)(
+    div(ref := Parts.content)(children*)
+  )
+
+private class ScrollController(host: dom.html.Div, refs: MountedRefs) {
+  def refresh(): Unit =
+    for {
+      viewport <- refs.get(Parts.viewport)
+      content <- refs.get(Parts.content)
+    } updateBars(host, viewport, content)
+}
+```
+
+`ElementRef[A]` is an immutable identifier with no DOM access. Check the
+element type at binding. Scope `MountedRefs.get[A]` to one controller
+instance and return `Option[A]` for conditional children. Two nested
+ScrollAreas can reuse the same names. Reject duplicate bindings within
+one instance. Neither view construction nor a shared identifier should
+retain a mounted element.
+
+Resolve all parts before controller mount or update. Preserve bindings
+on keyed moves. When a child disappears or is replaced, detach observers
+from the old element and expose the new binding or `None` before the
+retained controller updates. Test this on a local subtree commit as well
+as a root commit. On whole-widget removal, keep final measurements
+available during disposal, then invalidate the resolver and release its
+references.
+
+Check two cases beyond the hook counts. Pair ImageViewer's `showModal()`
+on mount with `close()` on disposal, including a keyed move between them.
+Flipper reads list geometry before child mutations. Compare a retained
+snapshot with a pre-mutation measurement when layout changes between
+commits. Resolving the list after commit alone cannot recover its old
+geometry.
+
 ## Where the current UI spends work
 
 [Runtime.scala][runtime] processes messages sequentially. For every update,
