@@ -26,11 +26,11 @@ import cats.effect.{IO, Resource}
 import cats.effect.unsafe.implicits.global
 import scala.concurrent.duration.DurationInt
 
-class ReactSpec extends AsyncFunSuite {
+private[react] trait ReactMount extends AsyncFunSuite {
   override implicit def executionContext: scala.concurrent.ExecutionContext =
     org.scalajs.macrotaskexecutor.MacrotaskExecutor
 
-  private def mounted(test: (Root, dom.Element) => Unit) = {
+  protected def mounted(test: (Root, dom.Element) => Unit) = {
     Resource.make(IO {
       val globals = js.Dynamic.global.globalThis
       val previousWindow = globals.window
@@ -57,6 +57,9 @@ class ReactSpec extends AsyncFunSuite {
       IO { test(root, container); succeed }
     }.unsafeToFuture()
   }
+}
+
+class ReactSpec extends ReactMount {
   test("FLIP measures keyed moves across commits and cancels interrupted motion") {
     mounted { (root, container) =>
       import marubinotto.components.{Flipped, Flipper}
