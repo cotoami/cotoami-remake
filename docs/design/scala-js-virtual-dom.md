@@ -120,6 +120,93 @@ only the message handler, issuing a second scroll request and removing
 the host. Verify one observer registration, delivery to the latest
 handler, one scroll per request and no events after disposal.
 
+### What may a controller own?
+
+1. **Keep presentation state local.** A controller may retain measurements,
+   layout coordinates, scroll offsets and widget instances across commits.
+   If a value affects application decisions, report it through a typed event
+   and let `update` decide what to store. Controllers cannot schedule renders.
+2. **Give each DOM property one writer.** Document the elements and attributes,
+   class tokens or individual style properties a controller writes. The
+   renderer must preserve them across patches, including changes to other
+   styles or classes on the same element. Avoid whole-attribute replacement
+   on shared elements. Clear obsolete writes when ownership ends on a
+   retained node.
+3. **Allow a final observation during disposal.** While the host is attached,
+   ScrollArea can emit `FinalScrollPosition` synchronously. Bind it to the
+   outgoing Cotonoma ID so SectionTimeline saves the offset for the correct
+   timeline. Queue the message until the runtime step completes. Ignore
+   callbacks from the instance once disposal finishes.
+4. **Separate work that survives DOM replacement.** Keep application
+   transitions in `update`, one-off work in `Cmd` and ongoing subscriptions
+   in `Sub`. Give resources shared by a preview and a command an owner whose
+   lifetime covers both uses.
+
+## Can the current effects migrate?
+
+A static audit of Desktop UI production Scala sources at `ae359254` found
+60 calls to `useEffect` and four to `useLayoutEffect` across 16 files,
+excluding the React bindings and tests. No call site appears to require a
+public general-purpose effect hook. The proposed replacements still need
+behavioral and performance tests. Counts include both hooks. SelectCotonoma
+accounts for three layout effects and ScrollArea for one.
+
+| Component | Calls | Proposed migration |
+| --- | ---: | --- |
+| [BrowserShell][shell] | 14 | Split native resources, application events and DOM geometry as described below. |
+| [EditorCoto][editor] | 10 | Move draft synchronization, IME transitions and delayed publication into fui. |
+| MapLibre | 9 | Own the map instance and synchronize camera, markers, focus and popups after initialization. |
+| [ScrollArea][scroll-area] | 6 | Own scrollbar geometry, listeners, scroll requests and the final offset observation. |
+| MarkdownEditor | 5 | Measure wrapped lines, align the gutter, restore selection and cancel composition timers. |
+| Masonry | 3 | Measure items and apply positions through controller-owned styles. |
+| SplitPane | 3 | Bind drag listeners, apply size requests and report size changes. |
+| SelectCotonoma | 3 | Position the popup on commit, scroll and resize. Reveal the active row. |
+| ModelessDialogFrame | 3 | Measure, center and constrain the panel during drag and viewport changes. |
+| MermaidDiagram | 2 | Observe visibility and render into a dedicated host. Discard stale async results. |
+| ImageViewer | 1 | Recompute image fit when the viewport changes. |
+| ShiftToolButton (`components/package.scala`) | 1 | Monitor Shift while hovered and own the tooltip attribute. |
+| InputFile | 1 | Prevent default document file drops while the input is mounted. |
+| DocumentLayout | 1 | Observe viewport height and pin visibility. Own TOC height and the active class token. |
+| ViewMessages | 1 | Preserve scrolling to the last entry on each committed update. |
+| ModalNodeIcon | 1 | Pair object URL creation and revocation across preview and save. |
+
+### Cases to prove before migration
+
+**Measurement without a local render loop.** Masonry currently feeds measured
+width back through React, then measures item heights and renders the layout
+again. Let the renderer own item identity, order and content. Let the
+controller set column widths, measure the resulting heights and write item
+positions and container height. Check reflow cost and convergence when
+images load or the container resizes. For MarkdownEditor, test fractional
+line heights, wrapping and caret alignment after resizing.
+
+**Delayed initialization.** MapLibre inputs can change before the map exists.
+Retain the latest inputs and synchronize them when the current instance
+becomes ready. Distinguish persistent marker state from one-shot requests
+such as closing popups. Test replacement during initialization and ensure
+late completion cannot mutate the replacement.
+
+**Draft ownership.** EditorCoto uses three effects to track model values,
+three to copy external changes into drafts, two to debounce publication
+and two to clear timers. Prototype model-owned drafts and `Cmd.debounce`
+under React first. Keep caret and selection handling in the input adapter.
+Check typing latency, Japanese IME composition, blur, submit and external
+reset. Reject delayed messages for superseded drafts or previous visits.
+
+**Native WebView lifetime.** In BrowserShell, derive panel visibility in
+`update`, issue navigation and theme changes through `Cmd`, and subscribe
+to browser, scroll and selection events through `Sub`. Have controllers
+report toolbar and slot geometry. Coordinate native attach, resize and
+detach in a dedicated resource owner. Test suppression and reopening while
+listener registration or attachment is pending, including cleanup of late
+registrations.
+
+**Shared object URLs.** ModalNodeIcon creates a URL in `update`, revokes it
+in preview cleanup and also reads it during asynchronous cropping. Test
+replacing or closing the preview during a save. Either give the crop command
+its own scoped URL from the blob or retain the shared URL until both users
+release it.
+
 ## Where the current UI spends work
 
 [Runtime.scala][runtime] processes messages sequentially. For every update,
@@ -232,7 +319,10 @@ and animations exactly once. Queue messages raised during commit until the
 current runtime step completes. Test the trace including dispatch from mount,
 replacement, root teardown and late callbacks from disposed instances.
 
-Use ScrollArea to test measurement and cleanup. For Flipper, retain the
+Use ScrollArea to test measurement and cleanup. Switch timelines and verify
+one final offset for the outgoing ID, with no late scroll events. Patch a
+renderer-owned style on a Masonry item and verify its controller-owned
+position survives. For Flipper, retain the
 previous geometry and measure again after commit. Verify animation during
 rapid prepends. If layout can change between commits, test whether a
 pre-mutation read is necessary. Keep imperative DOM writers such as diagram
