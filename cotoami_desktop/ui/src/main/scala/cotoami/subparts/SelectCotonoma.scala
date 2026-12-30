@@ -2,6 +2,7 @@ package cotoami.subparts
 
 import scala.scalajs.js
 import org.scalajs.dom
+import marubinotto.components.materialSymbol
 import marubinotto.react.*
 import marubinotto.react.Hooks.*
 import marubinotto.react.html.*
@@ -263,7 +264,7 @@ object SelectCotonoma {
           )("×")
         ),
         span(className := "select-arrow", aria - "hidden" := "true")(
-          if (loading) "…" else "▾"
+          if (loading) "…" else materialSymbol("expand_more")
         )
       ),
       span(id := s"$listId-status", className := "select-status", role := "status")(

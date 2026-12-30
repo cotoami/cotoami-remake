@@ -57,8 +57,19 @@
   }
 
   .select-arrow {
-    padding-left: 6px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 36px;
+    margin-right: -6px;
+    font-size: 24px;
+    line-height: 1;
     color: #666;
+
+    .material-symbols {
+      font-size: 24px;
+      font-variation-settings: 'wght' 600;
+    }
   }
 
   .select-status {
