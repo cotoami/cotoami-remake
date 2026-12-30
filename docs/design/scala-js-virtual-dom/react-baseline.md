@@ -1,8 +1,8 @@
 # Original React baseline
 
 **In progress.** The first release run covers a subset of the
-[WebView checks](webview-checks.md). Japanese composition and performance
-measurements are pending. Keep later renderer results separate.
+[WebView checks](webview-checks.md). See the [Step 1 record](step1.md) for release
+measurements and outstanding checks. Keep later renderer results separate.
 
 ## Run details
 
@@ -90,20 +90,30 @@ appearing on screen. For J6 distinguish draft publication from saving.
 | J4 | First-page fetches during and after conversion | | NOT TESTED | |
 | J6 | Draft sync during and after conversion | | NOT TESTED | |
 
+## R2 follow-up
+
+On Dec 31 JST, the instrumented release at `c0a4f673` used the same
+system and window as R1. These additional checks ran outside the timed
+replay on writable copies. R1 above remains the original observation.
+
+- E1, Repost on 0997. Clicking a candidate with Station 2 entered
+  staged Station 23. Backspace cleared it. Enter staged Station 24
+  after an exact search and Delete cleared it. Both clears disabled
+  submission. Clicking the new Step1 New option staged it. Two presses
+  of Escape with the menu collapsed left the dialog open. The close
+  button dismissed it. No repost was submitted and SQLite found no new
+  Coto with that name. Outside dismissal and Browser remain unverified.
+- D4, partial. Expanding and folding the side pane retained the edited
+  Post 1000 in the accessibility tree. This does not check scroll offsets.
+- Japanese input. With Timeline search focused, individual key presses
+  for nihongo produced Latin text on both sides of a Control-Space
+  toggle. Space inserted a space. The system listed Japanese Romaji
+  input, but automation did not produce a candidate session. Pasting
+  日本語 matched Post 0094 and clearing restored the new probe above
+  Post 1000. J1–J7 remain unverified.
+
 ## Release performance
 
-Follow the [experiment plan](../scala-js-virtual-dom.md#experiments-and-decision-criteria).
-Set budgets before comparing builds. Record the fixed 1,000-Coto dataset,
-warm-up, trial count, start and end markers, missed-frame definition and
-profiling tools. Report initial load separately. Label paint estimates and
-unavailable metrics explicitly. A dash means no measurement.
-
-| Interaction | Budget (p95 ms) | Median ms | p95 ms | Missed frames | Article renders | Allocations / GC | Trace |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Initial load | — | — | — | — | — | — | — |
-| Prepend one | — | — | — | — | — | — | — |
-| Edit one | — | — | — | — | — | — | — |
-| Change selection | — | — | — | — | — | — | — |
-| Continuous typing | — | — | — | — | — | — | — |
-| Open modal | — | — | — | — | — | — | — |
-| Close modal | — | — | — | — | — | — | — |
+See the [Step 1 measurements](step1.md#react-release-run) for P1–P9
+and [per-set results](step1-results.csv) for the automated subset.
+The [protocol](performance-checks.md) defines the budgets and endpoints.

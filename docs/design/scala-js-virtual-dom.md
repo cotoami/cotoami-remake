@@ -682,6 +682,8 @@ and use the [IME trace script](scala-js-virtual-dom/ime-trace.js) for
 development diagnostics. Use the [performance checks and interaction budgets](scala-js-virtual-dom/performance-checks.md)
 to measure each release build. Record the environment, observations and release
 measurements in the [React baseline](scala-js-virtual-dom/react-baseline.md).
+See the [Step 1 record](scala-js-virtual-dom/step1.md) for the results,
+remaining checks and recommended React experiments.
 
 ### 2. Test improvements under React
 
