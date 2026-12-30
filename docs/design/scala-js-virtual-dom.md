@@ -277,12 +277,81 @@ test three cases before adding any renderer API.
 Start with browser behavior where it preserves the interaction. For
 structural changes, prototype a small model and pure transitions composed
 into the enclosing fui model. Compare the caller code, instance keys,
-cleanup, transition tests and render cost. If callers must maintain a
-registry of widget instances, evaluate whether a restricted per-instance
-model would simplify that code. Any proposal must explain state lifetime,
-message routing and invalidation of skipped views within the existing
-runtime. The prototype adds no generic state hook, independent queue,
-component effect system or controller-triggered render.
+cleanup, transition tests and render cost against the following candidate.
+
+### Candidate API for local UI state
+
+Consider a `localState` VNode for presentation choices that belong to one
+mounted instance and can disappear with it. Keep decisions shared across
+widgets or driving application effects in the fui model. Even a complex
+gesture can stay local if its only consequence is how the widget appears.
+
+```scala
+def localState[S](initial: => S)(
+    view: (S, (S => S) => Unit) => VNode
+): VNode
+
+localState(false) { (opened, update) =>
+  button(onClick := (_ => update(!_)))(
+    if (opened) "Close" else "Open"
+  )
+}
+```
+
+Group related values in one immutable case class so a single transition
+can change several fields. For example, expanding a diagram could also
+switch back to the preview.
+
+```scala
+case class DiagramUi(showCode: Boolean = false, expanded: Boolean = false)
+
+localState(DiagramUi()) { (state, update) =>
+  div()(
+    button(onClick := (_ => update(s => s.copy(showCode = !s.showCode))))(
+      if (state.showCode) "Diagram" else "Source"
+    ),
+    button(onClick := (_ => update(_.copy(showCode = false, expanded = true))))(
+      "Expand"
+    ),
+    diagramContent(state.showCode, state.expanded)
+  )
+}
+```
+
+Evaluate the pure initializer once per mount. Store the value on the
+mounted node and apply each pure transition to its latest state. A parent
+render supplies a fresh view closure without resetting the value. Separate
+or nested nodes can have independent lifetimes, including in conditional
+branches. Preserve state on keyed moves and reset it on replacement.
+Define a stable node kind that distinguishes incompatible state types at
+the same position. Scala type erasure makes the bare signature above
+insufficient to guarantee safe reuse.
+
+Provide no local effect watchers, `Cmd` or `Sub`. A callback can still
+capture `update` in Scala.js. Review uses for application work such as
+fetching data into widget state, even when the updater itself is pure.
+
+### How would local updates cooperate with the fui Runtime?
+
+[Runtime][runtime] currently serializes application messages through a
+`Queue[IO, Msg]`. One option to test is an internal queue entry for either
+an application message or a transition addressed to a mounted instance.
+This keeps one update loop. A local step would rebuild and commit only
+the affected subtree, including its controller lifecycle, without running
+application commands or reconciling subscriptions. The public `Msg` type
+would stay unchanged. Resolve these questions before adopting the API.
+
+- **Ordering.** When one handler calls both `update` and `dispatch`, can
+  the enqueue path preserve call order? Test both orders and two rapid
+  toggles. Defer events raised during commit until the current step ends.
+- **Identity.** If a parent moves or replaces a child before its transition
+  runs, target the original mount. Use current inputs after a move. Drop
+  work for disposed instances even when a new instance reuses the key.
+- **Skipped views.** Can a local update reach a child beneath a memoized
+  parent? Verify the next root patch sees the updated subtree and preserves
+  its state without rebuilding unrelated siblings.
+- **Shutdown and errors.** Test pending updates during root teardown and
+  route failed transitions or commits through runtime error handling.
 
 ## Where the current UI spends work
 
