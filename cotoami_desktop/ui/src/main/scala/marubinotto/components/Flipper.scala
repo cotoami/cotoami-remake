@@ -70,8 +70,8 @@ private class FlipList(initial: ListProps) extends ListComponent(initial) {
     Option.when(previous.flipKey != props.flipKey)(animator.measure(list))
 
   def componentDidUpdate(
-      previous: ListProps,
-      state: js.Any,
+      @scala.annotation.unused previous: ListProps,
+      @scala.annotation.unused state: js.Any,
       snapshot: Option[ListAnimator.Layout]
   ): Unit = snapshot.foreach(animator.play(list, _))
 

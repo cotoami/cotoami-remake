@@ -86,7 +86,7 @@ object ModelessDialogFrame {
                 )
             if (measured.width > 0.0 && measured.height > 0.0) measured
             else viewport
-          case _ => viewportBounds
+          case null => viewportBounds
         }
       case _ => viewportBounds
     }

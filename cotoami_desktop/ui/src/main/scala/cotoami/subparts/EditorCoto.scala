@@ -3,7 +3,6 @@ package cotoami.subparts
 import marubinotto.fui.toCmd
 
 import scala.util.chaining._
-import scala.scalajs.js
 import org.scalajs.dom
 import com.softwaremill.quicklens._
 
