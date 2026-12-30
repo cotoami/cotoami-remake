@@ -37,24 +37,3 @@ $ yarn run build
         * `rm -rf ~/.bloop`
         * `ps ax | grep bloop` and `kill -KILL <bloop-pid>`
     3. Open vscode
-
-## Scalafui sources and tests
-
-`src/main/scala/marubinotto/{fui,router,react}` and their tests are vendored from
-[scalafui](https://github.com/marubinotto/scalafui), commit
-`3fb578bb967f32e16ea63e35f06eac8f592cb9a1`.
-These packages must be synchronized together, including their tests.
-The source files are kept unchanged from upstream; application compatibility
-code lives outside those packages. Feature APIs are included but the application
-continues to use `Program`.
-
-Install the JavaScript dependencies with `yarn`, then run `sbt test`.
-The upstream browser/runtime tests use jsdom and run serially because they
-install temporary browser globals.
-
-
-The UI uses `marubinotto.react` with React / React DOM 19.3.1. External component
-props derive `PropsEncoder`; omitted optional props and explicit null are
-separate values. See the Scalafui README for the facade API and interop rules.
-Development changes reload the page and reset application state; Fast Refresh
-is not part of this migration.

@@ -1,9 +1,10 @@
 # Removing Feature from marubinotto.fui
 
-**Status** — Proposal. Cotoami uses [Program][program] directly. The Feature
-API is still present in the framework.
+**Status** — Implemented in Cotoami’s vendored copy of scalafui. Cotoami
+uses [Program][program] directly. The discussion below describes the API
+before its removal.
 
-Remove [Feature][feature], [FeatureSlots][slots] and [FeatureProgram][adapter].
+We removed [Feature][feature], [FeatureSlots][slots] and [FeatureProgram][adapter].
 Keep the execution model in the framework and let each application decide
 how to divide its code into modules.
 
@@ -219,24 +220,20 @@ Extract shared helpers if several callers need the same guarantees.
 
 ## Scope of the change
 
-Keep `Program`, `Runtime`, `Browser`, `Cmd`, `Sub` and `RuntimeError`.
-Remove the Feature composition API and its dedicated tests. Remove
-`Transition` with it unless a caller needs its composition semantics
-independently of child outputs.
-
-Cotoami has no production Feature bindings to migrate. Removing the API
-now would also simplify the [virtual DOM proposal][vdom], which currently
-includes the Feature view interfaces in the renderer migration. If this
-proposal is accepted, update that plan to cover the remaining interfaces.
+We kept `Program`, `Runtime`, `Browser`, `Cmd`, `Sub` and `RuntimeError`
+unchanged. We removed the Feature composition API and its dedicated tests,
+including `Transition`, which had no independent callers. Cotoami had no
+production bindings to migrate. The [virtual DOM proposal][vdom] now
+covers the remaining interfaces.
 
 Revisit framework support when multiple real callers share enough state,
 message routing and lifetime rules that a common abstraction would make
 their behavior easier to follow.
 
 [program]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/Program.scala
-[feature]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/Feature.scala
-[slots]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/FeatureSlots.scala
-[adapter]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/FeatureProgram.scala
+[feature]: https://github.com/cotoami/cotoami-remake/blob/21c57e297d376f281cff623862024d1c16ca4349/cotoami_desktop/ui/src/main/scala/marubinotto/fui/Feature.scala
+[slots]: https://github.com/cotoami/cotoami-remake/blob/21c57e297d376f281cff623862024d1c16ca4349/cotoami_desktop/ui/src/main/scala/marubinotto/fui/FeatureSlots.scala
+[adapter]: https://github.com/cotoami/cotoami-remake/blob/21c57e297d376f281cff623862024d1c16ca4349/cotoami_desktop/ui/src/main/scala/marubinotto/fui/FeatureProgram.scala
 [app-main]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/AppMain.scala
 [vdom]: scala-js-virtual-dom.md
 [elm-structure]: https://guide.elm-lang.org/webapps/structure.html

@@ -23,7 +23,7 @@ implementation.
 | Functional components, children, fragments | Compose views, including zero or many siblings without extra markup | Scala functions and VNode groups |
 | Element types and keys | Keep the right DOM and resources on reorder, reset them for a new instance | Renderer |
 | Synthetic events and controlled inputs | Deliver edits once, preserve native focus, selection and composition | Typed native listeners and a tested form adapter |
-| `useState` | Remember a menu selection, draft or open viewer across renders | Parent model or a child feature with messages |
+| `useState` | Remember a menu selection, draft or open viewer across renders | Application model and messages |
 | Context and `useCallback` | Supply current labels, pane data and event targets | Explicit arguments, stable addresses and dispatch |
 | Refs and layout effects | Measure committed nodes, manage focus and release browser resources | Element-bound controllers |
 | Other effects | Run work for a transition or maintain a stream | `Cmd` and `Sub` for work independent of DOM lifetime, controllers otherwise |
@@ -204,11 +204,11 @@ in measurements. Removing the host adapter should restore the React path.
 
 If the decision criteria below are met, parameterize the view result and
 inject a renderer at the browser root upstream. Preserve the existing React
-entry point during migration. Cover Program, Runtime, FeatureProgram,
-[Feature][feature] and [FeatureSlots][slots], which currently reference
-`ReactNode`. Preserve the slot's view ID and generation as a keyed group.
-Reopening the same child must reset DOM resources and reject stale events.
-Cotoami currently uses Program, so adopting Feature is optional.
+entry point during migration. Cover `Program` and `Runtime`, which currently
+reference `ReactNode`. When reopening an editor for the same Coto, use a
+fresh visit ID as its key to reset DOM resources. Check the visit ID in
+the application update to reject stale responses as described in the
+[Feature removal decision](removing-fui-feature.md).
 
 Test the synchronous order explicitly. Store the model, build the view,
 commit DOM and controllers, run commands, reconcile subscriptions, then
@@ -267,5 +267,3 @@ microbenchmark alone cannot justify a full migration.
 [editor]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/EditorCoto.scala
 [shell]: ../../cotoami_desktop/ui/src/main/scala/cotoami/browser/BrowserShell.scala
 [ui]: ../../cotoami_desktop/ui/README.md#scalafui-sources-and-tests
-[feature]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/Feature.scala
-[slots]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/FeatureSlots.scala
