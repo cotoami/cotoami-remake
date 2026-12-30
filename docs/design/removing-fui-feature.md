@@ -28,6 +28,31 @@ should also determine where we define state, messages and updates.
 For an interaction like selection, imposing a common boundary makes it
 harder to see which changes belong together.
 
+## When does a separate model earn its place?
+
+The [Elm Guide on application structure][elm-structure] warns that
+“Thinking in terms of components encourages you to create modules based
+on the visual design of your application.” The same chapter recommends
+giving each page its own model and update function. These recommendations
+fit together. A page can have its own rules for loading, editing and
+discarding data. The presence of a sidebar alone tells us very little
+about which rules it owns.
+
+Even within a component tree, state ownership can change with a single
+requirement. In [React's accordion example][react-sharing], each panel
+can initially decide whether it is open. Once opening one panel must
+close the other, the accordion owns a single active index. The panels
+remain useful as views. Their layout has stayed the same while the rule
+governing their state has changed.
+
+Apply that test to Cotoami. If the graph and timeline must agree on the
+selected Coto, store the ID once and let both views read it. If the graph
+also supports previewing a different Coto on hover, give the preview its
+own state. Clearing the preview should leave the selection intact. That
+is a useful transition to test even if the graph is never reused. A local
+type and a few functions can express the rule without committing the
+graph to the full Feature interface.
+
 ## What does Feature cost?
 
 A Feature runs within the application's update loop. It gives a child
@@ -59,6 +84,43 @@ may require changes to a context type and its projection, or to an output
 type and its handler. Much of that work exists to preserve the option of
 using the view in another application. We should have a concrete use for
 that option before paying for it.
+
+## Does the parent make a decision?
+
+In an [Elm discussion of nested update loops][nested-tea], neurodynamic
+describes two common destinations for a child message, “just one level
+or to the very top update function.” A list decides how to delete an
+item, while a central error reporter may need to hear from any depth.
+The distinction gives us a way to evaluate each `Out` handler.
+
+Suppose an editor reports that the user requested a close. One host can
+discard a temporary draft immediately. Another must ask for confirmation
+if the draft has changed. Here the output names an intention and leaves
+a real decision to the host. It also lets us test the editor without
+knowing either host's policy. For an error that every intermediate owner
+simply forwards unchanged, each layer adds another place to update when
+the error type changes. An application message can reach the error
+handler directly.
+
+This distinction also matters when tracing effects. In [Feature.scala][feature],
+the binding installs the child's new model, maps its command into the
+parent's message type and folds the outputs through `onOutput` in order.
+Each handler sees the preceding state changes and can add commands.
+The [runtime][runtime] still executes the commands. The binding does
+not wait for a child's command to finish before handling its outputs.
+
+For example, if an editor requests a save and emits a close request in
+the same transition, the host can close it before the save succeeds.
+If closing depends on success, handle the save result explicitly. Test
+that a failed save leaves the draft available and that a successful save
+closes the intended editor. A child-only test that checks for a save
+command cannot establish either property.
+
+For AI-assisted changes, use the same review question. Ask which handler
+decides to save, which decides to close and which test covers their
+interaction. If the answers require tracing several forwarding layers,
+consider moving the decision into one application transition. This is a
+review heuristic. Its impact on AI-assisted development remains unmeasured.
 
 ## How much should stay local?
 
@@ -125,3 +187,7 @@ their behavior easier to follow.
 [adapter]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/FeatureProgram.scala
 [app-main]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/AppMain.scala
 [vdom]: scala-js-virtual-dom.md
+[elm-structure]: https://guide.elm-lang.org/webapps/structure.html
+[react-sharing]: https://react.dev/learn/sharing-state-between-components
+[nested-tea]: https://discourse.elm-lang.org/t/commands-and-messages-from-to-child-models/7665/4
+[runtime]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/Runtime.scala
