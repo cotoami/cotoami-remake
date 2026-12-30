@@ -24,7 +24,8 @@ implementation.
 | Element types and keys | Keep the right DOM and resources on reorder, reset them for a new instance | Renderer |
 | Synthetic events and controlled inputs | Deliver edits once, preserve native focus, selection and composition | Typed native listeners and a tested form adapter |
 | `useState` | Preserve interaction state across renders | Model and messages for application decisions, browser or controller for presentation, [open question](#who-owns-component-specific-ui-state) for widget state that changes view structure |
-| Context and `useCallback` | Supply current labels, pane data and event targets | Explicit arguments, stable addresses and dispatch |
+| Context | Supply current labels and pane data | Explicit arguments |
+| `useCallback` | Deliver events to current handlers and reliably unregister listeners | [Renderer and controller bindings](#who-owns-event-listeners) |
 | Refs and layout effects | Measure committed nodes, manage focus and release browser resources | Element-bound controllers |
 | Other effects | Run work for a transition or maintain a stream | `Cmd` and `Sub` for work independent of DOM lifetime, controllers otherwise |
 
@@ -499,6 +500,63 @@ Flipper reads list geometry before child mutations. Compare a retained
 snapshot with a pre-mutation measurement when layout changes between
 commits. Resolving the list after commit alone cannot recover its old
 geometry.
+
+## Who owns event listeners?
+
+A static audit at `f279d1db` found eight `useCallback` calls and no
+`useMemo` calls in Desktop UI production Scala sources, excluding React
+bindings and tests. Five callbacks serve native listeners and three feed
+event attributes. None serve solely to skip child renders.
+
+| Component | Native listeners | View event attributes |
+| --- | --- | --- |
+| SplitPane | Document `onMouseMove` and `onMouseUp` | `onMouseDownOnSeparator` |
+| [ScrollArea][scroll-area] | Viewport `onScroll` | None |
+| ModelessDialogFrame | Document `onMouseMove` and `onMouseUp` | `startDragging` and `startResizing` |
+
+Two dependency mismatches suggest regression tests. SplitPane registers
+document listeners when `vertical` or `reverse` changes. Changing only
+`onResizing`, `onPrimarySizeChanged` or `onResizeEnd` can leave an older
+handler installed. ModelessDialogFrame's `startResizing` captures
+`onFocus` but omits it from its dependencies. These are risks identified
+by inspection. Neither failure has been reproduced in the WebView.
+
+Keep ordinary Scala functions in views. Omit a public `useCallback` API
+and callback dependency arrays. Separate the identity of the registered
+JavaScript function from the handler that should receive the next event.
+
+**Renderer.** Own one binding per mounted event attribute. For example,
+the renderer could keep the following object across patches.
+
+```scala
+private final class EventBinding[E <: dom.Event](initial: E => Unit) {
+  private var handler = initial
+  val listener: js.Function1[E, Unit] = event => handler(event)
+  def update(next: E => Unit): Unit = handler = next
+}
+```
+
+Register `listener` when the attribute appears. Update `handler` on both
+root and `localState` commits. Preserve the binding on keyed moves. Remove
+the listener when the attribute disappears or the element is disposed.
+Rebind if the target, event type or registration options change. Keep
+the exact JS function and original capture flag for removal. Converting
+a Scala function to JS twice can produce distinct references.
+
+**Controller.** Own listeners installed for a widget's DOM interactions,
+including document drag listeners. Keep a stable JS listener per
+registration and read current typed inputs and private gesture state at
+event time. For example, changing ScrollArea's threshold or notification
+handler should update the next scroll calculation without resubscribing.
+Detach from the old viewport on replacement and release remaining
+registrations on disposal.
+
+Test each owner by changing only the callback and firing one event.
+Assert one delivery to the new handler, none to the old one and no extra
+registration. Repeat across a keyed move and check for silence on the
+old target after replacement or removal. Include a drag spanning a commit.
+A skipped view cannot supply a fresh closure, so include captured values
+in the reuse decision or route events through a stable address.
 
 ## Where the current UI spends work
 
