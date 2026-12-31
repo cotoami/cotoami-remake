@@ -74,8 +74,26 @@ class FooterReadinessSpec extends ReactMount {
       }).as(succeed).unsafeToFuture()
   }
 
+  test("production host balances StrictMode setup, update and remount") {
+    mounted { (root, container) =>
+      def show(value: String): Unit = Flush(() => root.render(
+        ReactNode.fromJs(RawReact.createElement(RawReact.StrictMode, null,
+          ReactNode.toJs(VDomHost("path", vdom.VNode.Text(value)))))
+      ))
+      show("first")
+      val slot = container.firstElementChild
+      show("second")
+      assert(container.firstElementChild eq slot)
+      assert(slot.childNodes.length == 1 && slot.textContent == "second")
+      Flush(() => root.render(ReactNode.empty))
+      assert(slot.childNodes.length == 0)
+      show("again")
+      assert(container.textContent == "again")
+    }
+  }
+
   for (phase <- Seq("mount", "update", "dispose")) test(s"host reuse after $phase failure") {
-    mounted { (_, host) =>
+    mounted { (react, host) =>
       import vdom.Controller
       var live = 0
       var late: Unit => Unit = _ => ()
@@ -88,21 +106,21 @@ class FooterReadinessSpec extends ReactMount {
           def dispose(): Unit = { live -= 1; fail("dispose") }
         }
       }
-      val root = vdom.Root(host)
-      def show(s: String): Unit = root.render(v.div(v.className := "path",
-        kind.bind(s)(_ => fail("stale")))(s))
-      intercept[RuntimeException] {
+      def show(s: String): Unit = Act(() => react.render(VDomHost("path", v.div(v.className := "path",
+        kind.bind(s)(_ => fail("stale")))(s))))
+      val globals = js.Dynamic.global.globalThis
+      val previous = globals.IS_REACT_ACT_ENVIRONMENT
+      globals.IS_REACT_ACT_ENVIRONMENT = true
+      val error = try intercept[Throwable] {
         show("a")
         show("b")
-        root.unmount()
-      }
-      root.unmount()
+        Act(() => react.render(ReactNode.empty))
+      } finally globals.IS_REACT_ACT_ENVIRONMENT = previous
+      assert(error.toString.contains(phase))
       late(())
       assert(live == 0 && host.childNodes.length == 0)
-      val next = vdom.Root(host)
-      next.render(v.div()("again"))
+      Flush(() => react.render(VDomHost("path", vdom.VNode.Text("again"))))
       assert(host.textContent == "again")
-      next.unmount()
     }
   }
 }
