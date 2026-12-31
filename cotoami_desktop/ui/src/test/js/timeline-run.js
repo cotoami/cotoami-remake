@@ -142,9 +142,13 @@
           out.push([lane,'viewer',fit,returned,port.live()])
           continue
         }
+        const extra = ['unrelated','append','remove','reverse','locale','permission']
+        const ops = ['select','clear','same','edit','swap','theme','prepend']
+        if(mode==='profile'){ ops.splice(1,0,'add','second'); ops.push(...extra) }
+        if(mode==='extended') ops.splice(0,ops.length,'select','add','second','clear',...extra)
         for(let i=-warm;i<trials;i++){
-          for(const op of ['select','clear','same','edit','swap','theme','prepend']){
-            if(!['select','clear','same','edit'].includes(op)) port.show('base',true)
+          for(const op of ops){
+            if(!['select','add','second','clear','same','edit'].includes(op)) port.show('base',true)
             stage=lane+' '+op+' '+i
             work={}
             articles=parses=0
@@ -153,10 +157,15 @@
             const built=port.show(op,true)
             const end=performance.now()
             const mutations=observer.takeRecords().length
-            check(first.classList.contains('selected')===(op==='select'),'membership')
-            check(all('.new-ito').length===(op==='select'?n-1:0),'other controls')
+            const selected = op==='add'?2:['select','second'].includes(op)?1:0
+            check(first.classList.contains('selected')===['select','add'].includes(op),'membership')
+            check(all('article.selected').length===selected,'count')
+            check(all('.new-ito').length===(selected?n-selected:0),'other controls')
             check(first.querySelector('.body').textContent.includes(op==='edit'?'Edited':'Post 0'),'content')
-            check(all('article')[op==='prepend'?1:0]===first,'identity')
+            check(all('article')[op==='prepend'?1:op==='reverse'?n-1:0]===first,'identity')
+            if(op==='permission') check(!q('.edit-coto'),'privileges')
+            if(op==='locale') check(q('.select-check-box').dataset.tooltip==='選択','locale')
+            if(op==='append'||op==='remove') check(all('article').length===n+(op==='append'?20:-1),'length')
             out.push([lane,op,i,start,built,end,articles,parses,mutations,...(mode==='profile'?[{...work}]:[])])
           }
           port.show('base',true)

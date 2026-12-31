@@ -1,3 +1,4 @@
+import {gunzipSync} from 'node:zlib'
 import {readdirSync,readFileSync} from 'node:fs'
 const directory=process.argv[2] || 'target/sets'
 const mode=process.argv[3] || 'warm'
@@ -9,8 +10,9 @@ function stats(values){
     values[Math.ceil(.95*n)-1],values[n-1]].map(x=>Number(x.toFixed(2)))
 }
 for(const file of readdirSync(directory).sort()){
-  if(!file.endsWith('.log')) continue
-  const text=readFileSync(directory+'/'+file,'utf8')
+  if(!/\.log(\.gz)?$/.test(file)) continue
+  const bytes=readFileSync(directory+'/'+file)
+  const text=(file.endsWith('.gz')?gunzipSync(bytes):bytes).toString()
   const line=text.split('\n').find(s=>s.startsWith('events='))
   if(!line) throw Error('failed run: '+file)
   const [meta,...data]=JSON.parse(line.slice(7))
@@ -25,8 +27,10 @@ for(const file of readdirSync(directory).sort()){
     if(!groups.has(key)) groups.set(key,[])
     groups.get(key).push([end-start,built-start,end-built])
   }
+  const legacy=mode==='normal'?8:({20:100,200:8,1000:2})[meta[1]]
+  const expected=process.argv[4]==='step8'?(meta[1]===1000?2:100):legacy
   for(const [key,rows] of groups){
-    if(rows.length!==(mode==='normal'?8:({20:100,200:8,1000:2})[meta[1]])) throw Error(file+' incomplete '+key)
+    if(rows.length!==expected) throw Error(file+' incomplete '+key)
     const [total,build,delivery]=[0,1,2].map(j=>stats(rows.map(r=>r[j])))
     console.log(['"'+file+'"',key,rows.length,...total,build[0],delivery[0],0,'NA'].join(','))
   }

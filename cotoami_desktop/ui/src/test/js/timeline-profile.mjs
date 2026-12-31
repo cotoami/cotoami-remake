@@ -12,6 +12,7 @@ function instrument(path, hooks){
   writeFileSync(dir+'/'+path.split('/').pop()+'.scala',source)
 }
 instrument('main/scala/marubinotto/vdom/Root',{
+  candidate:'items.indices.foreach { i =>',
   render:'def render(node: VNode): Unit = commit {',
   patch:'def patch(m: Mounted, node: VNode): Unit = {',
   mount:'def mount(parent: dom.Node, node: VNode, before: dom.Node): Mounted = {',
@@ -25,6 +26,7 @@ instrument('main/scala/cotoami/subparts/SectionTimeline',{
   reactBody:'FunctionalComponent.memo[Row](_.sameContent(_)) { row =>'
 })
 instrument('test/scala/cotoami/subparts/TimelineSlice',{
+  resolved:'resolved.map { row =>',
   body:'def body(row: SectionTimeline.Row): VNode = {',
   lookup:'(build: => VNode): VNode = {'
 })

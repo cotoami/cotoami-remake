@@ -12,6 +12,14 @@ private[subparts] final class TimelineSlice(experiment: String = "eager") {
   val markdown = TimelineMarkdown(queue)
   private val disclosure = Local.Kind[Boolean]()
 
+  private val mountedBody = Memo.Kind[SectionTimeline.Row](_.sameContent(_))(body)
+  private val mountedArticle = Memo.Kind[SectionTimeline.Row](_.reusable(_)) { row =>
+    view(row, if (experiment == "nested") mountedBody(row) else body(row))
+  }
+  private val projected = Memo.Kind[SectionTimeline.Row](TimelineProjection.equal) { row =>
+    view(row, mountedBody(row))
+  }
+
   // Test-only construction experiment. A slice belongs to one synchronous
   // root lifetime. Never publish this cache across speculative React renders.
   private case class Entry(row: SectionTimeline.Row, node: VNode)
@@ -32,6 +40,9 @@ private[subparts] final class TimelineSlice(experiment: String = "eager") {
             entry.node
           }
           experiment match {
+            case "inner" => view(row, mountedBody(row))
+            case "outer" | "nested" => mountedArticle(row)
+            case "project" => projected(TimelineProjection.project(row))
             case "row" => reuse(_.reusable(_))(view(row, body(row)))
             case "body" => view(row, reuse(_.sameContent(_))(body(row)))
             case _ => view(row, body(row))
@@ -141,8 +152,9 @@ private[subparts] final class TimelineSlice(experiment: String = "eager") {
     val c = row.coto
     val ctx = row.context
     val send = row.dispatch
+    val dark = ctx.uiState.getOrElse(UiState()).isDarkMode
     def text = section(className := "text-content")(
-      markdown(c.content.getOrElse(""), ctx.uiState.getOrElse(UiState()).isDarkMode,
+      markdown(c.content.getOrElse(""), dark,
         url => send(PaneStock.Msg.OpenBrowser(url))))
     c.summary match {
       case None => text

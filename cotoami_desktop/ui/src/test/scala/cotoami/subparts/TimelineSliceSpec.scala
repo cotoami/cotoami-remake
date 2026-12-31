@@ -9,7 +9,9 @@ import org.scalajs.dom
 class TimelineSliceSpec extends MountedContent {
   import TimelineReplay.*
 
-  for (lane <- Seq("react", "host", "direct", "host-row", "direct-row", "host-body", "direct-body")) {
+  for (lane <- Seq("react", "host", "direct", "host-row", "direct-row", "host-body", "direct-body",
+      "react-project", "host-inner", "direct-inner", "host-outer", "direct-outer",
+      "host-nested", "direct-nested", "host-project", "direct-project")) {
     test(s"$lane: real repository delivery, focus, controls and content") {
       mounted { (root, host, _) =>
         val slice = TimelineSlice(lane.split("-").last)
@@ -39,7 +41,7 @@ class TimelineSliceSpec extends MountedContent {
         val base = Frame(m, posts.map(_.id), send)
         def show(f: Frame): Unit = direct match {
           case Some(d) => d.render(slice(f))
-          case None => Sync(() => root.render(if (lane.startsWith("host")) react.Bridge(slice(f)) else f.control))
+          case None => Sync(() => root.render(if (lane.startsWith("host")) react.Bridge(slice(f)) else f.render(lane == "react-project")))
         }
         def q(s: String) = host.querySelector(s).asInstanceOf[dom.HTMLElement]
         def count(s: String) = host.querySelectorAll(s).length
@@ -153,7 +155,7 @@ class TimelineSliceSpec extends MountedContent {
         val frame = Frame(ready, posts.map(_.id), _ => ())
         def show(f: Frame, key: String = "list"): Unit = direct match {
           case Some(d) => d.render(slice(f))
-          case None => Sync(() => root.render(if (lane.startsWith("host")) react.Bridge(slice(f)).withKey(key) else f.control))
+          case None => Sync(() => root.render(if (lane.startsWith("host")) react.Bridge(slice(f)).withKey(key) else f.render(lane == "react-project")))
         }
         def q(s: String) = host.querySelector(s).asInstanceOf[dom.HTMLElement]
         def toggle(): Unit = Sync(() => q(".content-toggle").click())
@@ -193,19 +195,22 @@ class TimelineSliceSpec extends MountedContent {
     }
   }
 
-  test("seed 701: independent roots agree after each repository and local delivery") {
+  for (seed <- Seq(701, 811, 997)) test(s"seed $seed: independent roots agree after each repository and local delivery") {
     mounted { (_, host, _) =>
-      val random = new scala.util.Random(701)
+      val random = new scala.util.Random(seed)
       val posts = Vector.tabulate(5)(i => post(i).copy(summary = Option.when(i == 0)("Fold")))
       val m = model(posts)
-      val lanes = Vector("eager", "row", "body").map { variant =>
+      val lanes = Vector("eager", "row", "body", "inner", "outer", "nested", "project").map { variant =>
         val el = dom.document.createElement("div")
         host.appendChild(el)
         (el, vdom.Root(el), TimelineSlice(variant))
       }
-      var frame = Frame(m, posts.map(_.id), _ => ())
+      var delivered = Vector.empty[Int]
+      var generation = -1
+      def destination(id: Int): Into[Msg] => Unit = _ => delivered :+= id
+      var frame = Frame(m, posts.map(_.id), destination(generation))
       def compare(): Unit = {
-        val output = lanes.map(_._1.innerHTML)
+        val output = lanes.map(_._1.innerHTML.replace("<!--[-->", "").replace("<!--]-->", ""))
         assert(output.distinct.length == 1)
       }
       try {
@@ -213,7 +218,7 @@ class TimelineSliceSpec extends MountedContent {
           val repo = frame.model.repo
           val items = repo.cotos
           val id = posts(random.nextInt(posts.length)).id
-          val next = random.nextInt(5) match {
+          val next = random.nextInt(6) match {
             case 0 => frame.copy(ids = random.shuffle(frame.ids))
             case 1 => frame.copy(model = frame.model.copy(repo = repo.copy(
               cotos = items.copy(selectedIds = Vector(id)))))
@@ -223,11 +228,19 @@ class TimelineSliceSpec extends MountedContent {
                 cotos = items.copy(map = (items.map - id).updated(id, edited)))))
             case 3 => frame.copy(model = frame.model.copy(repo = repo.copy(
               cotos = items.put(post(100 + step)))))
+            case 4 =>
+              generation = step
+              frame.copy(send = destination(step))
             case _ => frame
           }
           frame = next
           lanes.foreach { (_, root, slice) => root.render(slice(frame)) }
           compare()
+          delivered = Vector.empty
+          lanes.foreach { (el, _, _) =>
+            el.querySelector(".select-check-box").asInstanceOf[dom.HTMLElement].click()
+          }
+          assert(delivered == Vector.fill(lanes.size)(generation))
           if (step % 7 == 0) {
             lanes.foreach { (el, _, slice) =>
               el.querySelector(".content-toggle").asInstanceOf[dom.HTMLElement].click()
@@ -244,7 +257,30 @@ class TimelineSliceSpec extends MountedContent {
     }
   }
 
-  test("a queued or late diagram result cannot overwrite a new theme or visit") {
+  test("projection retains each independent invalidation and drops unrelated records") {
+    mounted { (_, _, _) =>
+      val c = post(0)
+      val m = model(Vector(c))
+      val r = m.repo
+      val base = Frame(m, Vector(c.id), _ => ())
+      def project(f: Frame) = TimelineProjection.project(f.rows.head._2.get)
+      val first = project(base)
+      def equal(f: Frame) = TimelineProjection.equal(first, project(f))
+      assert(equal(base.copy(model = m.copy(repo = r.copy(cotos = r.cotos.put(post(1)))))))
+      assert(!equal(base.copy(today = day.plusDays(1))))
+      assert(!equal(base.copy(model = m.copy(time = m.time.setZoneOffsetInSeconds(3600)))))
+      assert(!equal(base.copy(model = m.copy(resourceDir = Some("fixture")))))
+      assert(!equal(base.copy(model = m.copy(databaseFolder = Some("fixture")))))
+      assert(!equal(base.copy(model = m.copy(repo = r.copy(deleting = r.deleting + c.id)))))
+      assert(!equal(base.copy(model = m.copy(repo = r.copy(pinning = r.pinning + c.id)))))
+      assert(!equal(base.copy(model = m.copy(modeless =
+        m.modeless.copy(editCoto = Some(ModelessEditCoto.Model(c)._1))))))
+      assert(!equal(base.copy(model = m.copy(modeless =
+        m.modeless.copy(subcoto = Some(ModelessSubcoto.Model(c.id, Nil, None)))))))
+    }
+  }
+
+  for (reuse <- Seq(false, true)) test(s"queued and late diagrams across theme and visit, reuse=$reuse") {
     mounted { (_, host, _) =>
       import scala.concurrent.Promise
       val pending = scala.collection.mutable.Queue.empty[Promise[String]]
@@ -255,8 +291,13 @@ class TimelineSliceSpec extends MountedContent {
         promise.future
       })
       val root = vdom.Root(host)
-      def show(dark: Boolean): Unit = root.render(vdom.html.div()(
-        md("~~~mermaid\ngraph TD\nA-->B\n~~~", dark, _ => ())))
+      def build(dark: Boolean) = vdom.html.div()(
+        md("~~~mermaid\ngraph TD\nA-->B\n~~~", dark, _ => ()))
+      val memo = vdom.Memo.Kind[Boolean](_ == _)(build)
+      def show(dark: Boolean): Unit = {
+        root.render(if (reuse) memo(dark) else build(dark))
+        if (reuse) root.render(memo(dark))
+      }
       try {
         show(false)
         pending.dequeue().success("queued")

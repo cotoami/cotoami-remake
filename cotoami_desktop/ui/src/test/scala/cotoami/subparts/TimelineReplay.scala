@@ -35,11 +35,13 @@ private[subparts] object TimelineReplay {
         options, today, model, send))
     }
 
-    def control: react.ReactNode = {
+    def control: react.ReactNode = render(false)
+    def render(project: Boolean): react.ReactNode = {
       import react.html.*
       div(className := "posts")(rows.map { (id, row) =>
         section(className := "post flow-entry", data - "flip-id" := id)(
-          row.map(r => SectionTimeline.articleRow(r))).withKey(id)
+          row.map(r => if (project) TimelineProjection.article(TimelineProjection.project(r))
+            else SectionTimeline.articleRow(r))).withKey(id)
       }*)
     }
   }

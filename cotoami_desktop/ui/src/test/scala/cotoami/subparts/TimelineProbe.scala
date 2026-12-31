@@ -11,7 +11,7 @@ object TimelineProbe {
   def main(args: Array[String]): Unit = TimelineStandalone.install { (host, lane, slice) =>
     val root = react.ReactDOMClient.createRoot(host)
     ((f, sync) => {
-      val node = if (lane == "react") f.control else react.Bridge(slice(f))
+      val node = if (lane.startsWith("react")) f.render(lane == "react-project") else react.Bridge(slice(f))
       val built = dom.window.performance.now()
       if (sync) Sync(() => root.render(node)) else root.render(node)
       built
@@ -63,6 +63,12 @@ object TimelineStandalone {
         val frames = Map(
           "append" -> base.copy(ids = base.ids ++ page.map(_.id),
             model = m.copy(repo = repo.copy(cotos = cotos.copy(map = cotos.map ++ page.map(p => p.id -> p))))),
+          "unrelated" -> base.copy(model = m.copy(repo = repo.copy(cotos = cotos.put(extra)))),
+          "add" -> base.copy(model = m.copy(repo = repo.copy(cotos = cotos.copy(selectedIds = posts.take(2).map(_.id))))),
+          "second" -> base.copy(model = m.copy(repo = repo.copy(cotos = cotos.select(posts(1).id)))),
+          "remove" -> base.copy(ids = base.ids.init),
+          "locale" -> base.copy(model = m.copy(i18n = cotoami.models.I18n.fromBcp47("ja"))),
+          "permission" -> base.copy(model = m.copy(repo = repo.copy(nodes = repo.nodes.copy(selfSettings = None)))),
           "reverse" -> base.copy(ids = base.ids.reverse),
           "empty" -> base.copy(ids = Vector.empty),
           "base" -> base, "clear" -> base, "same" -> base,
