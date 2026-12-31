@@ -2,7 +2,7 @@
   const [, , order,warm,trials]=config, out=[], host=document.body.appendChild(document.createElement('main'))
   const now=()=>performance.now(), tick=()=>new Promise(r=>requestAnimationFrame(r))
   const check=(v,m)=>{if(!v)throw Error(m)}
-  let id=0, active, current, issuing, batch
+  let shutdown, id=0, active, current, issuing, batch
   const rows=new Map()
   function begin(key,intended){
     check(!rows.has(key),'duplicate '+key)
@@ -17,12 +17,23 @@
     if(name==='closed'){batch.closed=now();return}
     const row=key?rows.get(key):current
     if(!row)return
+    if(batch.closed!=null&&['commit','update','local'].includes(name))batch.afterClose=true
     if(name==='take')current=row
+    if(name==='commit'&&row.key.startsWith('input')){
+      const field=host.querySelector('input')
+      row.visible=field.value
+      row.caret=[field.selectionStart,field.selectionEnd]
+    }
+    if(name==='accepted')batch.peak=Math.max(batch.peak,batch.accepted.length+1-batch.take.length)
     row[name]=now()
     if(key)batch[name].push(key)
     if(name==='local'||name==='done'){
       current=null
-      if(++batch.completed===batch.expected)active()
+      batch.completed++
+      if(batch.lane==='stop'&&batch.completed===1){
+        batch.request=now()
+        shutdown=active()
+      }else if(batch.completed===batch.expected)active()
     }
   }
   try{
@@ -31,6 +42,7 @@
     for(let i=0;i<10;i++)cadence.push(await tick())
     out.push({order,warm,trials,cadence,focus:document.hasFocus(),scale:devicePixelRatio})
     for(const lane of order.split(',')){
+      rows.clear()
       const competing=lane==='compete', stop=lane==='stop', input=lane.startsWith('input')||competing
       const port=await openLoad(host,competing||stop)
       let app=0,local=0,button=host.querySelector('button')
@@ -41,9 +53,9 @@
         const ops=input?Array(20).fill('input'):lane==='branch'?
           ['local','app','local','local','equal','app','local','app','remove','local','open']:
           Array.from({length:size},(_,j)=>lane.startsWith('mixed')&&j%2===0?'local':'app')
-        batch={lane,i,items:[],offer:[],accepted:[],take:[],completed:0,expected:ops.length+(competing?20:0)}
+        batch={lane,i,peak:0,items:[],offer:[],accepted:[],take:[],completed:0,expected:ops.length+(competing?20:0)}
         out.push(batch)
-        const done=new Promise(r=>active=r)
+        const done=new Promise(r=>active=stop?()=>{const release=port.close();r();return release}:r)
         const start=now(),initial=id
         if(competing||stop)port.start()
         for(const op of ops){
@@ -61,12 +73,13 @@
           if(op==='open')local=0
         }
         if(stop){
-          batch.request=now()
-          await port.close()
+          await done
+          await shutdown
           batch.cleanup=now()
+          begin('late')
           port.send('late')
           await tick()
-          check(batch.closed!=null&&batch.completed<ops.length&&!host.childNodes.length,'stop')
+          check(batch.closed!=null&&!batch.afterClose&&batch.peak>1&&batch.completed<ops.length&&!host.childNodes.length,'stop')
           break
         }
         await done

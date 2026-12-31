@@ -16,7 +16,7 @@ for(const [file,hooks] of Object.entries({
     ['parent.insertBefore(cursor, before)','move',false,true],
     ['val keyed =','scratch',false,true],
     ['val el = doc.createElement(tag)','create',false,true],
-    ['if (n.parentNode != null) n.parentNode.removeChild(n)','drop',false,true],
+    ['n.parentNode.removeChild(n)','drop',false,true],
     ['if (old.isEmpty && items.isEmpty)','match',false,true],
     ['node match {\n      case memo: Memo.Boundary[?] =>\n        // Compare','patch',false,true],
   ],
@@ -29,13 +29,28 @@ for(const [file,hooks] of Object.entries({
   for(const [needle,name,many,count] of hooks){
     if(!s.includes(needle)||(!many&&s.split(needle).length!==2))throw Error(name)
     const hit=mark+'("'+name+'")'
+    const indent=s.slice(s.lastIndexOf('\n',s.indexOf(needle))+1,s.indexOf(needle))
     const code=count?(name==='body'?needle+'\n    '+hit:
-      ['scratch','create','match','patch','row'].includes(name)?hit+'\n    '+needle:
-      '{ '+hit+'; '+needle+' }'):
-      '{ '+mark+'("+'+name+'"); val measured = '+needle+'; '+mark+'("-'+name+'"); measured }'
+      ['scratch','create','match','patch','row'].includes(name)?hit+'\n'+indent+needle:
+      'counted("'+name+'")('+needle+')'):
+      'timed("'+name+'")('+needle+')'
     s=s.replaceAll(needle,code)
   }
-  s=s.replaceAll('\n      { scala.scalajs','\n      ;{ scala.scalajs').replaceAll('\n            { scala.scalajs','\n            ;{ scala.scalajs').replaceAll('\n    { scala.scalajs','\n    ;{ scala.scalajs')
-  s=s.replace('val measured = current = reconcile(host, current, Vector(node), null);','current = reconcile(host, current, Vector(node), null); val measured = ();')
+  if(file.endsWith('/Root')){
+    s=s.replace('private val doc =',`private inline def counted[A](name: String)(inline f: A): A = {
+    ${mark}(name)
+    f
+  }
+  private inline def timed[A](inline name: String)(inline f: A): A = {
+    ${mark}("+" + name)
+    val result = f
+    ${mark}("-" + name)
+    result
+  }
+  private val doc =`)
+    s=s.replace('timed("reconcile")(current = reconcile(host, current, Vector(node), null))',
+      'current = timed("reconcile")(reconcile(host, current, Vector(node), null))')
+    s=s.replace('accepts(memo))) return','accepts(memo))) { '+mark+'("hit"); return }')
+  }
   writeFileSync(dir+file.split('/').at(-1)+'.scala',s)
 }

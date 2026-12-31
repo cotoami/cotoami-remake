@@ -12,6 +12,7 @@ node_modules/.bin/sass --no-source-map assets/css/app/_coto-flow.scss target/flo
   printf 'document.head.appendChild(document.createElement("style")).textContent=`'
   cat target/flow.css
   printf '`;\n'
+  if [ "${COST_TRACE:-}" = 1 ]; then cat src/test/js/runtime-dom.js; fi
   if [ "$1" = load ]; then cat src/test/js/load-run.js; elif [ "$entry" = RuntimeProbe ]; then cat src/test/js/runtime-run.js; else cat src/test/js/timeline-run.js; fi
 } > target/timeline-run.js
 swift src/test/swift/BrowserProbe.swift target/timeline-run.js timeline

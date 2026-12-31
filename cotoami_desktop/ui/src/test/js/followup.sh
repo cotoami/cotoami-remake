@@ -25,7 +25,7 @@ case $mode in
     node src/test/js/load-report.mjs "$dir" >"$dir/report.csv"
     ;;
   cost)
-    COST_TRACE=1 sh src/test/js/runtime-link.sh
+    export COST_TRACE=1; sh src/test/js/runtime-link.sh
     sh src/test/js/runtime-sets.sh "$dir/raw"
     node src/test/js/runtime-report.mjs "$dir/raw" >"$dir/report.csv"
     ;;
