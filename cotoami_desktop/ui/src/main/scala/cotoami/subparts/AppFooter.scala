@@ -1,6 +1,8 @@
 package cotoami.subparts
 
-import marubinotto.react.ReactNode
+import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.vdom.VNode
+import cotoami.models.SystemMessages
 import marubinotto.react.html._
 
 import marubinotto.components.materialSymbol
@@ -11,12 +13,19 @@ object AppFooter {
   def apply(
       model: Model
   )(using dispatch: Into[AppMsg] => Unit): ReactNode =
+    render(model.path, model.messages.lastEntry, FooterBuild.useVDom)
+
+  def render(
+      path: String,
+      lastEntry: Option[SystemMessages.Entry],
+      useVDom: Boolean
+  )(using dispatch: Into[AppMsg] => Unit): ReactNode =
     footer(
       div(className := "browser-nav")(
-        div(className := "path")(model.path)
+        if (useVDom) VDomHost("path", VNode.Text(path))
+        else div(className := "path")(path)
       ),
-      model.messages
-        .lastEntry
+      lastEntry
         .map(entry =>
           div(className := s"message-peek ${entry.category.name}")(
             button(
