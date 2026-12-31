@@ -18,6 +18,9 @@ import cotoami.backend.{ClientNodeBackend, ErrorJson}
 import cotoami.subparts.{sectionClientNodesCount, Modal, PartsNode}
 import cotoami.subparts.modeless.ModelessNodeProfile
 
+import cotoami.subparts.{PanelBuild, PanelNodes}
+import marubinotto.vdom.html as v
+
 object ModalClients {
 
   /////////////////////////////////////////////////////////////////////////////
@@ -134,7 +137,8 @@ object ModalClients {
     )(
       context.i18n.text.ModalClients_title
     )(
-      header()(
+      if (PanelBuild.dialogs) clientHeader(model)
+      else header()(
         button(
           className := "add contrast outline",
           onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.NewClient())))
@@ -179,7 +183,16 @@ object ModalClients {
             div(className := "column settings")()
           ),
           div(className := "table-body")(
-            ScrollArea(
+            if (PanelBuild.dialogs)
+              PanelNodes.scroll(PanelNodes.Scroll(
+                v.group()(
+                  clients.map(clientRow(_, model)),
+                  v.div(v.key := "more", v.className := "more",
+                    v.attr("aria-busy") := model.loading.toString)()
+                ),
+                Some(() => dispatch(Msg.FetchMore))
+              ))
+            else ScrollArea(
               onScrollToBottom = Some(() => dispatch(Msg.FetchMore))
             )(
               (
@@ -260,6 +273,64 @@ object ModalClients {
           symbol = "settings",
           disabled = isLocal,
           onClick = _ => dispatch(ModelessNodeProfile.Msg.Open(client.node.id))
+        )
+      )
+    )
+  }
+  private def clientHeader(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    val text = context.i18n.text
+    val count = context.repo.nodes.activeClients.count
+    marubinotto.react.VDomHost.header(v.group()(
+      v.button(
+        v.className := "add contrast outline",
+        v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.NewClient())))
+      )(PanelNodes.icon("add"), text.ModalClients_add),
+      v.section(v.className := "client-nodes-count")(
+        Option.when(count > 0)(
+          v.group()(
+            v.Tag("code")(v.className := "connecting")(count),
+            text.ModalClients_connecting,
+            v.span(v.className := "separator")("/")
+          )
+        ),
+        v.Tag("code")(v.className := "nodes")(model.clientNodes.totalItems),
+        text.ModalClients_nodes
+      )
+    ))
+  }
+
+  private def clientRow(client: Client, model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    val node = client.node
+    val local = context.repo.nodes.isLocal(node.id)
+    val blank = node.name.isBlank()
+    val text = context.i18n.text
+    val (css, tip, symbol) =
+      if (client.active.isDefined) ("connected", text.Connection_connected, "link")
+      else ("disconnected", text.Connection_disconnected, "do_not_disturb_on")
+    v.div(v.key := node.id.uuid, v.className := "row client")(
+      v.div(v.className := (if (blank) "column name not-yet-connected" else "column name"))(
+        if (blank) v.Tag("code")()(node.id.uuid) else PanelNodes.profile(node),
+        Option.when(local)(v.span(v.className := "local-node-mark")("(You)"))
+      ),
+      v.div(v.className := "column last-login")(
+        client.client.lastSessionCreatedAt.map(context.time.display).getOrElse("-"): String
+      ),
+      v.div(v.className := "column status")(
+        v.span(v.className := s"status $css", v.attr("data-tooltip") := tip,
+          v.attr("data-placement") := "right")(PanelNodes.icon(symbol))
+      ),
+      v.div(v.className := "column enabled")(
+        PanelNodes.switch(!client.client.disabled, local || model.togglingDisabled.contains(node.id))(
+          dispatch(Msg.SetDisabled(node.id, !client.client.disabled))
+        )
+      ),
+      v.div(v.className := "column settings")(
+        PanelNodes.tool("", "settings", text.Node_settings, local)(
+          dispatch(ModelessNodeProfile.Msg.Open(node.id))
         )
       )
     )

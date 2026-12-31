@@ -26,6 +26,9 @@ import cotoami.backend.{
 import cotoami.subparts.Modal
 import cotoami.subparts.forms.{field, fieldInput}
 
+import cotoami.subparts.{PanelBuild, PanelNodes}
+import marubinotto.vdom.html as v
+
 object ModalWelcome {
 
   /////////////////////////////////////////////////////////////////////////////
@@ -368,7 +371,28 @@ object ModalWelcome {
     Option.when(!databases.isEmpty) {
       section(className := "recent-databases")(
         h2()(context.i18n.text.ModalWelcome_recent),
-        ScrollArea()(
+        if (PanelBuild.dialogs)
+          PanelNodes.scroll(PanelNodes.Scroll(v.Tag("ul")()(
+            databases.map { db =>
+              v.Tag("li")(v.key := db.folder)(
+                v.button(
+                  v.className := "database default",
+                  v.attr("title") := db.name,
+                  v.disabled := model.processing,
+                  v.onClick := (_ => if (!model.processing) dispatch(Msg.OpenDatabaseIn(db.folder)))
+                )(
+                  v.Tag("img")(
+                    v.className := "node-icon",
+                    v.attr("alt") := db.name,
+                    v.attr("src") := s"data:image/png;base64,${db.icon}"
+                  )(),
+                  db.name,
+                  v.section(v.className := "database-path")(db.folder)
+                )
+              )
+            }
+          )))
+        else ScrollArea()(
           ul()(
             databases.map(db =>
               li(key := db.folder)(
