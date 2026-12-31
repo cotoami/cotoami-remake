@@ -2,7 +2,8 @@ package cotoami.subparts
 
 import org.scalajs.dom
 import org.scalajs.dom.HTMLElement
-import marubinotto.react.{Fragment, ReactNode}
+import marubinotto.react.{Fragment, ReactNode, VDomHost}
+import marubinotto.vdom.html as v
 import marubinotto.react.html._
 
 import marubinotto.components.toolButton
@@ -63,22 +64,41 @@ object PaneFlow {
       coto: Coto
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     section(className := "focused-coto header-and-body")(
-      header(
-        toolButton(
-          classes = "back",
-          symbol = "arrow_back",
-          tip = Some(context.i18n.text.Back),
-          tipPlacement = "right",
-          onClick = _ => dom.window.history.back()
+      if (PanelBuild.flowHeader) navigation(context.i18n.text.Back)
+      else
+        header(
+          toolButton(
+            classes = "back",
+            symbol = "arrow_back",
+            tip = Some(context.i18n.text.Back),
+            tipPlacement = "right",
+            onClick = _ => dom.window.history.back()
+          ),
+          toolButton(
+            classes = "close",
+            symbol = "close",
+            onClick = _ => dispatch(AppMsg.UnfocusCoto)
+          )
         ),
-        toolButton(
-          classes = "close",
-          symbol = "close",
-          onClick = _ => dispatch(AppMsg.UnfocusCoto)
-        )
-      ),
       div(className := "body")(
         SectionCotoDetails(coto)
       )
     )
+
+  private def navigation(backLabel: String)(using dispatch: Into[AppMsg] => Unit): ReactNode =
+    VDomHost.header(v.group()(
+      v.button(
+        v.className := "default tool back",
+        v.attr("data-tooltip") := backLabel,
+        v.attr("data-placement") := "right",
+        v.onMouseOver := (_.stopPropagation()),
+        v.onClick := (_ => dom.window.history.back())
+      )(v.span(v.className := "material-symbols")("arrow_back")),
+      v.button(
+        v.className := "default tool close",
+        v.attr("data-placement") := "bottom",
+        v.onMouseOver := (_.stopPropagation()),
+        v.onClick := (_ => dispatch(AppMsg.UnfocusCoto))
+      )(v.span(v.className := "material-symbols")("close"))
+    ))
 }
