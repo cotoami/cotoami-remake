@@ -12,6 +12,9 @@ import cotoami.backend.{ClientNodeBackend, ErrorJson}
 import cotoami.subparts.forms.{field, fieldInput}
 import cotoami.subparts.Modal
 
+import cotoami.subparts.{PanelBuild, PanelNodes}
+import marubinotto.vdom.html as v
+
 object SectionAsClient {
 
   /////////////////////////////////////////////////////////////////////////////
@@ -110,7 +113,8 @@ object SectionAsClient {
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     model.client.map { client =>
-      section(className := "field-group as-client")(
+      if (PanelBuild.dialogs) clientFields(client, model)
+      else section(className := "field-group as-client")(
         h2()(context.i18n.text.AsClient_title),
         fieldPassword(client, model),
         fieldLastLogin(client),
@@ -124,6 +128,38 @@ object SectionAsClient {
         )()
       }
     )
+
+  private def clientFields(client: Client, model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    val text = context.i18n.text
+    val blocked = model.isLocal || model.resettingPassword
+    def readOnlyField(css: String, label: String, value: String) =
+      PanelNodes.field(css, label)(
+        v.input(
+          v.attr("type") := "text", v.attr("placeholder") := "",
+          v.attr("readonly") := "", v.attr("aria-invalid") := "", v.value := value
+        )
+      )
+    PanelNodes.sectionHost(("field-group as-client", v.group()(
+      v.Tag("h2")()(text.AsClient_title),
+      PanelNodes.field("password", text.Password)(
+        v.button(
+          v.attr("type") := "button",
+          v.className := "reset-password contrast outline",
+          v.disabled := blocked,
+          v.attr("aria-busy") := model.resettingPassword.toString,
+          v.onClick := (_ => if (!blocked) dispatch(Modal.Msg.OpenModal(
+            Modal.Confirm(text.AsClient_confirmResetPassword, Msg.ResetClientPassword(client.node))
+          )))
+        )(text.AsClient_resetPassword),
+        model.resettingPasswordError.map(error => v.section(v.className := "error")(error))
+      ),
+      readOnlyField("last-login", text.AsClient_lastLogin,
+        client.client.lastSessionCreatedAt.map(context.time.formatDateTime).getOrElse("-")),
+      client.active.map(a => readOnlyField("remote-address", text.AsClient_remoteAddress, a.remoteAddr))
+    )))
+  }
 
   private def fieldPassword(client: Client, model: Model)(using
       context: Context,

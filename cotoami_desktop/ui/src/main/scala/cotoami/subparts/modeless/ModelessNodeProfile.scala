@@ -14,6 +14,9 @@ import cotoami.repository.{Nodes, Root}
 import cotoami.subparts.forms.{buttonEdit, field, fieldInput}
 import cotoami.subparts.{PartsCoto, PartsNode}
 
+import cotoami.subparts.{PanelBuild, PanelNodes}
+import marubinotto.vdom.html as v
+
 object ModelessNodeProfile {
 
   val DialogId = ModelessDialogId.NodeProfile
@@ -214,7 +217,8 @@ object ModelessNodeProfile {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    div(className := "sidebar")(
+    if (PanelBuild.dialogs) sidebar(node, model)
+    else div(className := "sidebar")(
       section(
         className := optionalClasses(
           Seq(
@@ -247,6 +251,42 @@ object ModelessNodeProfile {
         )
       }
     )
+
+  private def sidebar(node: Node, model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    val nodes = context.repo.nodes
+    marubinotto.react.VDomHost("sidebar", v.group()(
+      v.section(v.className := (if (node.hasIcon) "node-icon" else "node-icon empty"))(
+        if (node.hasIcon)
+          v.group()(
+            PanelNodes.image(node),
+            Option.when(model.isSelf)(
+              PanelNodes.tool("edit", "edit", context.i18n.text.Edit)(
+                dispatch(cotoami.subparts.Modal.Msg.OpenModal(cotoami.subparts.Modal.NodeIcon()))
+              )
+            )
+          )
+        else v.span(v.className := "empty-icon")(context.i18n.text.Node_notYetConnected)
+      ),
+      model.nodeRoleName.map { role =>
+        v.group()(
+          v.section(v.className := "node-role")(role),
+          Option.when(!model.isSelf)(
+            v.section(v.className := "node-relationship")(
+              v.div(v.className := "arrow")(PanelNodes.icon("arrow_upward")),
+              Option.when(nodes.isParent(node.id))(
+                v.Tag("ul")(v.className := "privileges")(
+                  PartsNode.childPrivileges(nodes.childPrivilegesTo(node.id)).map(p => v.Tag("li")()(p))
+                )
+              ),
+              v.section(v.className := "self-node")(nodes.self.map(PanelNodes.image(_)))
+            )
+          )
+        )
+      }
+    ))
+  }
 
   private def sectionNodeRelationship(
       isParent: Boolean,

@@ -8,10 +8,25 @@ import cotoami.models.Server
 import cotoami.subparts.forms.field
 import cotoami.subparts.{PartsNode, ViewConnectionStatus}
 
+import cotoami.subparts.{PanelBuild, PanelNodes}
+import marubinotto.vdom.html as v
+
 object SectionAsServer {
 
   def apply(server: Server)(using context: Context): ReactNode =
-    section(className := "field-group as-server")(
+    if (PanelBuild.dialogs) {
+      val text = context.i18n.text
+      PanelNodes.sectionHost(("field-group as-server", v.group()(
+        v.Tag("h2")()(text.AsServer_title),
+        PanelNodes.field("server-url", text.AsServer_url)(
+          v.input(v.attr("type") := "text", v.attr("readonly") := "", v.value := server.server.urlPrefix),
+          v.div(v.className := "edit")()
+        ),
+        PanelNodes.field("server-connection", text.AsServer_connection)(
+          PartsNode.statusView(ViewConnectionStatus(server))
+        )
+      )))
+    } else section(className := "field-group as-server")(
       h2()(context.i18n.text.AsServer_title),
       fieldUrl(server),
       fieldConnection(server)
