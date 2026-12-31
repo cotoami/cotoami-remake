@@ -75,6 +75,8 @@ Compile / sourceGenerators += Def.task {
   val enabled = sys.env.getOrElse("COTOAMI_VDOM_PATH", "1") == "1"
   val fullFooter = enabled && sys.env.get("COTOAMI_VDOM_FOOTER").contains("1")
   val messages = enabled && sys.env.get("COTOAMI_VDOM_MESSAGES").contains("1")
+  val flowHeader = enabled && sys.env.get("COTOAMI_VDOM_FLOW_HEADER").contains("1")
+  val searchHeader = enabled && sys.env.get("COTOAMI_VDOM_SEARCH_HEADER").contains("1")
   val selection = enabled && sys.env.get("COTOAMI_VDOM_SELECTION").contains("1")
   val newPassword = enabled && sys.env.get("COTOAMI_VDOM_NEW_PASSWORD").contains("1")
   val status = enabled && sys.env.get("COTOAMI_VDOM_STATUS").contains("1")
@@ -84,6 +86,8 @@ object FooterBuild {
   @inline def fullFooter: Boolean = $fullFooter
 }
 object PanelBuild {
+  @inline def flowHeader: Boolean = $flowHeader
+  @inline def searchHeader: Boolean = $searchHeader
   @inline def messages: Boolean = $messages
   @inline def selection: Boolean = $selection
   @inline def newPassword: Boolean = $newPassword

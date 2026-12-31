@@ -58,6 +58,7 @@ object html {
   private def handler(name: String) = Field[dom.Event => Unit]((f, h) =>
     f.copy(events = f.events.updated(name, h)))
   val onClick = handler("click")
+  val onMouseOver = handler("mouseover")
   val onInput = handler("input")
   val onChange = handler("change")
 

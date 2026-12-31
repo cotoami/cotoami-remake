@@ -16,6 +16,10 @@ object VDomHost {
     div(className := props.css, ref := useHost[dom.html.Div](props.view))()
   }
 
+  lazy val header = FunctionalComponent[vdom.VNode] { view =>
+    html.header(ref := useHost[dom.html.Element](view))()
+  }
+
   val footer = FunctionalComponent[vdom.VNode] { view =>
     html.footer(ref := useHost[dom.html.Element](view))()
   }
