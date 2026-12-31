@@ -965,7 +965,13 @@ The full footer adds 5,888 uncompressed bytes over the path-only build.
 lost the expected draft publication on edit 68. The typing-only diagnostic
 passed on both builds and an instrumented full run also completed.
 Keep the full footer opt-in pending diagnosis.
-The panel, header, search field and application roots remain on React.
+[Step 10C](scala-js-virtual-dom/step10-results.md#10c--message-entries-and-connection-details)
+trials message rows and connection disclosure contents separately.
+Together they add 8,159 uncompressed bytes over the same revision's
+path-only build. Reusing the scroll content ref and native details host
+keeps the DOM shape, but requires two implementations and lifecycle
+checks for each. Desktop release and paint checks remain open.
+The panel shell, header, search field and application roots remain on React.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

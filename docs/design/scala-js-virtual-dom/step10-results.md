@@ -390,3 +390,70 @@ handler and a subsequent draft reset.
 失敗した実行で、下書きとモデルのどちらが先に変わったかを確認する。
 原因の修正と再検証後に既定値の切り替えとヘッダーの選択操作に進む。
 検索入力は分ける。
+
+## 10C — message entries and connection details
+
+Started at `28cc4841`. Recorded the outstanding 10B investigation in
+`b3b71578`. React characterization `dd4f835a`, host access and switches
+`a48e8c15`, entries `0efceb6b`, disclosure `ff5d17df`. Rebuild from Desktop UI
+with a fresh sbt process. Both switches default off and can be combined.
+Neither requires the 10B footer. Unset each to restore its React view.
+`COTOAMI_VDOM_PATH=0` overrides all trials. Keep `dd4f835a` as the source
+fallback before the host changes.
+
+- `COTOAMI_VDOM_MESSAGES=1` gives one root the children of the existing
+  scroll-content div. Main still owns open and the bounded queue.
+  The header and close button stay on React to avoid a separate button
+  root. Both buttons use the same Toggle and current application dispatch.
+  Each open visit keeps the viewport and focus across updates. Commit
+  scrolls the last marker into view in the existing passive effect phase.
+  Close unmounts the root. Reopen creates a fresh viewport. ScrollArea
+  retains drag state, pointer capture, scroll and mouse listeners, resize
+  and mutation observers and the hide timer. Its layout effect tracks
+  the stable content ref. No jump, restore or horizontal retry is requested.
+- React characterization exposed duplicate timestamp keys. Root.validate
+  rejects duplicate sibling keys. Both branches now suffix the timestamp
+  with its occurrence within the queue. A same-time group can renumber on
+  eviction. Rows are read-only and hold no local state or handles. Test
+  two equal dates and eviction at capacity. No queue or renderer change.
+- `COTOAMI_VDOM_STATUS=1` renders the summary and optional paragraph in
+  PartsNode for SectionNodeTools and SectionAsServer. React owns details
+  and its classes. Native disclosure state and summary focus survive
+  status changes until removal. A new mount starts closed. No listener,
+  timer or subscription. NavNodes still renders a React icon per node
+  from the shared symbol description. Avoid a root per navigation row.
+- Neither boundary introduces a local transition. RuntimeSpec already
+  exercises Browser.runWith and Renderer.react with one application/local
+  FIFO, closed visits, cancellation and subscription release. Keep that
+  wiring requirement for the first production Local.Work consumer.
+  No shared dispatch or teardown failure observed. The unresolved 10B
+  evidence concerns draft publication and does not exercise these slots.
+
+### Verification
+
+[Sanitized results](step10-results/f753d2bc/10C/checks/automated.txt).
+Run `sbt test` and `sh src/test/js/footer-probe.sh` first without flags
+and again with `COTOAMI_VDOM_MESSAGES=1 COTOAMI_VDOM_STATUS=1`.
+Both passed 278 tests across 45 suites and the attached WKWebView probe.
+The combined full suite preceded the final detached-scroll assertion,
+which was rerun in PanelSpec. Initial compilation needed explicit model
+fixture fields and a qualified HTML className. Both were corrected.
+The probe runs both footer variants with the build-selected panels,
+including an overflowing 100-entry reopen at the bottom, a detached
+second click, and native disclosure toggle across a content update.
+PanelSpec exercises all seven status variants, focus, latest dispatch,
+queue eviction and scroll listener cleanup. Direct and bridge
+interactions.sh passed. Node passed 19 tests.
+
+Vite builds used `node_modules/.bin/vite build --outDir target/panel-off`
+and the combined flags with `--outDir target/panel-on`. Main chunk sizes
+were 5,378,902 and 5,387,061 bytes (+8,159). Neither assets directory
+matched showFooter, closeFooter, footer-keys or render-metrics.
+No Desktop release, heap, paint or manual acceptance claim. Protocol P8
+opens and closes Repost. The message panel probe cannot substitute for
+it. Leave P8 for the dialog work and release comparison.
+
+**判断**　10C は一覧と接続詳細の中身を個別に試せる段階とした。既定は
+10A のまま。10B の同期問題は保留し、再調査していない。次は読み取り専用
+ダイアログのフォーカスと解放を検証する。パネル全体の統合には ScrollArea の
+ドラッグ、監視、タイマーの移行と実機確認が残る。

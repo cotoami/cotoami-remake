@@ -1,0 +1,39 @@
+first
+[info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
+msg
+[info] Tests: succeeded 3, failed 0, canceled 0, ignored 0, pending 0
+all
+[info] Tests: succeeded 278, failed 0, canceled 0, ignored 0, pending 0
+default
+[info] Tests: succeeded 278, failed 0, canceled 0, ignored 0, pending 0
+final
+[info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
+forced
+[info] Tests: succeeded 10, failed 0, canceled 0, ignored 0, pending 0
+restore
+[info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
+first = React characterization, msg = messages only, all = combined, final = combined PanelSpec
+forced = PATH=0 with all three trials requested, restore = default PanelSpec
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 411.793042
+wk
+WebKit 21624.5.1.11.3
+12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown
+wk-default
+WebKit 21624.5.1.11.3
+12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown
+direct
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+bridge
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+ 5387061 target/panel-on/assets/index-B68wCHOe.js
+ 5378902 target/panel-off/assets/index-D-fVjcIZ.js
+ 10765963 total
