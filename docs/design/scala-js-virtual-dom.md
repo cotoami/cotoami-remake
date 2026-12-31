@@ -752,6 +752,14 @@ selection after moves, IME, layout and animation in the desktop WebView.
 
 ### 4. Add controllers and typed DOM references
 
+The [Step 4 record](scala-js-virtual-dom/step4.md) covers both standalone
+and React-hosted WKWebView probes. The implementation uses closed typed
+part factories and checks HTML tags at resolution. A controller-only
+change keeps the element and its children. The old controller releases
+its own writes before patching the element. The eager renderer detects
+controllers during reconciliation to skip both post-write traversals
+on ordinary trees. Revisit this shortcut before skipping subtrees.
+
 Attach a controller by stable kind to an element. On removal or replacement,
 dispose descendants before parents while still attached. After all DOM writes,
 mount new controllers and update retained ones with current inputs, children

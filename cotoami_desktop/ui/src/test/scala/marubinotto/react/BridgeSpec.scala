@@ -120,11 +120,15 @@ class BridgeSpec extends ReactMount {
         show(a,"old")
         val old = viewport
         assert(old.scrollTop == 12 && queue.last._2.top == 12)
+        js.Dynamic.global.Object.defineProperty(old,"scrollHeight",js.Dynamic.literal(value=80))
         old.scrollTop = 35
         show(a,"new")
         assert(old.scrollTop == 35)
+        scroll(old)
+        assert(queue.last == ("new" -> Reading("A",35,false,"scroll")))
         show(a.copy(threshold = 50),"new")
         callbacks.head()
+        assert(queue.last == ("new" -> Reading("A",35,true,"resize")))
         scroll(old)
         assert(queue.last == ("new" -> Reading("A",35,true,"scroll")))
         assert(observed == 2 && disconnected == 0)
@@ -153,6 +157,43 @@ class BridgeSpec extends ReactMount {
         assert(queue.toList == List("return" -> Reading("A",91,true,"final")))
         assert(disconnected == 4 && observed == 8)
       } finally js.Dynamic.global.Reflect.deleteProperty(win,"ResizeObserver")
+    }
+  }
+
+  test("React drains nested mount, update and cleanup messages outside flush") {
+    mounted { (root, host) =>
+      import marubinotto.vdom.{Controller, html as v}
+      val pending = scala.collection.mutable.Queue.empty[String]
+      var committing = false
+      val kind = Controller.Kind[Int,String] { (el, _, send) =>
+        new Controller.Instance[Int] {
+          def mount(n: Int) = send("mounted")
+          def update(n: Int) = send("updated")
+          def dispose() = {
+            assert(host.contains(el))
+            send("removed")
+          }
+        }
+      }
+      def commit(n: Int): Unit = {
+        assert(!committing)
+        committing = true
+        try Flush(() => {
+          if (n == 2) root.render(html.div()())
+          else root.render(Bridge(v.div(kind.bind(n) { message =>
+            assert(committing)
+            pending.enqueue(message)
+          })()))
+        })
+        finally committing = false
+      }
+      commit(0)
+      var processed = Vector.empty[String]
+      while (pending.nonEmpty && processed.size < 3) {
+        processed :+= pending.dequeue()
+        if (processed.size < 3) commit(processed.size)
+      }
+      assert(processed == Vector("mounted","updated","removed") && pending.isEmpty)
     }
   }
 }

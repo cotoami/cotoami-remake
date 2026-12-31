@@ -76,4 +76,26 @@ class ControllerSpec extends AnyFunSuite {
       assert(host.firstElementChild.asInstanceOf[dom.HTMLElement].style.width == "")
     }
   }
+
+  test("child sees later live form values and cannot recursively commit") {
+    Environment { (r, host) =>
+      var reads = Vector.empty[String]
+      val reader = Kind[Unit,Unit] { (_, _, _) =>
+        new Instance[Unit] {
+          def mount(u: Unit) = update(u)
+          def update(u: Unit): Unit = {
+            reads :+= host.querySelector("input").asInstanceOf[dom.html.Input].value
+            intercept[IllegalArgumentException](r.render(VNode.Empty))
+            intercept[IllegalArgumentException](r.unmount())
+          }
+          def dispose() = ()
+        }
+      }
+      def show(s: String) = r.render(div()(
+        group()(span(reader.bind(())(_ => ()))()), input(value := s)))
+      show("one")
+      show("two")
+      assert(reads == Vector("one","two"))
+    }
+  }
 }

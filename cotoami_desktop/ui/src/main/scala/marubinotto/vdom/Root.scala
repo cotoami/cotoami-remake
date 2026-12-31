@@ -26,7 +26,7 @@ final class Root(host: dom.Element) {
   host.textContent = ""
   private var current = Vector.empty[Mounted]
 
-  private var controllers = 0
+  private var hasControllers = false
   private var busy = false
   private def commit(work: => Unit): Unit = {
     require(!busy, "Recursive root commit")
@@ -47,8 +47,10 @@ final class Root(host: dom.Element) {
       }
     }
     if (scala.scalajs.LinkingInfo.developmentMode) validate(Vector(node))
+    // Eager reconciliation visits every incoming element, including retained ones.
+    hasControllers = false
     current = reconcile(host, current, Vector(node), null)
-    if (controllers > 0) {
+    if (hasControllers) {
       current.foreach(resolve(_, None))
       current.foreach(finish)
     }
@@ -99,7 +101,6 @@ final class Root(host: dom.Element) {
 
   private def release(m: Mounted): Unit = m.live.foreach { live =>
     m.live = None
-    controllers -= 1
     try live.dispose()
     finally {
       m.parts.foreach(_.clear())
@@ -220,9 +221,9 @@ final class Root(host: dom.Element) {
   private def updateElement(m: Mounted, old: Fields, next: Fields)(
       children: => Vector[Mounted]
   ): Unit = {
-    if (old.controller.map(_.kind) != next.controller.map(_.kind)) {
-      release(m)
-      if (next.controller.isDefined) controllers += 1
+    if (next.controller.isDefined) hasControllers = true
+    old.controller.foreach { previous =>
+      if (!next.controller.exists(_.kind eq previous.kind)) release(m)
     }
     val el = m.first.asInstanceOf[dom.HTMLElement]
     old.attrs.keysIterator.filterNot(next.attrs.contains).foreach(el.removeAttribute)
