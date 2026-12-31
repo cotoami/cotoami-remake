@@ -782,6 +782,14 @@ and verify one final offset for the outgoing ID, with no late scroll events.
 
 ### 5. Prototype `localState` and update ordering
 
+The [Step 5 record](scala-js-virtual-dom/step5.md) narrows the sketch to
+a stable Local.Kind[S] with an explicit enqueue destination. Keep it
+experimental for independently mounted, conditional content. Prefer
+native disclosure for inexpensive descendants and model selection for
+shared decisions. Rebuild part maps across the root, then notify only the
+updated branch and its ancestors. The test FIFO establishes synchronous
+offer order. Step 8 must still check the real asynchronous dispatcher.
+
 Start with CollapsibleContent. Compare native disclosure and an enclosing
 model with the proposed state node. Test independent occurrences, nested
 state, keyed moves, incompatible state types and updates after disposal.
