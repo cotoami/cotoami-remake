@@ -123,7 +123,8 @@ final class Probe: NSObject, WKNavigationDelegate {
     }
 }
 
-let footer = CommandLine.arguments.last == "footer"
+let panes = CommandLine.arguments.last == "panes"
+let footer = panes || CommandLine.arguments.last == "footer"
 let timeline = CommandLine.arguments.last == "timeline"
 let app = NSApplication.shared
 let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
@@ -143,7 +144,13 @@ if timeline || footer || CommandLine.arguments.last == "attached" {
 let probe = Probe()
 view.navigationDelegate = probe
 let path = CommandLine.arguments.dropFirst().first ?? "target/vdom-probe/main.js"
-let script = try String(contentsOfFile: path, encoding: .utf8)
-view.loadHTMLString("<body><script>window.onerror=m=>document.body.setAttribute('result',m+' '+document.querySelector('[data-stage]')?.getAttribute('data-stage'))</script><script>\(script)\n</script>", baseURL: timeline ? URL(string: "https://app.cotoami.local/") : nil)
+if panes {
+    // A file navigation creates a back-forward list for the history probe.
+    let page = URL(fileURLWithPath: path)
+    view.loadFileURL(page, allowingReadAccessTo: page)
+} else {
+    let script = try String(contentsOfFile: path, encoding: .utf8)
+    view.loadHTMLString("<body><script>window.onerror=m=>document.body.setAttribute('result',m+' '+document.querySelector('[data-stage]')?.getAttribute('data-stage'))</script><script>\(script)\n</script>", baseURL: timeline ? URL(string: "https://app.cotoami.local/") : nil)
+}
 DispatchQueue.main.asyncAfter(deadline: .now() + (timeline ? 240 : 15)) { exit(2) }
 app.run()
