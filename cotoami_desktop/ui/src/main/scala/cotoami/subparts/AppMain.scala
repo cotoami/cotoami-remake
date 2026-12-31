@@ -182,13 +182,13 @@ object AppMain {
     uiState.paneOpened(PaneFlow.PaneName).toString() ++
       uiState.paneOpened(PaneStock.PaneName).toString()
 
-  private def flowPaneToggle(using dispatch: AppMsg => Unit): ReactNode =
+  private[subparts] def flowPaneToggle(using dispatch: AppMsg => Unit): ReactNode =
     paneToggle(
       onFoldClick = () => dispatch(Msg.SetPaneFlowOpen(false).into),
       onUnfoldClick = () => dispatch(Msg.SetPaneFlowOpen(true).into)
     )
 
-  private def stockPaneToggle(using dispatch: AppMsg => Unit): ReactNode =
+  private[subparts] def stockPaneToggle(using dispatch: AppMsg => Unit): ReactNode =
     paneToggle(
       onFoldClick = () => dispatch(Msg.SetPaneStockOpen(false).into),
       onUnfoldClick = () => dispatch(Msg.SetPaneStockOpen(true).into)

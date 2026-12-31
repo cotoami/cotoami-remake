@@ -151,6 +151,52 @@ object NavigationChecks {
       require(el(".cotonoma-name").textContent == b.name)
       render(ReactNode.empty)
       require(calls.size == 14, calls.toString)
+      render(html.div()(
+        AppMain.flowPaneToggle, AppMain.stockPaneToggle, paneToggle(NavCotonomas.PaneName)
+      ))
+      button(".fold").click()
+      button(".pane-toggle + .pane-toggle .unfold").click()
+      button(".pane-toggle:last-child .fold").click()
+      require(calls.takeRight(3).map(_._2) == Vector(
+        AppMain.Msg.SetPaneFlowOpen(false).into,
+        AppMain.Msg.SetPaneStockOpen(true).into,
+        Msg.SetPaneOpen(NavCotonomas.PaneName, false)
+      ))
+      import modeless.{ModelessNodeProfile, SectionAsServer}
+      def profile(n: Node, value: Server): Unit = {
+        val profile = ModelessNodeProfile.Model(n.id)(using model)._1
+        render(html.div()(
+          ModelessNodeProfile.divSidebar(n, profile)(using model, send(7)),
+          SectionAsServer(value)(using model)
+        ))
+      }
+      profile(other, server)
+      val url = el(".server-url input").asInstanceOf[dom.html.Input]
+      val disclosure = el(".server-connection details")
+      disclosure.setAttribute("open", "")
+      url.focus()
+      require(url.readOnly && el(".node-relationship .privileges li") != null)
+      profile(node, server.copy(server = server.server.copy(urlPrefix = "https://example.org")))
+      require(dom.document.activeElement == url && url.value == "https://example.org")
+      require(disclosure == el(".server-connection details") && disclosure.hasAttribute("open"))
+      val edit = button(".sidebar .edit")
+      edit.click()
+      render(ReactNode.empty)
+      edit.click()
+      require(calls.size == 18 && calls.last._1 == 7)
+      import modeless.SectionAsClient
+      def clientPanel(n: Node): Unit = render(SectionAsClient(new SectionAsClient.Model(
+        n.id, client = Some(Client(n, clients.find(_.nodeId == n.id).get,
+          Some(ActiveClient(n.id, "127.0.0.1"))))
+      ))(using model, send(8)))
+      clientPanel(node)
+      val reset = button(".reset-password")
+      require(reset.disabled && el(".remote-address input").asInstanceOf[dom.html.Input].readOnly)
+      clientPanel(other)
+      reset.click()
+      render(ReactNode.empty)
+      reset.click()
+      require(calls.size == 19 && calls.last._1 == 8)
     } finally {
       node.revokeIconUrl()
       other.revokeIconUrl()

@@ -27,6 +27,10 @@ class PaneHeaderSpec extends ReactMount {
 
   test("navigation and dialog controls dispatch once through the latest visit") {
     panes { (root, host, base) =>
+      // React loaded before jsdom selects the legacy input event shim.
+      val prototype = js.Dynamic.global.globalThis.window.HTMLInputElement.prototype
+      prototype.attachEvent = (() => ()): js.Function0[Unit]
+      prototype.detachEvent = (() => ()): js.Function0[Unit]
       cotoami.subparts.NavigationChecks.run(base, host, view => Flush(() => root.render(view)))
     }
   }

@@ -210,7 +210,7 @@ object ModelessNodeProfile {
     )
   }
 
-  private def divSidebar(node: Node, model: Model)(using
+  private[subparts] def divSidebar(node: Node, model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
