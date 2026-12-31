@@ -943,8 +943,8 @@ native input behavior from frame callbacks.
 [Steps 9J–9N](scala-js-virtual-dom/step9-readiness.md) recommend one
 reversible trial under React, the selectable path text in AppFooter.
 Keep the React fallback and a single owner per slot.
-[Step 10A](scala-js-virtual-dom/step10-results.md) now offers an opt-in
-production path via `COTOAMI_VDOM_PATH=1`. The existing flex child hosts
+[Step 10A](scala-js-virtual-dom/step10-results.md) uses VDOM for the footer path by default.
+Set `COTOAMI_VDOM_PATH=0` for React. The existing flex child hosts
 one text root. The trial adds 11,148 bytes to the uncompressed main chunk
 and requires layout-effect cleanup and tests of both builds. Twelve
 WebKit layout pairs and release history checks matched. [Unlocked reruns](scala-js-virtual-dom/step10-results.md#unlocked-rerun-at-49d958fe)
@@ -953,8 +953,8 @@ builds. At 200 posts, selection p95 was 34 ms on React and 36 ms on the
 trial using frame proxies. Both reached 33 ms for typing. The sync
 timeout did not recur. Both reopened and released their database handles
 on exit. The [manual clipboard check](scala-js-virtual-dom/step10-results.md#manual-clipboard-check)
-passed for Station 19 on both builds. Keep React as the default pending
-the VoiceOver comparison.
+passed for Station 19 on both builds. The user also confirmed equivalent VoiceOver
+output on both builds.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

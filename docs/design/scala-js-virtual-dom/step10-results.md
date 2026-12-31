@@ -215,10 +215,17 @@ The user copied the Station 19 footer path from Cotoami VDOM Preview
 into chat. Both strings matched exactly. Read-only lookups confirmed
 the path against the Station 19 UUID in each disposable database.
 
+### 10A acceptance
+
+The user reported equivalent VoiceOver output for the same footer path
+in React Preview and VDOM Preview. Together with the clipboard comparison,
+unlocked replays and lifecycle checks this passes 10A. Set
+`COTOAMI_VDOM_PATH=0` for the React reference on a fresh build.
+
 **判断**　画面ロック解除後は両版とも1,000件まで完走した。200件の同期停止は
 再現しなかったが、原因は未特定。既存の flex 要素をホストに使い、DOM の階層を
 維持できた。レイアウトエフェクトと内側のルートの寿命、二つのビルドの検証が
-引き続き必要になる。両版の手動コピー結果は一致した。両版の VoiceOver 出力を
-確認するまで、10A は試験ビルドに限定し、標準は React のままとする。
+引き続き必要になる。両版の手動コピー結果は一致した。VoiceOver の読み上げも一致した。
+10A を合格とし、パスの既定値を VDOM に切り替える。
 10B の操作テストと10C のキュー検証は準備済み。メッセージボタン以降の移行、
 React 削除、物理 IME、実描画とヒープの検証は未完了。

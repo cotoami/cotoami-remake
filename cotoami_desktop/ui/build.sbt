@@ -69,10 +69,10 @@ object RenderMetricsBuild {
   Seq(file)
 }.taskValue
 
-// Opt in for a fresh Desktop build. Keep the React reference by default.
+// Set COTOAMI_VDOM_PATH=0 to restore the React footer on a fresh build.
 Compile / sourceGenerators += Def.task {
   val file = (Compile / sourceManaged).value / "FooterBuild.scala"
-  val enabled = sys.env.get("COTOAMI_VDOM_PATH").contains("1")
+  val enabled = sys.env.getOrElse("COTOAMI_VDOM_PATH", "1") == "1"
   IO.write(file, s"""package cotoami.subparts
 object FooterBuild {
   @inline def useVDom: Boolean = $enabled
