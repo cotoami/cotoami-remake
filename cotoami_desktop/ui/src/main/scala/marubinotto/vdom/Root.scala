@@ -2,10 +2,22 @@ package marubinotto.vdom
 
 import org.scalajs.dom
 import VNode.*
+import scala.scalajs.js
+
+@js.native
+private trait Control extends js.Object {
+  var value: String = js.native
+  var checked: Boolean = js.native
+}
 
 final class Root(host: dom.Element) {
   private val doc = host.ownerDocument
+  private final class EventBinding(var callback: dom.Event => Unit) {
+    val listener: js.Function1[dom.Event, Unit] = e => callback(e)
+  }
+
   private final class Mounted(var node: VNode, val first: dom.Node, val last: dom.Node) {
+    var bindings = Map.empty[String, EventBinding]
     var children = Vector.empty[Mounted]
   }
 
@@ -34,7 +46,17 @@ final class Root(host: dom.Element) {
   }
 
   private def remove(m: Mounted): Unit = {
-    if (m.first ne m.last) m.children.foreach(remove)
+    dispose(m)
+    detach(m)
+  }
+
+  private def dispose(m: Mounted): Unit = {
+    m.bindings.foreach { case (name, b) => m.first.removeEventListener(name, b.listener) }
+    m.children.foreach(dispose)
+  }
+
+  private def detach(m: Mounted): Unit = {
+    if (m.first ne m.last) m.children.foreach(detach)
     m.first.parentNode.removeChild(m.first)
     if (m.last ne m.first) m.last.parentNode.removeChild(m.last)
   }
@@ -73,18 +95,28 @@ final class Root(host: dom.Element) {
         val m = result(i)
         patch(m, items(i))
         if (m.last.nextSibling != before) {
-          var cursor = m.first
           val stop = m.last.nextSibling
-          while (cursor != stop) {
-            val next = cursor.nextSibling
-            parent.insertBefore(cursor, before)
-            cursor = next
-          }
+          // Moving a focused node with insertBefore blurs it in WebKit.
+          // Rotate the intervening siblings instead, at most once per list.
+          val active = doc.asInstanceOf[dom.HTMLDocument].activeElement
+          var cursor = m.first
+          while (cursor != stop && !cursor.contains(active)) cursor = cursor.nextSibling
+          if (cursor == stop) move(parent, m.first, stop, before)
+          else move(parent, stop, before, m.first)
         }
       }
       before = result(i).first
     }
     result.toVector
+  }
+
+  private def move(parent: dom.Node, start: dom.Node, stop: dom.Node, before: dom.Node): Unit = {
+    var cursor = start
+    while (cursor != stop) {
+      val next = cursor.nextSibling
+      parent.insertBefore(cursor, before)
+      cursor = next
+    }
   }
 
   private def patch(m: Mounted, node: VNode): Unit = {
@@ -93,8 +125,11 @@ final class Root(host: dom.Element) {
       case Text(s) => if (m.node != node) m.first.nodeValue = s
       case Group(_, items) =>
         m.children = reconcile(m.first.parentNode, m.children, items, m.last)
-      case Element(_, _, items) =>
-        m.children = reconcile(m.first, m.children, items, null)
+      case Element(_, fields, items) =>
+        val old = m.node.asInstanceOf[Element].fields
+        updateElement(m, old, fields) {
+          reconcile(m.first, m.children, items, null)
+        }
     }
     m.node = node
   }
@@ -115,12 +150,54 @@ final class Root(host: dom.Element) {
         val m = Mounted(node, start, end)
         m.children = items.map(mount(parent, _, end))
         m
-      case Element(tag, _, items) =>
+      case Element(tag, fields, items) =>
         val el = doc.createElement(tag)
         val m = Mounted(node, el, el)
-        m.children = items.map(mount(el, _, null))
+        updateElement(m, Fields(), fields)(items.map(mount(el, _, null)))
         parent.insertBefore(el, before)
         m
+    }
+  }
+
+  private def updateElement(m: Mounted, old: Fields, next: Fields)(
+      children: => Vector[Mounted]
+  ): Unit = {
+    val el = m.first.asInstanceOf[dom.HTMLElement]
+    old.attrs.keysIterator.filterNot(next.attrs.contains).foreach(el.removeAttribute)
+    next.attrs.foreach { case (name, v) =>
+      if (!old.attrs.get(name).contains(v)) el.setAttribute(name, v)
+    }
+    old.styles.keysIterator.filterNot(next.styles.contains).foreach(el.style.removeProperty(_))
+    next.styles.foreach { case (name, v) =>
+      if (!old.styles.get(name).contains(v)) el.style.setProperty(name, v, "")
+    }
+
+    m.bindings.foreach { case (name, b) =>
+      if (!next.events.contains(name)) {
+        el.removeEventListener(name, b.listener)
+        m.bindings -= name
+      }
+    }
+    next.events.foreach { case (name, callback) =>
+      m.bindings.get(name) match {
+        case Some(b) => b.callback = callback
+        case None =>
+          val b = EventBinding(callback)
+          el.addEventListener(name, b.listener)
+          m.bindings += name -> b
+      }
+    }
+
+    // Options must exist before setting a select's live value.
+    m.children = children
+    val control = el.asInstanceOf[Control]
+    if (next.value.isDefined || old.value.isDefined) {
+      val v = next.value.getOrElse("")
+      if (control.value != v) control.value = v
+    }
+    if (next.checked.isDefined || old.checked.isDefined) {
+      val v = next.checked.getOrElse(false)
+      if (control.checked != v) control.checked = v
     }
   }
 }
