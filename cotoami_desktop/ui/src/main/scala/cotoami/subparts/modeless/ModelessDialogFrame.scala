@@ -415,6 +415,7 @@ object ModelessDialogFrame {
         }
       },
       Seq(
+        props.onFocus,
         position.map(_.left).getOrElse(0.0),
         position.map(_.top).getOrElse(0.0),
         size.map(_.width).getOrElse(0.0),

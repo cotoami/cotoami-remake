@@ -162,7 +162,7 @@ object SplitPane {
           dom.document.removeEventListener("mouseup", onMouseUp)
         }
       },
-      Seq(props.vertical, props.reverse)
+      Seq(onMouseMove, onMouseUp)
     )
 
     // resize
