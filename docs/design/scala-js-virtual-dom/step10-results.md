@@ -457,3 +457,71 @@ it. Leave P8 for the dialog work and release comparison.
 10A のまま。10B の同期問題は保留し、再調査していない。次は読み取り専用
 ダイアログのフォーカスと解放を検証する。パネル全体の統合には ScrollArea の
 ドラッグ、監視、タイマーの移行と実機確認が残る。
+
+### 10C — read-only dialog
+
+Started at `563856e6`. React characterization `03321e32`, shell extraction
+`8f9ff2d5`, candidate `c26aa714`, attached probe `18105741`.
+Use `COTOAMI_VDOM_NEW_PASSWORD=1` for a fresh build. Unset it to restore
+the React body. The path override `COTOAMI_VDOM_PATH=0` wins. No dependency
+on either panel flag or the full footer. For source rollback remove the
+candidate before the shell extraction.
+
+**Selection.** ModalNewPassword displays a completed result from
+SectionAsClient. It has no edit, submit, asynchronous command or local
+transition. Confirm accepts arbitrary React markup and performs an action.
+Welcome, client management and update screens own additional commands.
+The existing owner-password tests concern input validation. The panel and
+runtime tests cover host lifetime and queue ordering. None exercised
+selection in this read-only field or its optional node action.
+
+**Ownership.** Modal.Stack keeps the model and renders only the top.
+Modal.view still supplies the standard body element for other dialogs.
+Modal.shell shares the open dialog, drag region, article, header, close
+button and error slot. One VDomHost replaces the body div in the trial.
+The node image borrows Node.iconUrl. The view must not revoke the model's
+URL. The profile action and OK use the current dispatcher. Header close
+and OK each send CloseModal for NewPassword. No extra runtime, Local.Work,
+observer, timer, document listener or focus manager. A normal update
+retains the native input and its selection when the value is unchanged.
+Covering with Confirm removes the body and its listeners. Returning
+mounts a fresh input. The existing open attribute does not call showModal.
+
+**Checks.** Use only synthetic values. Never trigger a real client reset
+for the fixture. Run from Desktop UI in separate processes.
+
+```sh
+sbt test
+COTOAMI_VDOM_NEW_PASSWORD=1 sbt test
+COTOAMI_VDOM_PATH=0 COTOAMI_VDOM_NEW_PASSWORD=1 sbt 'testOnly *ReadOnlyDialogSpec'
+sh src/test/js/footer-probe.sh dialog
+COTOAMI_VDOM_NEW_PASSWORD=1 sh src/test/js/footer-probe.sh dialog
+```
+
+ReadOnlyDialogSpec mounts the production stack with and without a principal.
+It checks text, icon alt, changed values, selection, callback replacement,
+profile and close messages, stacked return, and detached clicks. The
+initial jsdom run logged a legacy React attachEvent error despite passing.
+The fixture now provides the same local event shims as existing input
+tests. The clean React characterization preceded implementation.
+
+Both attached WebKit runs kept focus on the opener on entry. They
+preserved a selected range on redraw and field focus through native
+Escape and window resize to 640 × 480. A programmatic click on the
+hit-tested backdrop did not dismiss the dialog. Three OK dismissals
+returned focus to document.body. Retained buttons sent no further
+actions. These are parity observations. Automatic entry or return focus
+and Escape dismissal would require a separate shared interaction decision.
+
+[Automated results](step10-results/18105741/10C/read-only/automated.txt).
+Both builds passed 279 Scala tests across 46 suites. The forced fallback
+passed ReadOnlyDialogSpec. Node passed 19 tests. The original footer
+probe also passed. Vite builds with `--outDir target/dialog-off` and
+`--outDir target/dialog-on` produced main chunks of 5,379,042 and
+5,386,009 bytes (+6,967). Neither assets directory contained
+finishReadOnlyDialog, readonly-ready, fixture-123 or showFooter.
+
+**判断**　読み取り専用の本文を試験用に移行し、既定は10A のままとした。
+実際のパスワード再発行は行わず、架空の値で検証した。Desktop リリースでの
+手動コピー、読み上げ、描画時間は未確認。次は選択ダイアログの依存関係を
+確認する。P8 の Repost 開閉計測は今回のダイアログ確認とは別に残る。

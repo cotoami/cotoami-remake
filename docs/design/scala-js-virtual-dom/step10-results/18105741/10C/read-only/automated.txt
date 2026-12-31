@@ -1,0 +1,29 @@
+ref
+[info] Tests: succeeded 1, failed 0, canceled 0, ignored 0, pending 0
+on
+[info] Tests: succeeded 279, failed 0, canceled 0, ignored 0, pending 0
+forced
+[info] Tests: succeeded 1, failed 0, canceled 0, ignored 0, pending 0
+off
+[info] Tests: succeeded 279, failed 0, canceled 0, ignored 0, pending 0
+ref = React characterization, on = trial, forced = PATH=0 with trial requested, off = default
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 730.706917
+wk-off
+WebKit 21624.5.1.11.3
+Read-only dialog entry, selection, Escape, resize, outside, three closes
+wk-on
+WebKit 21624.5.1.11.3
+Read-only dialog entry, selection, Escape, resize, outside, three closes
+footer
+WebKit 21624.5.1.11.3
+12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown
+ 5386009 target/dialog-on/assets/index-CVidxXGI.js
+ 5379042 target/dialog-off/assets/index-CmDg_KME.js
+ 10765051 total

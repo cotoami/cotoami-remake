@@ -972,6 +972,12 @@ path-only build. Reusing the scroll content ref and native details host
 keeps the DOM shape, but requires two implementations and lifecycle
 checks for each. Desktop release and paint checks remain open.
 The panel shell, header, search field and application roots remain on React.
+The [read-only dialog trial](scala-js-virtual-dom/step10-results.md#10c--read-only-dialog)
+uses `COTOAMI_VDOM_NEW_PASSWORD=1` for a single body root (+6,967 bytes
+over its default build). The shared React shell retains the header and
+stack behavior. Both WebKit builds preserved selection and left Escape
+and backdrop clicks without dismissal. Native copy and accessibility
+checks remain open.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React
