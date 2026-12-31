@@ -95,7 +95,14 @@ export function installReplay(win, metrics, save) {
                   await wait(100)
                 }
               }
-              await perform("sync", () => input(field, value))
+              try {
+                await perform("sync", () => input(field, value))
+              } catch (error) {
+                // Keep fixture text out of reports, including on a lost publication.
+                throw new Error(`${error.message ?? error} at edit ${i + 1}, connected=${field.isConnected}, ` +
+                  `current=${field === find(".flow-input textarea")}, focused=${doc.activeElement === field}, ` +
+                  `matches=${field.value === value}, busy=${metrics.busy}, last=${metrics.last?.action}`)
+              }
               check(field.value === value, "Draft did not settle")
             }
             await output()
