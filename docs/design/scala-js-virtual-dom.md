@@ -12,11 +12,15 @@ and run without a sibling checkout. Porting changes to `scalafui` is a
 separate follow-up.
 
 The goal is to replace React in Cotoami Desktop with a Scala.js virtual DOM.
-Design a synchronous renderer around the existing model, message queue
-and explicit effects. Test whether it can outperform optimized React
-on real interactions. A win on every metric is unnecessary. Evaluate
-the architectural benefits separately, including explicit state ownership,
-predictable effect ordering and the ability to test behavior in pure Scala.
+Removing the React dependency has value in itself. A synchronous renderer
+built around the existing model, message queue and explicit effects also
+makes state ownership and effect ordering explicit and lets us test more
+behavior in pure Scala.
+
+The migration will proceed even if optimized React remains faster.
+Measure the gap on real interactions and use it to prioritize improvements.
+Each production switch still requires interaction parity, resource cleanup
+and the agreed latency budgets.
 
 ## What needs to survive React?
 
@@ -869,21 +873,22 @@ close the gap with optimized React without retaining old models.
    justify the extra bookkeeping.
 3. **Test finer inputs.** Use structural sharing to limit repository
    invalidation. Apply equivalent selectors to React and include their cost.
-4. **Decide whether to proceed.** Compare correctness, performance, retained
+4. **Choose which optimizations to retain.** Compare correctness, performance, retained
    memory and maintenance cost. Keep eager rendering available. Record the
    evidence for retaining or rejecting each optimization before considering
    runtime integration.
 
-**Step 8 decision — pause before integration.** The
+**Step 8 decision — continue to runtime integration.** The
 [measurements and retention audit](scala-js-virtual-dom/step8.md)
 support opt-in mounted reuse for explicit inputs. Keep eager callers
 and the existing controller traversal. At 200 rows nested reuse cut
 first selection to 5 ms from 15–17 ms, against 4 ms for React.
 Broad body inputs retained 20 model generations in a 20-row edit
 cycle. Projecting dependencies improved single edits in both renderers
-but increased selection costs. Revisit the application input contract,
-native interaction evidence and resource retention before proceeding.
-Keep the production Timeline on React.
+but increased selection costs. Keep whole-model reuse out of the runtime.
+Use Step 9 to verify real delivery and commit ordering. Keep the production
+Timeline on React until its input lifetimes, native interactions and
+latency budgets have been verified.
 
 ### 9. Integrate the renderer with the local fui runtime
 

@@ -245,8 +245,11 @@ equivalence, native persistence or release comparison. Physical J1–J7
 remain open, including synthetic J7 unintended submission and D4 loss
 of 350 px. Keep P3/P4 and both P8 directions at 100 ms p95, P5/P7 at
 50 and P6 at 33 for 20 and 200 with the original P1/P6/P7 exceptions.
-No native budget claim. Pause migration. Retain opt-in Memo and eager
-callers. Leave React Timeline, Program, Runtime and Step 9 untouched.
+No native budget claim. Retain opt-in Memo and eager callers. Continue
+with Step 9 runtime integration as the next step. Use the measured gaps
+to prioritize optimization even if React remains faster. Defer the
+production Timeline switch pending interaction, retention and latency
+checks. Step 8 left the React Timeline, Program and Runtime unchanged.
 
 ### Diagnostic checks
 
