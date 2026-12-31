@@ -892,23 +892,23 @@ latency budgets have been verified.
 
 #### 8E–8H. Reduce renderer overhead before Step 9
 
-Follow the [Step 8 follow-up work order](scala-js-virtual-dom/step8-followup-plan.md).
-Keep application inputs and reuse boundaries fixed to isolate renderer costs.
+The [follow-up](scala-js-virtual-dom/step8-followup.md) completed the
+[8E–8H work order](scala-js-virtual-dom/step8-followup-plan.md). Keep
+one renderer change. For equal lengths, check all sibling keys and
+compatible kinds before writing. On success patch in reverse and reuse
+the mounted occurrence vector. On mismatch use the original keyed and
+positional algorithm. A matching slot still performs normal patching,
+including live control repair, controller work and callback replacement.
 
-- **8E.** Profile CPU time, allocation and GC. Separate deferred view
-  construction from reconciliation and browser work.
-- **8F.** Test simpler reconciliation for single children, positional
-  lists and stable key order. Preserve the general fallback.
-- **8G.** Reduce intermediate Fields allocations while preserving the
-  Scala DSL, modifier order and immutable snapshots.
-- **8H.** Where profiling justifies it, compare private Scala.js array
-  and dictionary storage with existing collections, including conversion
-  costs and retention.
-
-Measure small improvements against clock resolution and baseline noise.
-Check tail latency, correctness and maintenance cost before retaining
-each change. Proceed to Step 9 after the review even if no optimization
-qualifies or React remains faster.
+At 200 rows paired direct nested first selection went from 5 to 4 ms
+and edit from 4–5 to 3 across three sets. Direct eager synchronous
+select slowed by 1–2 ms in paired runs. Round trips corroborated the
+nested gains. Clear alone was inconclusive. Leave Fields, public collections,
+application predicates and controller traversal unchanged. The remaining
+cost of deferred construction versus DOM work, actual JSC allocations,
+GC, physical IME, D4, FLIP and release performance remain open. The
+whole-model retention findings still rule out copying the measured
+nested inputs into production. Step 9 remains the next experiment.
 
 ### 9. Integrate the renderer with the local fui runtime
 
