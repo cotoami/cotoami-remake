@@ -10,6 +10,7 @@ import cats.effect.IO
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
+import marubinotto.vdom.html as v
 import marubinotto.optionalClasses
 import marubinotto.fui.Cmd
 import marubinotto.components.{toolButton, ScrollArea}
@@ -200,29 +201,36 @@ object SectionPins {
   private[subparts] def layoutSwitch(cotonoma: Cotonoma, layout: Layout)(using
       context: Context, dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-      section(className := "layout-switch")(
-        buttonLayout(
-          cotonoma.id,
-          Layout.Document,
-          layout,
-          "view_agenda",
-          context.i18n.text.SectionPins_layout_document
-        ),
-        buttonLayout(
-          cotonoma.id,
-          Layout.Columns,
-          layout,
-          "view_column",
-          context.i18n.text.SectionPins_layout_columns
-        ),
-        buttonLayout(
-          cotonoma.id,
-          Layout.Masonry(),
-          layout,
-          "browse",
-          context.i18n.text.SectionPins_layout_masonry
-        )
+    {
+      val text = context.i18n.text
+      val choices = Seq(
+        (Layout.Document, "view_agenda", text.SectionPins_layout_document),
+        (Layout.Columns, "view_column", text.SectionPins_layout_columns),
+        (Layout.Masonry(), "browse", text.SectionPins_layout_masonry)
       )
+      if (PanelBuild.navigation) {
+        val buttons = choices.map { case (choice, symbol, tip) =>
+          val selected = choice.name == layout.name
+          v.button(
+            v.className := s"default tool ${layoutClasses(choice, selected)}",
+            v.attr("data-tooltip") := tip,
+            v.attr("data-placement") := "bottom",
+            v.disabled := selected,
+            v.onMouseOver := (_.stopPropagation()),
+            v.onClick := (_ => if (!selected) dispatch(Msg.SwitchLayout(cotonoma.id, choice)))
+          )(PanelNodes.icon(symbol))
+        }
+        PanelNodes.sectionHost(("layout-switch", v.group()(buttons)))
+      } else
+        section(className := "layout-switch")(
+          choices.map { case (choice, symbol, tip) =>
+            buttonLayout(cotonoma.id, choice, layout, symbol, tip)
+          }*
+        )
+    }
+
+  private def layoutClasses(layout: Layout, selected: Boolean) =
+    optionalClasses(Seq((s"layout-${layout.name.toLowerCase()}", true), ("selected", selected)))
 
   private[subparts] def sectionSuperCotonomas()(using
       context: Context,
@@ -230,7 +238,15 @@ object SectionPins {
   ): ReactNode = {
     val (ofFocused, ofPinned) = context.repo.superCotonomasOfStock
     Option.when(!ofFocused.isEmpty || !ofPinned.isEmpty) {
-      section(className := "super-cotonomas")(
+      if (PanelBuild.navigation) {
+        def list(css: String, rooms: Seq[Cotonoma]) =
+          v.Tag("ul")(v.className := css)(
+            rooms.map(room => v.Tag("li")(v.key := room.id.uuid)(PanelNodes.link(room)))
+          )
+        PanelNodes.sectionHost(("super-cotonomas", v.group()(
+          list("of-focused", ofFocused), list("of-pinned", ofPinned)
+        )))
+      } else section(className := "super-cotonomas")(
         ul(className := "of-focused")(
           ofFocused.map(liSuperCotonoma)*
         ),
@@ -278,12 +294,7 @@ object SectionPins {
     toolButton(
       symbol = symbol,
       tip = Some(tip),
-      classes = optionalClasses(
-        Seq(
-          (s"layout-${layout.name.toLowerCase()}", true),
-          ("selected", selected)
-        )
-      ),
+      classes = layoutClasses(layout, selected),
       disabled = selected,
       onClick = _ => dispatch(Msg.SwitchLayout(cotonomaId, layout))
     )

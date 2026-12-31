@@ -259,7 +259,22 @@ object SectionTraversals {
       traversalIndex: Int
   )(using dispatch: Into[AppMsg] => Unit): Option[ReactNode] =
     Option.when(!parents.isEmpty) {
-      div(className := "parents")(
+      if (PanelBuild.navigation) {
+        import marubinotto.vdom.html as v
+        marubinotto.react.VDomHost("parents", v.group()(
+          v.Tag("ul")(v.className := "traverse-to-parents")(
+            parents.map { case (parent, ito) =>
+              v.Tag("li")(v.key := ito.id.uuid)(
+                v.button(
+                  v.className := "parent default",
+                  v.onClick := (_ => dispatch(Msg.StepToParent(traversalIndex, parent.id)))
+                )(parent.abbreviate.getOrElse(""))
+              )
+            }
+          ),
+          v.div(v.className := "arrow")(PanelNodes.icon("arrow_downward"))
+        ))
+      } else div(className := "parents")(
         ul(className := "traverse-to-parents")(
           parents.map { case (parent, ito) =>
             li(key := ito.id.uuid)(
