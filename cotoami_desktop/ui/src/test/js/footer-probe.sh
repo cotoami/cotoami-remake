@@ -1,8 +1,9 @@
 #!/bin/sh
-# Run from Desktop UI on macOS. Pass dialog to run the read-only modal fixture.
+# Run from Desktop UI on macOS. Pass dialog or selection for the corresponding modal fixture.
 set -eu
 entry=FooterProbe
 if [ "${1:-}" = dialog ]; then entry=ReadOnlyDialogProbe; fi
+if [ "${1:-}" = selection ]; then entry=SelectionDialogProbe; fi
 sbt 'set Compile / sources += (Test / scalaSource).value / "marubinotto/react/'"${entry}"'.scala"' \
   'set Compile / mainClass := Some("marubinotto.react.'"${entry}"'")' \
   'set Compile / fullLinkJS / scalaJSLinkerOutputDirectory := target.value / "footer-probe"' fullLinkJS

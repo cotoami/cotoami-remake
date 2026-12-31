@@ -16,7 +16,9 @@ final class Probe: NSObject, WKNavigationDelegate {
                 print(error?.localizedDescription ?? "Probe failed")
                 exit(1)
             }
-            if value == "readonly-ready" && footer {
+            if ["readonly-ready", "selection-ready"].contains(value) && footer {
+                let selection = value == "selection-ready"
+                let finish = selection ? "finishSelectionDialog" : "finishReadOnlyDialog"
                 for type in [NSEvent.EventType.keyDown, .keyUp] {
                     let event = NSEvent.keyEvent(with: type, location: .zero,
                         modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -26,12 +28,14 @@ final class Probe: NSObject, WKNavigationDelegate {
                 }
                 window.setContentSize(NSSize(width: 640, height: 480))
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    view.evaluateJavaScript("finishReadOnlyDialog(); true") { ok, error in
+                    view.evaluateJavaScript("\(finish)(); true") { ok, error in
                         guard ok as? Bool == true else {
                             print((error as NSError?)?.userInfo ?? [:])
                             exit(1)
                         }
-                        print("Read-only dialog entry, selection, Escape, resize, outside, three closes")
+                        print(selection
+                            ? "Selection entry, Escape, resize, outside, overflow, keyed rows, actions, teardown"
+                            : "Read-only dialog entry, selection, Escape, resize, outside, three closes")
                         exit(0)
                     }
                 }
