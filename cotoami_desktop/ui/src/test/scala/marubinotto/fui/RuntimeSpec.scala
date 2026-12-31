@@ -1014,6 +1014,61 @@ class RuntimeSpec extends AsyncFunSuite {
     }.timeout(3.seconds).unsafeToFuture()
   }
 
+  test("React host shares the application FIFO and rejects work from closed visits") {
+    environment.use { _ =>
+      val host = dom.document.getElementById("app")
+      val kind = Local.Kind[Int]()
+      var submit: Local.Submit[Int] = _ => ()
+      var send: Int => Unit = _ => ()
+      var trace = Vector.empty[String]
+      var released = 0
+      def visible(text: String): IO[Unit] = IO.defer {
+        if (host.textContent == text) IO.unit
+        else IO.sleep(2.millis) *> visible(text)
+      }
+      for {
+        ready <- Deferred[IO, Unit]
+        run = Browser.runWith(host, Renderer.react) { enqueue =>
+          Program[Int, Int](
+            _ => (0, Cmd.none),
+            (model, dispatch) => {
+              send = dispatch
+              if (model < 0) div("closed")
+              else marubinotto.react.VDomHost("slot", kind(0, enqueue) { (n, next) =>
+                submit = next
+                html.span()(s"$model/$n")
+              })
+            },
+            (msg, _) => { trace :+= s"app$msg"; (msg, Cmd.none) },
+            _ => Sub.Impl("live", fs2.Stream.eval(ready.complete(())) >>
+              fs2.Stream.never[IO].onFinalize(IO { released += 1 }))
+          )
+        }
+        _ <- run.background.use { _ =>
+          ready.get *> visible("0/0") *> IO.defer {
+            val first = submit
+            IO {
+              first(n => { trace :+= "one"; n + 1 })
+              send(1)
+              first(n => { trace :+= "two"; n + 1 })
+            } *> visible("1/2") *> IO {
+              assert(trace == Vector("one", "app1", "two"))
+              send(-1)
+            } *> visible("closed") *> IO(send(2)) *> visible("2/0") *> IO {
+              first(n => { trace :+= "stale"; n + 9 })
+              submit(_ + 1)
+              send(3)
+            } *> visible("3/1")
+          }
+        }
+        _ <- IO { submit(_ + 1); send(4) }
+      } yield {
+        assert(released == 1 && host.childNodes.length == 0)
+        assert(trace.takeRight(3) == Vector("app-1", "app2", "app3"))
+      }
+    }.timeout(3.seconds).unsafeToFuture()
+  }
+
   test("moves, skipped parents, removal and reopen isolate retained submitters across roots") {
     environment.use { _ =>
       val host = dom.document.getElementById("app")
