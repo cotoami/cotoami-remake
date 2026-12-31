@@ -392,6 +392,15 @@ object Modal {
       error: Option[String] = None,
       bodyClasses: String = ""
   )(title: ReactNode*)(body: ReactNode*): ReactNode =
+    shell(dialogClasses, closeButton, error)(title*)(
+      div(className := s"dialog-body ${bodyClasses}")(body*)
+    )
+
+  private[subparts] def shell[M <: Modal](
+      dialogClasses: String,
+      closeButton: Option[(Class[M], Into[AppMsg] => Unit)],
+      error: Option[String] = None
+  )(title: ReactNode*)(bodyElement: ReactNode): ReactNode =
     dialog(
       className := dialogClasses,
       marubinotto.react.html.open := true,
@@ -408,7 +417,7 @@ object Modal {
           h1()(title*)
         ),
         error.map(e => section(className := "error")(e)),
-        div(className := s"dialog-body ${bodyClasses}")(body*)
+        bodyElement
       )
     )
 
