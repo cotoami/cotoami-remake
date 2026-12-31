@@ -1,7 +1,8 @@
 package cotoami.subparts.modals
 
 import scala.util.chaining._
-import marubinotto.react.ReactNode
+import marubinotto.react.{FunctionalComponent, ReactNode, VDomHost}
+import marubinotto.vdom.html as v
 import marubinotto.react.html._
 
 import marubinotto.fui.Cmd
@@ -10,7 +11,7 @@ import marubinotto.components.{toolButton, Flipped, Flipper, ScrollArea}
 import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.Coto
 import cotoami.repository.Cotos
-import cotoami.subparts.{Modal, PartsCoto}
+import cotoami.subparts.{Modal, PanelBuild, PartsCoto}
 
 object ModalSelection {
 
@@ -57,37 +58,65 @@ object ModalSelection {
       dispatch: Into[AppMsg] => Unit
   ): ReactNode = {
     val cotos = context.repo.cotos
-    Modal.view(
+    val title = s"${context.i18n.text.ModalSelection_title} (${cotos.selectedIds.size})"
+    Modal.shell(
       dialogClasses = "selection",
       closeButton = Some((classOf[Modal.Selection], dispatch))
     )(
-      Modal.spanTitleIcon("check_box"),
-      s"${context.i18n.text.ModalSelection_title} (${cotos.selectedIds.size})"
+      if (PanelBuild.selection) heading(title)
+      else h1()(Modal.spanTitleIcon("check_box"), title)
     )(
-      ScrollArea(className = Some("selected-cotos"))(
-        Flipper(
-          element = "section",
-          className = "selected-cotos",
-          flipKey = cotos.selectedIds.length.toString()
-        )(
-          cotos.selected.map(coto =>
-            Flipped(key = coto.id.uuid, flipId = coto.id.uuid)(
-              articleCoto(coto)
-            ): ReactNode
-          )
-        )
-      ),
-      Option.when(model.enableClear) {
-        div(className := "buttons")(
-          button(
-            `type` := "button",
-            className := "cancel contrast outline",
-            onClick := (_ => dispatch(Msg.Clear.into))
-          )(context.i18n.text.ModalSelection_clear)
-        )
-      }
+      div(className := "dialog-body")(
+        previews(cotos),
+        Option.when(model.enableClear)(actions(context.i18n.text.ModalSelection_clear))
+      )
     )
   }
+
+  private lazy val heading = FunctionalComponent[String] { title =>
+    val view = v.group()(
+      v.span(v.className := "title-icon")(
+        v.span(v.className := "material-symbols")("check_box")
+      ),
+      title
+    )
+    h1(ref := VDomHost.useHost[org.scalajs.dom.html.Element](view))()
+  }
+
+  private def actions(label: String)(using dispatch: Into[AppMsg] => Unit): ReactNode =
+    if (PanelBuild.selection)
+      VDomHost("buttons", v.button(
+        v.attr("type") := "button",
+        v.className := "cancel contrast outline",
+        v.onClick := (_ => dispatch(Msg.Clear.into))
+      )(label))
+    else
+      div(className := "buttons")(
+        button(
+          `type` := "button",
+          className := "cancel contrast outline",
+          onClick := (_ => dispatch(Msg.Clear.into))
+        )(label)
+      )
+
+  // Keep the snapshot, keyed articles and rich previews in the same React tree.
+  private def previews(cotos: Cotos)(using
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ): ReactNode =
+    ScrollArea(className = Some("selected-cotos"))(
+      Flipper(
+        element = "section",
+        className = "selected-cotos",
+        flipKey = cotos.selectedIds.length.toString()
+      )(
+        cotos.selected.map(coto =>
+          Flipped(key = coto.id.uuid, flipId = coto.id.uuid)(
+            articleCoto(coto)
+          ): ReactNode
+        )
+      )
+    )
 
   private def articleCoto(coto: Coto)(using
       context: Context,
