@@ -983,6 +983,12 @@ uses `COTOAMI_VDOM_SELECTION=1` for the heading and optional clear action
 (+6,945 bytes over its default build). The shared close button retains
 focus when another dialog covers Selection. The two temporary hosts
 can be consolidated once rich previews and list motion move together.
+The [pane header trials](scala-js-virtual-dom/step10-results.md#10c--independent-pane-headers)
+use `COTOAMI_VDOM_FLOW_HEADER=1` for focused navigation and
+`COTOAMI_VDOM_SEARCH_HEADER=1` for the executed query. Together they
+add 7,515 uncompressed bytes. Both builds passed attached WebKit
+history and resize checks. Keep Desktop D4 open for the navigation
+trial. Input, scrolling and article ownership stay with React.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

@@ -1,0 +1,37 @@
+ref
+[info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
+on
+[info] Tests: succeeded 283, failed 0, canceled 0, ignored 0, pending 0
+forced
+[info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
+off
+[info] Tests: succeeded 283, failed 0, canceled 0, ignored 0, pending 0
+ref = React characterization, on = both headers, forced = PATH=0 with both requested, off = default
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 612.030708
+Excluded initial loadHTMLString timeout, diagnostic [history.length, hash, innerHeight, result, focus, buttons]
+[1,"#detail",740,null,"BUTTON",4]
+file-off
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown
+file-on
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown
+direct
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+bridge
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+footer
+WebKit 21624.5.1.11.3
+12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown
+ 5386765 target/panes-on/assets/index-DaZo8RGD.js
+ 5379250 target/panes-off/assets/index-qUaYdKSq.js
+ 10766015 total

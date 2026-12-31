@@ -606,3 +606,76 @@ finishReadOnlyDialog or showFooter.
 プレビューとアニメーションの移行後に統合する。既定は10A のまま。
 Desktop リリースでの実操作と P8 の Repost 開閉計測は未実施。次は一覧や
 エディタから独立したペインの子要素を調べる。
+
+### 10C — independent pane headers
+
+Started at `fbbefa69`. React characterization `15c8b25f`, header host
+and mouseover binding `14eef997`, focused navigation `3a845c8b`,
+executed query `bf51c94b`, attached probe `e98a4218`. Set either flag
+independently before a fresh build. Unsetting a flag restores that
+React header. `COTOAMI_VDOM_PATH=0` overrides both. Revert the two
+surface commits before removing the host. No default switch.
+
+| Flag | Candidate | Retained owner |
+| --- | --- | --- |
+| `COTOAMI_VDOM_FLOW_HEADER=1` | Back and Close together inside the focused Coto header | React chooses the focused branch and owns SectionCotoDetails, its keyed ScrollArea and articles |
+| `COTOAMI_VDOM_SEARCH_HEADER=1` | Search symbol and executed query inside the results header | React owns the AppHeader input, results, loading marker and scroll pagination |
+
+**Scope.** D4 already checks returning from details to Timeline on the
+reference. It did not check Back versus UnfocusCoto delivery, tooltip
+updates or detached controls on the candidate. The existing panel
+probes exercise ScrollArea cleanup. Here the header remains independent
+of the details viewport key. The two native buttons stop mouseover
+propagation as toolButton does, while clicks still bubble. Back calls
+window.history.back once. Close sends UnfocusCoto through the current
+dispatcher. Main retains URL, focus and geomap updates. The search
+header reads only executedQuery, even when a different query is pending.
+Neither view owns local state, subscriptions, observers or timers.
+The existing VDomHost layout effects dispose the nested root and its
+event bindings. No new Local.Work producer or runtime.
+
+PaneStock switches between the embedded browser and the graph. Keep
+map controls with the split orientation and native map lifecycle.
+Graph scrolling depends on traversal identity and horizontal reveal.
+The SectionPins layout switch is a separate candidate with disabled
+and selected states, room-specific preferences and a Masonry width.
+Keep the article toolbar and drag geometry with their respective lists.
+
+**Checks.** From Desktop UI run the following with the two header flags
+unset, then repeat with both set to 1.
+
+```sh
+sbt test
+sh src/test/js/footer-probe.sh panes
+```
+
+PaneHeaderSpec mounts both production panes. It covers a changed Coto,
+a fresh details viewport, stable button focus, English and Japanese Back
+labels, hover suppression, bubbling, callback replacement, removal and
+reopen. Search checks empty, literal markup and a long Japanese query,
+pending input, loading and viewport focus. The attached fixture uses
+the app stylesheet and both panes in sequence. It navigates from
+#detail back to #previous, resizes the window, activates Close, retries
+the detached controls, checks escaped query text and unmounts.
+
+The first candidate probe timed out. With loadHTMLString and no base
+URL the page stayed on #detail with history length 1 after two pushes,
+even when deferred. The pane probe now loads one generated local HTML
+file with read access limited to that file and checks history length
+before activation. The same bundle passed without delays. Both fresh
+file-based builds passed. Other fixtures retain their existing loader.
+No application navigation change.
+
+[Automated results](step10-results/e98a4218/10C/panes/automated.txt).
+Both builds passed 283 Scala tests in 48 suites. Forced React with
+both flags requested passed PaneHeaderSpec. Node passed 19 tests.
+Both interactions.sh modes and the original footer probe passed.
+Vite with `--outDir target/panes-off` and `--outDir target/panes-on`
+produced 5,379,250 and 5,386,765 byte main chunks (+7,515).
+Neither assets directory matched the pane result, missing history
+assertion, footer or selection probe globals or render-metrics marker.
+
+**判断**　詳細のナビゲーションと検索結果の見出しを独立した試験対象にした。
+既定は10A のまま。検索入力、記事、エディタ、Timeline は変更していない。
+Desktop リリースでの D4 のスクロール復元と描画時間は未確認。次の候補は
+PaneStock 内の SectionPins のレイアウト切り替え。
