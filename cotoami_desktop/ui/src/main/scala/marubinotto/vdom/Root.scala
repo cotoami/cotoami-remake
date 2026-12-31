@@ -140,6 +140,22 @@ final class Root(host: dom.Element) {
   private def reconcile(parent: dom.Node, old: Vector[Mounted],
       items: Vector[VNode], end: dom.Node): Vector[Mounted] = {
     if (old.isEmpty && items.isEmpty) return Vector.empty
+    // Check the entire sequence before writing. A mismatch needs the
+    // original occurrences intact for keyed and positional matching.
+    var prefix = 0
+    if (old.size == items.size) {
+      while (prefix < old.size && old(prefix).node.key == items(prefix).key &&
+          compatible(old(prefix).node, items(prefix))) prefix += 1
+      if (prefix == old.size) {
+        // Keep the general path's reverse patch order, including live repairs.
+        var i = old.size - 1
+        while (i >= 0) {
+          patch(old(i), items(i))
+          i -= 1
+        }
+        return old
+      }
+    }
     val keyed = scala.collection.mutable.Map.empty[String, Int]
     old.indices.foreach(i => old(i).node.key.foreach(k => keyed(k) = i))
     val keep = Array.fill(old.size)(false)
