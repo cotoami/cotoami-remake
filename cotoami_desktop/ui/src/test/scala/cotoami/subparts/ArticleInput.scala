@@ -21,8 +21,22 @@ private[subparts] case class ArticleInput(
 private[subparts] object ArticleInput {
   // Coto.equals ignores same-timestamp replacements, including changed text.
   def sameBody(a: BodyInput,b: BodyInput): Boolean = (a.coto eq b.coto) && a == b
+  // The visible room list excludes the focused room. The click payload
+  // includes it, and entity equality ignores same-timestamp replacements.
+  private def sameDialog(a: Option[Modal.Repost], b: Option[Modal.Repost]): Boolean =
+    (a, b) match {
+      case (Some(left), Some(right)) =>
+        val x = left.model
+        val y = right.model
+        (x.coto eq y.coto) && (x.originalCoto eq y.originalCoto) &&
+          x.alreadyPostedIn.size == y.alreadyPostedIn.size &&
+          x.alreadyPostedIn.lazyZip(y.alreadyPostedIn).forall(_ eq _)
+      case (None, None) => true
+      case _ => false
+    }
+
   def same(a: ArticleInput,b: ArticleInput): Boolean =
-    sameBody(a.body,b.body) && a == b &&
+    sameBody(a.body,b.body) && a == b && sameDialog(a.dialog, b.dialog) &&
       a.parents.lazyZip(b.parents).forall((x,y) => (x._1 eq y._1) && (x._2 eq y._2)) &&
       a.rooms.lazyZip(b.rooms).forall((x,y) => x eq y) &&
       a.author.forall(x => b.author.exists(y => x eq y))

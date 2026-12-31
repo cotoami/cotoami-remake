@@ -63,6 +63,23 @@ class GenerationSpec extends MountedContent {
     }
   }
 
+  test("the article projection drops graph work and unrelated busy flags") {
+    mounted { (_, _, _) =>
+      import scala.collection.immutable.HashSet
+      val c = post(1)
+      val other = post(2)
+      val m = model(Vector(c,other))
+      val busy = HashSet(c.id, other.id)
+      val r = m.repo.copy(graphLoaded = busy, graphLoading = busy,
+        reordering = busy, deleting = busy, pinning = busy)
+      val row = Frame(m.copy(repo = r), Vector(c.id), _ => ()).rows.head._2.get
+      val projected = TimelineProjection.project(row).context.repo
+      assert(projected.graphLoaded.isEmpty && projected.graphLoading.isEmpty)
+      assert(projected.reordering.isEmpty && projected.cotos.map.keySet == Set(c.id))
+      assert(projected.deleting == Set(c.id) && projected.pinning == Set(c.id))
+    }
+  }
+
   test("200 rows isolate the map identity miss from actual body changes") {
     mounted { (_, _, _) =>
       val posts = Vector.tabulate(200)(post)
@@ -76,6 +93,8 @@ class GenerationSpec extends MountedContent {
       assert(pairs.count((a,b) => a.reusable(b)) == 0)
       assert(pairs.count((a,b) => a.sameContent(b)) == 199)
       assert(pairs.count((a,b) => a.copy(context = b.context).reusable(b)) == 199)
+      assert(before.map(ArticleInput.resolve).zip(after.map(ArticleInput.resolve))
+        .count((a,b) => ArticleInput.same(a,b)) == 199)
       val projected = after.map(TimelineProjection.project)
       assert(projected.map(_.context.repo.cotos.map.size).sum == 200)
       assert(before.map(TimelineProjection.project).zip(projected)

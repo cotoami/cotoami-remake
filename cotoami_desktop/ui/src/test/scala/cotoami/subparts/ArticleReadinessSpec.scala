@@ -7,7 +7,7 @@ import org.scalajs.dom
 class ArticleReadinessSpec extends MountedContent {
   import TimelineReplay.*
 
-  test("counterexample: equal timestamps can hide a focused room in a deferred repost") {
+  test("a same-timestamp focused room replacement invalidates only the article") {
     mounted { (_, host, _) =>
       val c = post(1).copy(postedInId = Some(Id("room")))
       val m = model(Vector(c))
@@ -17,13 +17,16 @@ class ArticleReadinessSpec extends MountedContent {
       val base = Frame(m,Vector(c.id),_ => ())
       def input(f: Frame) = ArticleInput.resolve(f.rows.head._2.get)
       val before = input(base)
-      val after = input(base.copy(model = m.copy(repo = r.copy(
-        cotonomas = r.cotonomas.copy(map = Map(room.id -> renamed))))))
+      val changed = base.copy(model = m.copy(repo = r.copy(
+        cotonomas = r.cotonomas.copy(map = Map(room.id -> renamed)))))
+      val after = input(changed)
       assert(before.rooms.isEmpty && after.rooms.isEmpty)
       def label(a: ArticleInput) = a.dialog.get.model.alreadyPostedIn.head.name
       assert(label(before) == "Room" && label(after) == "Renamed")
-      // Exercise the measured predicate with the same deferred dialog lookup
-      // as the disposable shell. Keep this rejected design reproducible.
+      assert(before == after) // Negative control for structural equality.
+      assert(ArticleInput.sameBody(before.body, after.body))
+      assert(!ArticleInput.same(before, after))
+      assert(ArticleInput.same(after, input(changed)))
       var observed = ""
       val kind = vdom.Memo.Kind[ArticleInput](ArticleInput.same) { a =>
         vdom.html.button(vdom.html.onClick := (_ => observed = label(a)))("repost")
@@ -33,7 +36,7 @@ class ArticleReadinessSpec extends MountedContent {
         root.render(kind(before))
         root.render(kind(after))
         host.querySelector("button").asInstanceOf[dom.HTMLElement].click()
-        assert(observed == "Room" && observed != label(after))
+        assert(observed == "Renamed" && observed == label(after))
       } finally root.unmount()
     }
   }

@@ -117,6 +117,25 @@ class TimelineSliceSpec extends MountedContent {
           }
           inRoom("Other")
           inRoom("Renamed")
+          // The focused room is omitted from visible labels but belongs
+          // to the repost payload. Replace only its reference and name.
+          val current = r.cotonomas.focused.get
+          val here = a.copy(postedInId = Some(current.id))
+          val items = r.cotos.copy(map = (r.cotos.map - a.id).updated(a.id, here))
+          for (room <- Seq(current, current.copy(name = "Renamed here"))) {
+            val rooms = r.cotonomas.copy(map = Map(room.id -> room))
+            show(base.copy(model = m.copy(repo = r.copy(cotos = items, cotonomas = rooms))))
+            assert(q(".also-posted-in") == null && q("article") == first)
+            val previous = offered.size
+            q(".repost-coto").click()
+            assert(offered.size == previous + 1)
+            offered.last match {
+              case Msg.ModalMsg(Modal.Msg.OpenModal(Modal.Repost(dialog), _)) =>
+                assert(dialog.originalCoto eq here)
+                assert(dialog.alreadyPostedIn.head eq room)
+              case _ => fail("wrong repost payload")
+            }
+          }
           val linked = r.copy(itos = r.itos.put(edge))
           show(base.copy(model = m.copy(repo = linked)))
           assert(q(".parent").textContent.contains("Post"))

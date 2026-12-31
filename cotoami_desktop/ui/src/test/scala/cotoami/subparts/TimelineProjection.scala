@@ -27,7 +27,16 @@ private[subparts] object TimelineProjection {
     val roots = Iterator(r.currentCotonoma, r.currentNodeRootCotonoma).flatten.map(_.cotoId)
     val ids = Iterator(id, row.post.id) ++ row.coto.repostOfId.iterator ++ parents ++ roots
     val entities = ids.flatMap(k => r.cotos.get(k).map(k -> _)).toMap
-    val repo = r.copy(cotos = r.cotos.copy(map = entities))
+    // Copy only article dependencies. Copying Root wholesale kept unrelated
+    // graph processing sets reachable through every memoized row.
+    val repo = Root(
+      nodes = r.nodes,
+      cotonomas = r.cotonomas,
+      cotos = r.cotos.copy(map = entities),
+      itos = r.itos,
+      deleting = r.deleting.filter(_ == id),
+      pinning = r.pinning.filter(_ == id)
+    )
     row.copy(context = Inputs(ctx.time, ctx.i18n, ctx.resourceDir, ctx.databaseFolder,
       ctx.uiState, repo, ctx.geomap, ctx.modeless))
   }
