@@ -141,9 +141,7 @@ the flag restored the reference and the seven footer tests still passed.
 Node passed 19 tests. RuntimeProbe linked without react or react-dom in
 the esbuild metadata. BrowserProbe and direct, bridge and Mermaid widget
 checks passed. Both interactions.sh modes initially passed. A later direct
-run and both SKIP_LINK retries timed out after the popover stage. Repeat
-both on an unlocked display before promotion. The shared harness remains
-an open check. The footer-only mouse probe initially failed to deliver a
+run and both SKIP_LINK retries timed out after the popover stage. Both subsequently passed on the unlocked display as recorded below. The footer-only mouse probe initially failed to deliver a
 window-level click. Targeting the hit-tested view delivered the event.
 The final full footer probe passed keyboard (Option-Tab, Enter, Space),
 pointer, panel, selection, geometry and unmount checks on both branches.
@@ -160,11 +158,60 @@ restored 350 px and started the other room at 0. Synthetic Ctrl/Cmd
 checks passed during composition and after confirmation. Physical
 Japanese input remains unverified.
 
-**判断**　10A は試験ビルドに限定し、標準は React のままとする。
-既存の flex 要素をホストに使い、DOM の階層は維持できた。代わりに、
-レイアウトエフェクトと内側のルートの寿命、二つのビルドの検証が必要になる。
-画面をロックせずに操作テストと両版のリプレイを再実行し、200件の同期停止を
-切り分ける。Desktop で手動の選択・コピー、VoiceOver の読み上げ、終了・
-再起動時の解放を確認するまでは既定値を切り替えない。10B の操作テストと
-10C のキュー検証は準備済み。メッセージボタンからアプリルートまでの移行、
+### Unlocked rerun at 49d958fe
+
+[Direct, bridge and footer probes](step10-results/49d958fe/10A/checks/automated.txt)
+passed with fresh links and sleep prevention. Both initial replay attempts
+(103106 trial and 103107 React) detected an existing inline draft before
+sampling. See [the two preflight errors](step10-results/49d958fe/10A/checks/).
+Fresh database copies alone do not isolate WebView local storage.
+The draft was left untouched.
+
+For each repeat use a fresh numeric ID, prepare a fresh copy and replace
+the exact diagnostic identifier `app.cotoami.webviewreplay` with
+`app.cotoami.webviewreplay<ID>` in the release script, metrics-entry.js
+and the render-metrics allowlist in tauri/src/main.rs for that build only.
+Restore all three after compilation. These substitutions were the only
+source differences from 49d958fe. Both builds finished before launch.
+With `caffeinate -di`, run the trial first, wait for its completion record
+and process exit, then run React. No concurrent test windows or builds.
+Both used the same verified baseline, 17 ms frame interval and one set
+per size. No excluded operations. Times are p95 ms, React → trial.
+
+| Endpoint | 20 | 200 | 1,000 diagnostic |
+| --- | --- | --- | --- |
+| P5 select | 34 → 35 | 34 → 36 | 45 → 45 |
+| P5 clear | 34 → 35 | 34 → 35 | 41 → 41 |
+| P6 input | 33 → 33 | 33 → 33 | 33 → 32 |
+| P7 burst | 8 → 12 | 9 → 9 | 14 → 15 |
+| P7 replacement | 5 → 5 | 6 → 5 | 9 → 10 |
+| P8 open | 34 → 35 | 34 → 35 | 36 → 36 |
+| P8 close | 34 → 35 | 34 → 35 | 34 → 35 |
+
+- [Trial 103108](step10-results/49d958fe/10A/trial/report.csv),
+  `2026-12-31T11:48:25.056Z`. [P6 intervals](step10-results/49d958fe/10A/trial/bursts.csv)
+  over 50 ms were 0/2,028.
+- [React 103109](step10-results/49d958fe/10A/react/report.csv),
+  `2026-12-31T11:54:32.646Z`. [P6 intervals](step10-results/49d958fe/10A/react/bursts.csv)
+  over 50 ms were 0/2,029.
+- P7 burst has only five samples per cell. At 20 posts both medians were
+  4 ms. P6 reaches the 33 ms target on both builds. At 1,000 posts
+  selection missed 205 frames on the trial versus 202 on React.
+  The trial had one interval over 50 ms there. One set with fixed order
+  cannot attribute small differences to the renderer. P5, P6 and P8
+  still require paint evidence. The sync failure did not reproduce.
+- Separate reopen checks for [trial](step10-results/49d958fe/10A/checks/reopen-103108.json)
+  and [React](step10-results/49d958fe/10A/checks/reopen-103109.json)
+  reused their respective disposable copies after measurement. Both
+  reached the 20-row load checkpoint. lsof found the fixture database
+  open during load and no remaining open handle before launch or after
+  process exit. These checks ended intentionally after load and are
+  excluded from timings. Process exit cannot establish heap reclamation.
+
+**判断**　画面ロック解除後は両版とも1,000件まで完走した。200件の同期停止は
+再現しなかったが、原因は未特定。既存の flex 要素をホストに使い、DOM の階層を
+維持できた。レイアウトエフェクトと内側のルートの寿命、二つのビルドの検証が
+引き続き必要になる。Desktop で手動の選択・コピーと VoiceOver の読み上げを
+確認するまで、10A は試験ビルドに限定し、標準は React のままとする。
+10B の操作テストと10C のキュー検証は準備済み。メッセージボタン以降の移行、
 React 削除、物理 IME、実描画とヒープの検証は未完了。

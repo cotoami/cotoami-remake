@@ -947,9 +947,12 @@ Keep the React fallback and a single owner per slot.
 production path via `COTOAMI_VDOM_PATH=1`. The existing flex child hosts
 one text root. The trial adds 11,148 bytes to the uncompressed main chunk
 and requires layout-effect cleanup and tests of both builds. Twelve
-WebKit layout pairs and release history checks matched. Keep React as
-the default pending clipboard and VoiceOver checks, shutdown verification,
-an unlocked interaction rerun and a complete replay after a draft sync timeout.
+WebKit layout pairs and release history checks matched. [Unlocked reruns](scala-js-virtual-dom/step10-results.md#unlocked-rerun-at-49d958fe)
+passed both interaction modes and completed through 1,000 posts on both
+builds. At 200 posts, selection p95 was 34 ms on React and 36 ms on the
+trial using frame proxies. Both reached 33 ms for typing. The sync
+timeout did not recur. Both reopened and released their database handles
+on exit. Keep React as the default pending clipboard and VoiceOver checks.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

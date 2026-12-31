@@ -1,0 +1,8 @@
+{
+  "run": "2026-12-31T12:01:13.259Z",
+  "size": 20,
+  "databaseOpenDuringLoad": true,
+  "databaseOpenBefore": false,
+  "databaseOpenAfter": false,
+  "processExited": true
+}
