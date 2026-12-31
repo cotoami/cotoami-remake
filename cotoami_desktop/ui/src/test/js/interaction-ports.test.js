@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {JSDOM} from 'jsdom'
 import {field} from './input-ports.js'
-import {masonry} from './layout-ports.js'
+import {masonry,flip} from './layout-ports.js'
 
 function fixture(t) {
   const {window} = new JSDOM('<main></main>')
@@ -20,7 +20,7 @@ function fixture(t) {
   }
   const overrides = {
     window, document:window.document, AbortController:window.AbortController,
-    innerHeight:300, ResizeObserver:Observer,
+    innerHeight:300, matchMedia:()=>({matches:false}), ResizeObserver:Observer,
     requestAnimationFrame:schedule, cancelAnimationFrame:id=>timers.delete(id),
     setTimeout:schedule, clearTimeout:id=>timers.delete(id)
   }
@@ -115,4 +115,37 @@ test('fake geometry proves batched reads, stable repeats and stale resize cancel
   late()
   assert.equal(host.style.height,'')
   assert.equal(observers.size+timers.size,0)
+})
+
+test('FLIP uses a fresh viewport snapshot and drops motion on invalidation', t => {
+  const {host,cleanup} = fixture(t)
+  const list = host.appendChild(document.createElement('section'))
+  const row = list.appendChild(document.createElement('div'))
+  row.dataset.item = 'stable'
+  let top = 100
+  row.getBoundingClientRect = () => ({left:0,top:top-host.scrollTop})
+  const starts = []
+  let cancelled = 0
+  row.animate = frames => {
+    starts.push(frames[0].transform)
+    return {cancel(){cancelled++}}
+  }
+  const moves = flip(list,host)
+  cleanup.push(moves.dispose)
+  const before = moves.capture()
+  top += 100
+  host.scrollTop = 25
+  moves.update({flip:1,before})
+  assert.deepEqual(starts,['translate(0px,-100px)'])
+  moves.update({flip:1,reduced:true})
+  assert.equal(cancelled,1)
+  top += 10
+  moves.update({flip:2})
+  assert.equal(starts.length,1)
+  const late = moves.capture()
+  moves.dispose()
+  top += 30
+  moves.update({flip:3,before:late})
+  assert.equal(starts.length,1)
+  assert.equal(moves.retained,undefined)
 })

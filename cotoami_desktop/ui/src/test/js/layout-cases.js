@@ -1,4 +1,4 @@
-import {masonry,flip,snapshot} from './layout-ports.js'
+import {masonry,flip} from './layout-ports.js'
 
 export async function layouts({render,hide,drain,check,stage,frame,byId}) {
   const style = document.createElement('style')
@@ -23,7 +23,7 @@ export async function layouts({render,hide,drain,check,stage,frame,byId}) {
   }
   const grid = widget('grid',masonry)
   const other = widget('other',masonry,['a'])
-  const moves = widget('moves',flip,['a','b','f'])
+  const moves = widget('moves',el=>flip(el,el.parentElement),['a','b','f'])
   const local = {kind:'local',id:'outside'}
   const paint = () => render([local,grid,other,moves],'one')
   try {
@@ -100,24 +100,26 @@ export async function layouts({render,hide,drain,check,stage,frame,byId}) {
     input.value = 'abcd'
     input.focus()
     input.setSelectionRange(1,3)
-    const pos = () => snapshot(m).get('f').y
+    const pos = () => moves.port.capture().get('f').y
     const stale = () => pos()-moves.port.retained.get('f').y
     const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches && !!m.animate
     function change(items) {
-      moves.before = snapshot(m)
+      const before = moves.port.capture()
+      moves.before = before
       moves.items = items
       moves.flip = (moves.flip ?? 0)+1
-      paint()
+      try { paint() } finally { moves.before = undefined }
       if (animate && !moves.reduced && !moves.unsupported)
-        check(Math.abs(pos()-moves.before.get('f').y)<1,'first position '+pos())
+        check(Math.abs(pos()-before.get('f').y)<1,'first position '+pos())
     }
+    const initial = pos()
     m.querySelector('button').click()
     drain()
-    stage('localDelta='+stale())
-    check(stale() === 40,'local staleness')
+    stage('localDelta='+(pos()-initial))
+    check(pos()-initial === 40,'local expansion')
     byId('outside').querySelector('button').click()
     drain()
-    check(stale() === 40,'list relative')
+    check(pos()-initial === 80,'preceding sibling expansion')
     change(['x','a','b','f'])
     const running = moves.port.running
     if (animate) {

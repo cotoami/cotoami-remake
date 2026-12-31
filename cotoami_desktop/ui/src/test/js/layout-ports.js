@@ -62,28 +62,50 @@ export function masonry(host) {
   }}
 }
 
-export function snapshot(list) {
-  const origin = list.getBoundingClientRect()
+// Use the same stable scroll container before the first root write and
+// after the last. A moving list origin masks changes above the list.
+export function snapshot(list, viewport = list) {
+  const origin = viewport.getBoundingClientRect()
+  const left = origin.left - viewport.scrollLeft
+  const top = origin.top - viewport.scrollTop
   return new Map(Array.from(list.children, el => {
     const rect = el.getBoundingClientRect()
-    return [el.dataset.item, {el,x:rect.left-origin.left,y:rect.top-origin.top}]
+    return [el.dataset.item, {el,x:rect.left-left,y:rect.top-top}]
   }))
 }
 
-export function flip(list) {
+export function flip(list, viewport = list) {
   const running = new Set()
-  let retained, key
+  let retained, key, disposed = false
+  const connected = () => list.isConnected && viewport.contains(list)
+  function capture() {
+    if (!disposed && connected()) return snapshot(list, viewport)
+  }
   function cancel() {
     running.forEach(animation => animation.cancel())
     running.clear()
   }
-  return {running,dispose:cancel,get retained() { return retained },update(p) {
-    if (p.flip === key && retained) return
-    key = p.flip
-    const before = p.before ?? retained
+  function dispose() {
+    disposed = true
     cancel()
-    retained = snapshot(list)
-    if (!before || p.reduced || p.unsupported || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    retained = undefined
+  }
+  function update(p) {
+    if (disposed) return
+    if (!connected()) {
+      cancel()
+      retained = undefined
+      return
+    }
+    const skip = p.reduced || p.unsupported || matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (p.flip === key && retained && !skip) return
+    key = p.flip
+    // A retained snapshot may predate local changes or image decoding.
+    // Without a fresh caller snapshot there is no safe displacement.
+    const before = p.before
+    cancel()
+    retained = capture()
+    if (!before || skip) return
     for (const [id,{el,x,y}] of retained) {
       const old = before.get(id)
       if (old?.el !== el || !el.animate || (x === old.x && y === old.y)) continue
@@ -92,5 +114,6 @@ export function flip(list) {
       running.add(animation)
       animation.onfinish = animation.oncancel = () => running.delete(animation)
     }
-  }}
+  }
+  return {running, capture, dispose, update, get retained() { return retained }}
 }

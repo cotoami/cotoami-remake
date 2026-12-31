@@ -74,29 +74,40 @@ async function run(){
   key()
   result.submits=messages.filter(m=>m.type==='submit').length
   check(result.submits===1,'settled shortcut')
-  const preceding=add(document.body,'height:10px')
-  const list=add(document.body)
+  const viewport=add(document.body,'height:50px;overflow:auto')
+  const preceding=add(viewport,'height:10px')
+  const list=add(viewport)
   const a=add(list,'height:30px'),b=add(list,'height:20px')
   a.dataset.item='a'
   b.dataset.item='b'
-  const moves=flip(list)
-  const before=snapshot(list),top=b.getBoundingClientRect().top
+  const moves=flip(list,viewport)
+  const relative=snapshot(list)
+  const before=moves.capture(),top=b.getBoundingClientRect().top
   preceding.style.height='70px'
   a.style.height='70px'
   const final=b.getBoundingClientRect().top
   moves.update({flip:1,before})
   result.viewport=final-top
-  result.relative=moves.retained.get('b').y-before.get('b').y
-  check(result.viewport===100&&result.relative===40,'coordinate frames')
-  const inFlight=snapshot(list)
+  result.relative=final-list.getBoundingClientRect().top-relative.get('b').y
+  result.corrected=moves.retained.get('b').y-before.get('b').y
+  check(result.viewport===100&&result.relative===40&&result.corrected===100,'coordinate frames')
+  if(b.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    check(Math.abs(b.getBoundingClientRect().top-top)<1,'full inversion')
+  const inFlight=moves.capture()
   list.prepend(b)
   moves.update({flip:2,before:inFlight})
-  const invalid=snapshot(list)
+  const invalid=moves.capture()
   a.remove()
   add(list,'height:20px').dataset.item='a'
   moves.update({flip:3,before:invalid,unsupported:true})
   check(!moves.running.size,'invalidated')
+  const scrolled=moves.capture()
+  viewport.scrollTop=20
+  moves.update({flip:4,before:scrolled})
+  check(viewport.scrollTop===20&&!moves.running.size,'scroll only')
   moves.dispose()
+  moves.update({flip:5,before:scrolled})
+  check(!moves.retained&&!moves.running.size,'late delivery')
   return result
 }
 run().then(x=>document.body.setAttribute('result','events='+JSON.stringify(x)),
