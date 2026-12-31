@@ -1,0 +1,9 @@
+button
+[info] Total number of tests run: 8
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 8, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 12 s, completed 2026/12/31 21:11:29
+button-wk
+WebKit 21624.5.1.11.3
+12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown

@@ -7,8 +7,9 @@ data are in [Step 2](step2.md). See [the plan](step10.md) for acceptance gates.
 
 ## Boundary inventory
 
-All rows currently have a React owner. The optional path host alone delegates
-its text node to one VDOM root. The [source audit](step10-results/aa63ed46/10A/checks/sources.csv)
+React owns both application roots. The default path host now delegates
+its text node to one VDOM root. The 10B trial moves that root up to the
+footer and includes the message button. The [source audit](step10-results/aa63ed46/10A/checks/sources.csv)
 indexes imports, types, hooks, root calls and DOM access by file. Counts
 are matching source lines, including facades and dead branches, not runtime calls.
 
@@ -32,13 +33,13 @@ are matching source lines, including facades and dead branches, not runtime call
 
 ## 10A — reproduction
 
-From Desktop UI, use a fresh sbt process for each build. Leave
+At the original 10A trial revision, use a fresh sbt process per build. Leave
 `COTOAMI_VDOM_PATH` unset or set to 0 for React. Set it to 1 before
 starting Vite or Tauri for the trial. The generated method is an ordinary
 linker-inlineable method so a rebuild can change it without recompiling callers.
 Adapter `df1894c3`, surface `aa63ed46`. No change to application messages,
-CSS, history handling or the message button. Roll back by rebuilding with
-the flag unset. To remove the implementation revert the surface before the adapter.
+CSS, history handling or the message button. At that revision, roll back by rebuilding with
+the flag unset. See 10B below for the current flags. To remove the implementation revert the surface before the adapter.
 
 ### Automated coverage
 
@@ -227,5 +228,125 @@ unlocked replays and lifecycle checks this passes 10A. Set
 維持できた。レイアウトエフェクトと内側のルートの寿命、二つのビルドの検証が
 引き続き必要になる。両版の手動コピー結果は一致した。VoiceOver の読み上げも一致した。
 10A を合格とし、パスの既定値を VDOM に切り替える。
-10B の操作テストと10C のキュー検証は準備済み。メッセージボタン以降の移行、
-React 削除、物理 IME、実描画とヒープの検証は未完了。
+
+## 10B — message action and footer
+
+10A switched in `3ef5c4fd` after the VoiceOver comparison. Current build
+choices from Desktop UI, with a fresh sbt process for each launch:
+
+| Environment | Owner |
+| --- | --- |
+| Neither flag set | 10A default, React footer and button, VDOM path text |
+| `COTOAMI_VDOM_FOOTER=1` | One VDOM root inside the React-owned footer element |
+| `COTOAMI_VDOM_PATH=0` | Entire React reference, overriding the footer flag |
+
+The [button trial](step10-results/de3bb5b4/10B/button/) used the existing
+message-peek div as a temporary host. Desktop opened the panel twice
+through the application's existing dispatch. The second activation
+closed it on the first visit and the panel close button closed it on the
+second. No new message, state or subscription was needed.
+`32f03aaa` extracted a shared host hook. In `bd772963` React creates the
+empty footer, and a single root renders its browser-nav and optional
+message-peek children together. No per-button owner remains in that
+branch. The panel stays on React. Rebuild with both flags unset to fall
+back to 10A. Keep `3ef5c4fd` as the preceding source fallback.
+
+The [full footer checks](step10-results/bd772963/10B/checks/) used
+`readiness-release.sh` with fresh copies, check-103113 for the trial and
+check-103114 for React. Both passed two panel visits, selection, a long
+query with an open overlay and a visible message button, back/forward,
+D4 (350 → 350 px and 0 in the other room), and synthetic J7.
+The attached WebKit probe compares 12 geometry and selection pairs and
+uses native key and mouse events to exercise the actual ViewMessages
+update and view. FooterReadinessSpec runs React, path-only and full modes,
+including callback replacement and a retained button after full unmount.
+
+### Remaining action inventory
+
+- AppHeader selected-Cotos depends on the selected ID count, translated
+  ModalSelection title, bottom tooltip and the Selection dialog. Keep
+  search composition separate. The adjacent map button owns hover state
+  and window key listeners for Shift. Preserve their cleanup before
+  combining the toolbar.
+- ToolbarCoto opens link, edit, subcoto, repost, promotion, confirmation
+  and traversal views. Pin and editor guards, permission changes,
+  selection state, row reuse and parent click suppression must survive.
+  Migrate with the owning article group to avoid per-row roots.
+- ToolbarReorder stops propagation for all four moves. First, last and
+  pending order determine disabled states. Verify with the ordered list.
+- NavNodes has switch-back, incorporate, unfocus, focus and folded-pane
+  bubbling. NavCotonomas home and room links prevent default navigation.
+  Preserve the focused non-link, more-subrooms action, scrolling and
+  asynchronous pagination before moving those boundaries.
+
+### Verification and current decision
+
+The [automated report](step10-results/bd772963/10B/checks/automated.txt)
+covers 276 Scala tests on both default and full-footer builds, 19 Node
+tests, both interactions.sh modes, the footer probe and a final return to
+the path-only setting (8 tests). RuntimeProbe again linked without React
+packages in the esbuild metadata. Both ordinary Vite builds excluded
+the metrics, standalone probe and dedicated check markers. Restored
+dist/.gitignore. The uncompressed application chunk was 5,378,403
+bytes on the default and 5,384,291 on the trial (+5,888 bytes).
+
+Cotoami Footer Preview uses the full-footer Vite output with an isolated
+app identifier and disposable copy manual-footer-103115. It sets only
+the startup database folder before initialization. The user reported no issues
+when asked to compare Station 19 copy and VoiceOver output with the
+10A React reference and check message-panel activation. The historical path-only
+timings do not measure the grouped footer.
+
+### Release replay hold
+
+Use the same isolated identifier procedure as the unlocked 10A rerun.
+Each launch used a new offline database copy, a separate diagnostic
+identifier and sleep prevention. The app code was bd772963. Runs after
+103117 also include failure-only diagnostics from the working tree
+committed as 29397957 (the archived error has an extra Error prefix).
+No editor, model, timer or production scheduler changes.
+
+| Build and trace | Outcome |
+| --- | --- |
+| [Footer 103116](step10-results/bd772963/10B/interrupted/) | Interrupted after the first warm-up sample at 20. Exclude. |
+| [Footer 103117](step10-results/bd772963/10B/sync-timeout/) | 200 posts, measured edit 68 missing its sync after 67 publications. |
+| [React 103118](step10-results/bd772963/10B/react/report.csv) | Forced React, completed to 1,000. P6 frame proxy p95 32/32/34 ms and P7 replacement commit p95 5/5/9 ms. |
+| [Footer 103119](step10-results/bd772963/10B/sync-timeout-103119/) | Completed 200, then the same timeout at 1,000. Field connected, current and focused, value no longer matched, recorder idle, last sample input. |
+
+Both failed typing blocks recorded 163 inputs (95 intermediate events and
+68 final values) and 67 syncs. The last input passed its second-frame
+check. Frames continued throughout the 15 s wait. The two final inputs
+started 30,972 and 31,026 ms after the first input in their respective
+blocks. Do not infer application data loss or attribute the timeout to
+the footer from these observations. Reject both incomplete runs as
+performance evidence. The earlier path-only trial also had a sync
+timeout, with different input statuses.
+
+A separate diagnostic omitted selection, dialogs, warm-ups and 20 posts.
+It retained pagination, the 200 and 1,000 sizes, five bursts and 95
+whole-value replacements. A temporary build-only observer classified
+input events, textarea setter calls and changes at 50 ms intervals into
+upper, lower, other or empty, retaining only the last 20 observations.
+[React 103120](step10-results/bd772963/10B/typing-react/observations.csv)
+and [footer 103121](step10-results/bd772963/10B/typing-footer/observations.csv)
+each produced 195 successful inputs and 100 matching syncs at both sizes.
+The altered workload and observation overhead preclude a timing comparison.
+The observer and temporary identifier changes are absent from production.
+
+One [full-sequence diagnostic](step10-results/bd772963/10B/full-diagnostic/report.csv)
+(103122, `2026-12-31T12:48:31.540Z`) kept the original order and trial
+counts. A temporary observer retained recent editor changes, render
+values, model reconciliation, debounce callbacks and DOM setter events
+as categories in memory. Its failure-only dump never fired. The run
+completed through 1,000, so the writer of the mismatched value remains
+unknown. Exclude this instrumented run from release acceptance.
+After removing the observer, the 10 footer and editor IME tests passed
+with the path-only default.
+
+**判断**　パスのみを VDOM にした10A を既定とする。10B の手動確認と
+メッセージパネルの実機検証は通過した。統合版の通常リプレイで2回、
+68回目の入力後に同期が止まった。入力単独および診断を追加した通常順の
+実行では再現せず、原因は未特定。統合版は試験用に限定する。次は実際に
+失敗した実行で、下書きとモデルのどちらが先に変わったかを確認する。
+原因の修正と再検証後に既定値の切り替えとヘッダーの選択操作に進む。
+検索入力は分ける。

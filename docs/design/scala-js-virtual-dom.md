@@ -955,6 +955,17 @@ timeout did not recur. Both reopened and released their database handles
 on exit. The [manual clipboard check](scala-js-virtual-dom/step10-results.md#manual-clipboard-check)
 passed for Station 19 on both builds. The user also confirmed equivalent VoiceOver
 output on both builds.
+
+[Step 10B](scala-js-virtual-dom/step10-results.md#10b--message-action-and-footer)
+trials a single root for both footer children via `COTOAMI_VDOM_FOOTER=1`.
+The existing Toggle enters the application queue once per activation.
+Desktop checks passed for opening, closing and reopening the panel.
+The full footer adds 5,888 uncompressed bytes over the path-only build.
+[Two release runs](scala-js-virtual-dom/step10-results.md#release-replay-hold)
+lost the expected draft publication on edit 68. The typing-only diagnostic
+passed on both builds and an instrumented full run also completed.
+Keep the full footer opt-in pending diagnosis.
+The panel, header, search field and application roots remain on React.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

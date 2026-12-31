@@ -1,0 +1,1 @@
+{"batch":"check-103112","instrumented":false,"results":{"confirmed":{"ok":true,"value":["confirmed","confirmed","confirmed","confirmed"]},"footerMessages":{"ok":true,"value":{"visits":2}},"footerPath":{"ok":true,"value":{"history":true,"overlay":true,"selection":true}},"restore":{"ok":true,"value":{"other":0,"restored":350,"top":350}},"shortcuts":{"ok":true}}}
