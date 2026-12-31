@@ -978,6 +978,11 @@ over its default build). The shared React shell retains the header and
 stack behavior. Both WebKit builds preserved selection and left Escape
 and backdrop clicks without dismissal. Native copy and accessibility
 checks remain open.
+The [selection dialog trial](scala-js-virtual-dom/step10-results.md#10c--selection-dialog)
+uses `COTOAMI_VDOM_SELECTION=1` for the heading and optional clear action
+(+6,945 bytes over its default build). The shared close button retains
+focus when another dialog covers Selection. The two temporary hosts
+can be consolidated once rich previews and list motion move together.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

@@ -525,3 +525,84 @@ finishReadOnlyDialog, readonly-ready, fixture-123 or showFooter.
 実際のパスワード再発行は行わず、架空の値で検証した。Desktop リリースでの
 手動コピー、読み上げ、描画時間は未確認。次は選択ダイアログの依存関係を
 確認する。P8 の Repost 開閉計測は今回のダイアログ確認とは別に残る。
+
+### 10C — selection dialog
+
+Started at `e2631083`. React characterization `ea9a475a`, heading slot
+`99b3cebe`, trial `4de83790`, WebKit fixture `c357783e`. Set
+`COTOAMI_VDOM_SELECTION=1` on a fresh build to try the title, count
+and optional clear action. Unset it to restore both React regions.
+`COTOAMI_VDOM_PATH=0` overrides the selection flag. No dependency on
+the footer, messages, status or read-only dialog trials. For source
+rollback revert the selection change before the heading slot.
+
+**Scope and ownership.** AppHeader opens the normal dialog. NewIto
+opens Selection(false) on top of its own model. The count uses all
+selected IDs. Only resolved Cotos appear in the preview list. The
+existing selection model, messages and command queue are unchanged.
+The heading and optional buttons container each host one root. The
+number of roots is independent of the row count. Both are disposed
+on removal. There is no new local transition, subscription or timer.
+
+The first React test expected the old close button to detach when
+Confirm covered Selection. React actually retains that focused button
+and routes the next click to CloseModal(Confirm). The corrected test
+checks both identity and the new receiver. Modal.shell now accepts
+the heading element while keeping the common header and close button
+under React. Removing the entire stack does detach the button.
+The read-only dialog now supplies its own h1 to the same shell.
+
+Keep ScrollArea, Flipper and keyed Flipped articles together on React.
+FlipList captures connected geometry before a change in selected ID
+count and cancels animation on removal. Each Deselect tool retains its
+tooltip and mouseover suppression. PartsCoto.divContentPreview also
+depends on repository room resolution, collapsible state, media,
+Markdown, diagram rendering and link handling. Moving these rows would
+require the article and motion work tracked under 10D. Do not create a
+root for each preview. Consolidate the two regions when the body and
+shared shell can move together.
+
+**Reproduction.** From Desktop UI, run the following in separate processes.
+
+```sh
+sbt test
+COTOAMI_VDOM_SELECTION=1 sbt test
+COTOAMI_VDOM_PATH=0 COTOAMI_VDOM_SELECTION=1 sbt 'testOnly *SelectionDialogSpec'
+sh src/test/js/footer-probe.sh selection
+COTOAMI_VDOM_SELECTION=1 sh src/test/js/footer-probe.sh selection
+sh src/test/js/footer-probe.sh dialog
+COTOAMI_VDOM_NEW_PASSWORD=1 sh src/test/js/footer-probe.sh dialog
+```
+
+SelectionDialogSpec covers the actual stack, empty and unresolved
+selection, Markdown preview, Japanese relabeling, focus and callback
+replacement, NewIto's hidden clear action and Confirm cover/return.
+It also runs both command effects after Clear and checks the exact
+Selection and NewIto close messages. TimelineRowSpec already covers
+the last individual deselection with zero, one or both dialogs open.
+No timeline or editor change.
+
+Both attached WKWebView fixtures kept focus on the opener at entry
+and on the clear button through native Escape and resize to 640 × 480.
+A programmatic click on the hit-tested backdrop sent no action.
+Starting with 20 Markdown rows, removing the first retained the next
+article, the viewport, its 64 px offset and clear focus. The fixture
+records one Deselect, one Clear and one CloseModal and manually supplies
+the next view. It checks three removals with detached clicks and focus
+return to the document body. This isolates dispatch from command
+execution. Both read-only dialog probes also passed after the shared
+heading change. No new shared lifecycle failure was observed.
+
+[Automated results](step10-results/c357783e/10C/selection/automated.txt).
+Both builds passed 281 Scala tests across 47 suites. Forced fallback
+passed both SelectionDialogSpec tests. Node passed 19 tests. Vite
+with `--outDir target/selection-off` and `--outDir target/selection-on`
+produced main chunks of 5,379,250 and 5,386,195 bytes (+6,945).
+Neither assets directory matched selection-ready, finishSelectionDialog,
+finishReadOnlyDialog or showFooter.
+
+**判断**　見出しと全解除の領域を試験用に移行した。共通の閉じるボタンは
+重ね表示時のフォーカスと配送先を維持するため React に残す。一覧は記事の
+プレビューとアニメーションの移行後に統合する。既定は10A のまま。
+Desktop リリースでの実操作と P8 の Repost 開閉計測は未実施。次は一覧や
+エディタから独立したペインの子要素を調べる。

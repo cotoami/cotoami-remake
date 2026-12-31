@@ -1,0 +1,32 @@
+ref
+[info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
+on
+[info] Tests: succeeded 281, failed 0, canceled 0, ignored 0, pending 0
+forced
+[info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
+off
+[info] Tests: succeeded 281, failed 0, canceled 0, ignored 0, pending 0
+ref = corrected React characterization, on = trial, forced = PATH=0 with trial requested, off = default
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 472.446875
+wk-off
+WebKit 21624.5.1.11.3
+Selection entry, Escape, resize, outside, overflow, keyed rows, actions, teardown
+wk-on
+WebKit 21624.5.1.11.3
+Selection entry, Escape, resize, outside, overflow, keyed rows, actions, teardown
+password-off
+WebKit 21624.5.1.11.3
+Read-only dialog entry, selection, Escape, resize, outside, three closes
+password-on
+WebKit 21624.5.1.11.3
+Read-only dialog entry, selection, Escape, resize, outside, three closes
+ 5386195 target/selection-on/assets/index-39yrVmrm.js
+ 5379250 target/selection-off/assets/index-qUaYdKSq.js
+ 10765445 total
