@@ -70,4 +70,33 @@ class DisclosureSpec extends AnyFunSuite {
       } finally watch.disconnect()
     }
   }
+
+  test("one description in two roots, latest permission, label and receiver") {
+    Environment { (root,h) =>
+      val second = dom.document.createElement("main")
+      val other = Root(second)
+      val q = marubinotto.examples.Driver[String](_ => fail())
+      val widgets = marubinotto.examples.Presentation(q)
+      var selected = ""
+      def row(label: String, allowed: Boolean, receiver: String) =
+        widgets.disclosure(false,label)(() => selected = receiver)(
+          button(disabled := !allowed, onClick := (e => {
+            e.stopPropagation()
+            selected = receiver
+          }))("nested"))
+      val shared = row("Coto",false,"old")
+      try {
+        root.render(shared); other.render(shared)
+        val toggle = h.querySelector("button").asInstanceOf[dom.HTMLElement]
+        toggle.click()
+        root.render(row("New",true,"first"))
+        root.render(row("New",true,"second"))
+        q.drain()
+        assert(toggle.getAttribute("aria-expanded") == "true" && toggle.textContent == "New-")
+        assert(second.querySelector("button").getAttribute("aria-expanded") == "false")
+        h.querySelectorAll("button")(1).asInstanceOf[dom.HTMLElement].click()
+        assert(selected == "second")
+      } finally other.unmount()
+    }
+  }
 }

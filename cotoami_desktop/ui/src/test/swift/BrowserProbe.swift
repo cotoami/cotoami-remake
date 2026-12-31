@@ -29,6 +29,6 @@ let probe = Probe()
 view.navigationDelegate = probe
 let path = CommandLine.arguments.dropFirst().first ?? "target/vdom-probe/main.js"
 let script = try String(contentsOfFile: path, encoding: .utf8)
-view.loadHTMLString("<body><script>window.onerror=m=>document.body.setAttribute('result',m)</script><script>\(script)\n</script>", baseURL: nil)
+view.loadHTMLString("<body><script>window.onerror=m=>document.body.setAttribute('result',m+' '+document.querySelector('[data-stage]')?.getAttribute('data-stage'))</script><script>\(script)\n</script>", baseURL: nil)
 DispatchQueue.main.asyncAfter(deadline: .now() + 15) { exit(2) }
 app.run()

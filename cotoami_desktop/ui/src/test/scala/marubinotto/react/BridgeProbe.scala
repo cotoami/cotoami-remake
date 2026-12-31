@@ -13,7 +13,8 @@ object BridgeProbe {
   }
 
   def main(args: Array[String]): Unit = {
-    val host = dom.document.body
+    val host = dom.document.createElement("main")
+    dom.document.body.appendChild(host)
     val root = ReactDOMClient.createRoot(host)
     WidgetProbe.run(host, v => Sync(() => root.render(Bridge(v))),
       () => Sync(() => root.unmount()),"bridge")

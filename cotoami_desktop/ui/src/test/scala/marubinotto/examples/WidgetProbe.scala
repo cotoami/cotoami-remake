@@ -14,13 +14,36 @@ object WidgetProbe {
   }
 
   def run(host: dom.Element, render: VNode => Unit, close: () => Unit, label: String): Unit = {
-    render(messages("first",1))
+    host.setAttribute("data-stage","presentation")
+    PresentationProbe.shared(host,render)
+    host.setAttribute("data-stage","viewer")
+    ViewerProbe.run(host,render) {
+      widgets(host,render,close,label + " disclosure=ok races=ok focus=ok viewer=ok")
+    }
+  }
+
+  private def widgets(host: dom.Element, render: VNode => Unit,
+      close: () => Unit, label: String): Unit = {
+    val q = Driver[String](_ => sys.error("unexpected"))
+    val sibling = marubinotto.vdom.Local.Kind[Boolean]()(false,q.local) { (b,set) =>
+      marubinotto.vdom.html.button(marubinotto.vdom.html.className := "local",
+        marubinotto.vdom.html.onClick := (_ => set(!_)))(b.toString)
+    }
+    def alongside(v: VNode): Unit = render(marubinotto.vdom.html.group()(v,sibling))
+    def toggle(): Unit = {
+      host.querySelector(".local").asInstanceOf[dom.HTMLElement].click()
+      q.drain()
+    }
+    host.setAttribute("data-stage","scroll")
+    alongside(messages("first",1))
     val box = host.querySelector("div[style]").asInstanceOf[dom.HTMLElement]
     require(box.scrollTop > 0)
     box.scrollTop = 4
-    render(messages("manual",1))
+    toggle()
     require(box.scrollTop == 4)
-    render(messages("again",2))
+    alongside(messages("manual",1))
+    require(box.scrollTop == 4)
+    alongside(messages("again",2))
     require(box.scrollTop > 4)
 
     def fire(target: dom.EventTarget, name: String, x: Int): Unit = {
@@ -28,14 +51,17 @@ object WidgetProbe {
         name, js.Dynamic.literal(clientX=x,bubbles=true))
       target.dispatchEvent(e.asInstanceOf[dom.Event])
     }
+    host.setAttribute("data-stage","drag")
     var sizes = Vector.empty[Int]
-    render(pane(Pane(100))(_ => sys.error("stale")))
+    alongside(pane(Pane(100))(_ => sys.error("stale")))
     fire(host.querySelector("button"),"mousedown",5)
-    render(pane(Pane(100,reverse=true))(n => sizes :+= n))
+    alongside(pane(Pane(100,reverse=true))(n => sizes :+= n))
+    toggle()
     fire(dom.document,"mousemove",15)
     fire(dom.document,"mouseup",15)
     require(sizes == Vector(90))
 
+    host.setAttribute("data-stage","viewport")
     var events = Vector.empty[Reading]
     def show(a: Area): Unit = render(area(a)(e => events :+= e))
     def view = host.querySelector("[data-view]").asInstanceOf[dom.HTMLElement]
@@ -63,7 +89,7 @@ object WidgetProbe {
         require(view.scrollTop == 91)
         close()
         require(events.filter(_.reason == "final").map(_.top) == Vector(91,17,91))
-        host.setAttribute("result",label + " requests=ok drag=90 resize=ok final=91/17/91")
+        dom.document.body.setAttribute("result",label + " requests=ok drag=90 resize=ok final=91/17/91")
       }
     }
   }
