@@ -186,7 +186,7 @@ object ModalClients {
             if (PanelBuild.dialogs)
               PanelNodes.scroll(PanelNodes.Scroll(
                 v.group()(
-                  clients.map(clientRow(_, model)),
+                  clientRows(clients, model),
                   v.div(v.key := "more", v.className := "more",
                     v.attr("aria-busy") := model.loading.toString)()
                 ),
@@ -301,7 +301,21 @@ object ModalClients {
     ))
   }
 
-  private def clientRow(client: Client, model: Model)(using
+  // PaginatedItems appends pages as received. A moving page boundary can
+  // repeat a client. Keep both rows, preserving the first row's identity.
+  private def clientRows(clients: Seq[Client], model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ) = {
+    val occurrences = scala.collection.mutable.Map.empty[Id[Node], Int]
+    clients.map { client =>
+      val id = client.node.id
+      val index = occurrences.getOrElse(id, 0)
+      occurrences.update(id, index + 1)
+      clientRow(client, model, s"${id.uuid}:$index")
+    }
+  }
+
+  private def clientRow(client: Client, model: Model, rowKey: String)(using
       context: Context, dispatch: Into[AppMsg] => Unit
   ): marubinotto.vdom.VNode = {
     val node = client.node
@@ -311,7 +325,7 @@ object ModalClients {
     val (css, tip, symbol) =
       if (client.active.isDefined) ("connected", text.Connection_connected, "link")
       else ("disconnected", text.Connection_disconnected, "do_not_disturb_on")
-    v.div(v.key := node.id.uuid, v.className := "row client")(
+    v.div(v.key := rowKey, v.className := "row client")(
       v.div(v.className := (if (blank) "column name not-yet-connected" else "column name"))(
         if (blank) v.Tag("code")()(node.id.uuid) else PanelNodes.profile(node),
         Option.when(local)(v.span(v.className := "local-node-mark")("(You)"))

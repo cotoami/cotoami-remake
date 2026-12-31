@@ -152,7 +152,8 @@ object ModalEditIto {
       section(className := "target-coto")(
         context.repo.cotos.get(model.original.targetCotoId).map(articleCoto)
       ),
-      div(className := "buttons")(
+      if (cotoami.subparts.PanelBuild.dialogs) actions(model)
+      else div(className := "buttons")(
         button(
           className := "disconnect contrast outline",
           disabled := !model.readyToDisconnect,
@@ -179,6 +180,32 @@ object ModalEditIto {
         )(context.i18n.text.Save)
       )
     )
+
+  private def actions(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    import marubinotto.vdom.html as v
+    val text = context.i18n.text
+    marubinotto.react.VDomHost("buttons", v.group()(
+      v.button(
+        v.className := "disconnect contrast outline",
+        v.disabled := !model.readyToDisconnect,
+        v.attr("aria-busy") := model.disconnecting.toString,
+        v.onClick := (_ => if (model.readyToDisconnect) dispatch(Modal.Msg.OpenModal(
+          Modal.Confirm(text.ModalEditIto_confirmDisconnect, Msg.Disconnect(model.original.id))
+        )))
+      )(
+        cotoami.subparts.PanelNodes.icon("content_cut"),
+        v.span(v.className := "label")(text.ModalEditIto_disconnect)
+      ),
+      v.button(
+        v.className := "save",
+        v.disabled := !model.readyToSave,
+        v.attr("aria-busy") := model.saving.toString,
+        v.onClick := (_ => if (model.readyToSave) dispatch(Msg.Save))
+      )(text.Save)
+    ))
+  }
 
   private def sectionIto(
       model: Model

@@ -93,8 +93,9 @@ object ModalParentSync {
       Option.when(sync.synced.nonEmpty)(
         v.section(v.className := "synced")(
           v.Tag("h2")()("Synced"),
-          v.Tag("ul")()(sync.synced.map { done =>
-            v.Tag("li")(v.key := done.nodeId.uuid)(
+          // end() prepends and a parent may finish more than once.
+          v.Tag("ul")()(sync.synced.zipWithIndex.map { case (done, index) =>
+            v.Tag("li")(v.key := s"${done.nodeId.uuid}:${sync.synced.size - index}")(
               v.section(v.className := "parent-node")(
                 node(done.nodeId),
                 done.range.map { case (start, end) =>

@@ -294,7 +294,7 @@ object ModalRepost {
         PanelNodes.scroll(PanelNodes.Scroll(v.Tag("ul")()(
           model.alreadyPostedIn.reverse.map { room =>
             val nodes = context.repo.nodes
-            v.Tag("li")(v.key := room.id.uuid)(
+            v.Tag("li")()(
               nodes.get(room.nodeId).map(PanelNodes.image(_)),
               v.span(v.className := "cotonoma-name")(room.name),
               Option.when(nodes.isNodeRoot(room))(

@@ -263,8 +263,8 @@ object ModalIncorporate {
             .map(section(className := "node-description")(_))
         }
       ),
-      // Incorporate button
-      div(className := "buttons")(
+      if (cotoami.subparts.PanelBuild.dialogs) actions(model)
+      else div(className := "buttons")(
         button(
           `type` := "button",
           className := "cancel contrast outline",
@@ -279,6 +279,27 @@ object ModalIncorporate {
         )(context.i18n.text.ModalIncorporate_incorporate)
       )
     )
+
+  private def actions(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    import marubinotto.vdom.html as v
+    val blocked = !model.readyToIncorporate || context.repo.nodes.selfId.isEmpty
+    marubinotto.react.VDomHost("buttons", v.group()(
+      v.button(
+        v.attr("type") := "button",
+        v.className := "cancel contrast outline",
+        v.disabled := model.incorporating,
+        v.onClick := (_ => if (!model.incorporating) dispatch(Msg.Cancel))
+      )(context.i18n.text.Cancel),
+      v.button(
+        v.attr("type") := "button",
+        v.disabled := blocked,
+        v.attr("aria-busy") := model.incorporating.toString,
+        v.onClick := (_ => if (!blocked) dispatch(Msg.Incorporate))
+      )(context.i18n.text.ModalIncorporate_incorporate)
+    ))
+  }
 
   private def sectionChildPrivileges(
       nodeSession: ClientNodeSession

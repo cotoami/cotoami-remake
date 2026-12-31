@@ -145,6 +145,15 @@ object NavigationChecks {
       open.click()
       recent(true)
       require(open.disabled && calls.last._2 == ModalWelcome.Msg.OpenDatabaseIn("/test").into)
+      if (PanelBuild.dialogs) {
+        val repeated = clients :+ clients.last
+        render(ModalClients(new ModalClients.Model(clientNodes = PaginatedItems(items = repeated)))(
+          using model, send(6)))
+        require(host.querySelectorAll(".row.client").length == 3)
+        render(ModalParentSync(ModalParentSync.Model(), ParentSync(synced = Seq(
+          done.copy(error = Some("<error>")), done))))
+        require(host.querySelectorAll(".synced li").length == 2 && el(".error").textContent == "<error>")
+      }
       val post = Coto(a.cotoId, node.id, None, node.id, Some("post"),
         None, None, None, None, false, None, None, date, date)
       render(ModalRepost.sectionAlreadyPostedIn(ModalRepost.Model(post, post, Seq(a, b)))(using model))
@@ -197,6 +206,31 @@ object NavigationChecks {
       render(ReactNode.empty)
       reset.click()
       require(calls.size == 19 && calls.last._1 == 8)
+      import cotoami.backend.{ClientNodeSession, ClientNodeSessionJson}
+      val session = ClientNodeSession(
+        scala.scalajs.js.Dynamic.literal(child_privileges = null).asInstanceOf[ClientNodeSessionJson],
+        other, None)
+      def preview(busy: Boolean): Unit = render(ModalIncorporate(ModalIncorporate.Model(
+        nodeSession = Some(session), incorporating = busy))(using model, send(9)))
+      preview(false)
+      val add = button(".incorporate .buttons button:last-child")
+      button(".incorporate button.cancel").click()
+      add.click()
+      preview(true)
+      require(add.disabled && button(".incorporate button.cancel").disabled)
+      val edge = Ito(Id("edge"), node.id, node.id, a.cotoId, b.cotoId, None, None, 0, date, date)
+      def editEdge(saving: Boolean): Unit =
+        render(ModalEditIto(ModalEditIto.Model(edge, "edited", saving = saving)))
+      editEdge(false)
+      val save = button(".edit-ito .save")
+      save.click()
+      editEdge(true)
+      require(save.disabled && button(".disconnect").disabled)
+      render(ReactNode.empty)
+      add.click()
+      save.click()
+      require(calls.drop(19).map(_._2) == Vector(ModalIncorporate.Msg.Cancel.into,
+        ModalIncorporate.Msg.Incorporate.into, ModalEditIto.Msg.Save.into))
     } finally {
       node.revokeIconUrl()
       other.revokeIconUrl()
