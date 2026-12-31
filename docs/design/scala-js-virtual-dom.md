@@ -823,6 +823,15 @@ extending the renderer API. A small example for each is sufficient.
 - **MapLibre.** Change inputs during initialization and replace the host
   before completion. Verify current inputs win and old resources are freed.
 
+[Step 6 evidence](scala-js-virtual-dom/step6.md) supports keeping the eager
+API. For opted-in live editors omit the value binding for the whole mount.
+Use visit and revision acknowledgements. In the attached WebView an unchanged
+anchor moved after a local sibling update and needed explicit invalidation.
+For FLIP, an earlier sibling changed list-relative geometry by 60 CSS px
+within one root patch. Sample before the first mutation when exact continuity
+matters. Keep that read in the fixture until a real caller demonstrates the
+need for a renderer phase. Physical Japanese IME remains open.
+
 ### 7. Compare a real timeline subtree under React
 
 Use the bridge from step 4 to port a Cotoami timeline slice with Markdown,
