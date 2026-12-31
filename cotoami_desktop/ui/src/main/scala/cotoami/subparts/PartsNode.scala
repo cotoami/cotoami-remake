@@ -1,6 +1,7 @@
 package cotoami.subparts
 
-import marubinotto.react.SyntheticEvent
+import marubinotto.react.{FunctionalComponent, SyntheticEvent, VDomHost}
+import marubinotto.vdom.html as v
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
@@ -33,21 +34,39 @@ object PartsNode {
     )
 
   def detailsConnectionStatus(status: ViewConnectionStatus): ReactNode =
-    details(
-      className := optionalClasses(
-        Seq(
-          ("node-status", true),
-          (status.className, true),
-          ("no-message", status.message.isEmpty)
-        )
+    if (PanelBuild.status) statusDetails(status)
+    else
+      details(className := statusClasses(status))(
+        summary()(
+          status.icon,
+          span(className := "name")(status.title)
+        ),
+        status.message.map(p(className := "message")(_))
       )
-    )(
-      summary()(
-        status.icon,
-        span(className := "name")(status.title)
-      ),
-      status.message.map(p(className := "message")(_))
+
+  private def statusClasses(status: ViewConnectionStatus) =
+    optionalClasses(
+      Seq(
+        ("node-status", true),
+        (status.className, true),
+        ("no-message", status.message.isEmpty)
+      )
     )
+
+  private lazy val statusDetails = FunctionalComponent[ViewConnectionStatus] { status =>
+    val icon = status.symbol match {
+      case Some(name) => v.span(v.className := "material-symbols")(name)
+      case None => v.span(v.className := "busy", v.attr("aria-busy") := "true")()
+    }
+    val children = v.group()(
+      v.Tag("summary")()(icon, v.span(v.className := "name")(status.title)),
+      status.message.map(text => v.Tag("p")(v.className := "message")(text))
+    )
+    details(
+      className := statusClasses(status),
+      ref := VDomHost.useHost[org.scalajs.dom.HTMLElement](children)
+    )()
+  }
 
   def buttonSwitchNode(switchTo: Node, tipPlacement: String = "bottom")(using
       context: Context,

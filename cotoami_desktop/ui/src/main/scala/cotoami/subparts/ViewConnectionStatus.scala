@@ -10,10 +10,15 @@ import cotoami.models.Server.NotConnected
 
 case class ViewConnectionStatus(
     className: String,
-    icon: ReactNode,
+    symbol: Option[String],
     title: String,
     message: Option[String]
 ) {
+  // Connecting uses a busy indicator in place of a material symbol.
+  def icon: ReactNode = symbol.map(materialSymbol(_)).getOrElse(
+    span(marubinotto.react.html.className := "busy", aria - "busy" := "true")()
+  )
+
   def onlyIfNotConnected: Option[ViewConnectionStatus] =
     Option.when(className != ViewConnectionStatus.ConnectedClassName)(this)
 }
@@ -24,7 +29,7 @@ object ViewConnectionStatus {
   def connected(using context: Context) =
     ViewConnectionStatus(
       ConnectedClassName,
-      materialSymbol("link"),
+      Some("link"),
       context.i18n.text.Connection_connected,
       None
     )
@@ -47,42 +52,42 @@ object ViewConnectionStatus {
       case NotConnected.Disabled =>
         ViewConnectionStatus(
           "disabled",
-          materialSymbol("link_off"),
+          Some("link_off"),
           context.i18n.text.Connection_disabled,
           None
         )
       case NotConnected.Connecting(message) =>
         ViewConnectionStatus(
           "connecting",
-          span(className := "busy", aria - "busy" := "true")(),
+          None,
           context.i18n.text.Connection_connecting,
           message
         )
       case NotConnected.InitFailed(message) =>
         ViewConnectionStatus(
           "error init-failed",
-          materialSymbol("error"),
+          Some("error"),
           context.i18n.text.Connection_initFailed,
           Some(message)
         )
       case NotConnected.Unauthorized =>
         ViewConnectionStatus(
           "error authentication-failed",
-          materialSymbol("error"),
+          Some("error"),
           context.i18n.text.Connection_authenticationFailed,
           None
         )
       case NotConnected.SessionExpired =>
         ViewConnectionStatus(
           "error session-expired",
-          materialSymbol("error"),
+          Some("error"),
           context.i18n.text.Connection_sessionExpired,
           None
         )
       case NotConnected.Disconnected(message) =>
         ViewConnectionStatus(
           "disconnected",
-          materialSymbol("do_not_disturb_on"),
+          Some("do_not_disturb_on"),
           context.i18n.text.Connection_disconnected,
           message
         )
