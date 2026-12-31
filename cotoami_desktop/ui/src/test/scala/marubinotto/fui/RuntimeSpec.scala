@@ -1290,4 +1290,83 @@ class RuntimeSpec extends AsyncFunSuite {
       }
     }.timeout(3.seconds).unsafeToFuture()
   }
+
+  test("retained owners across three cycles of twenty generations per path") {
+    environment.use { _ =>
+      val host = dom.document.getElementById("app")
+      var live = 0
+      var late = 0
+      var held = Vector.empty[() => Unit]
+      def generation(path: String, id: Int): IO[Unit] = IO.defer {
+        var view: Int => Unit = _ => ()
+        var local: Local.Submit[Int] = _ => ()
+        val owner = Controller.Kind[Int,Unit] { (_,_,_) =>
+          new Controller.Instance[Int] {
+            def mount(n: Int) = live += 1
+            def update(n: Int) = late += 1
+            def dispose(): Unit = {
+              live -= 1
+              if (id % 4 == 0) sys.error("dispose")
+            }
+          }
+        }
+        val fatal = id % 4 == 1
+        val scope = Browser.mountWith(host,Renderer.vdom) { enqueue =>
+          ViewProgram[Int,Int,VNode](_ => (id,Cmd.none),
+            (n,send) => {
+              view = send
+              Local.Kind[Int]()(0,enqueue) { (_,submit) =>
+                local = submit
+                html.button(owner.bind(n)(_ => ()),html.onClick := (_ => late += 1))(n)
+              }
+            },
+            (msg,n) => if (msg < 0) sys.error("fatal") else { late += 1; (n,Cmd.none) })
+        }
+        for {
+          ready <- Deferred[IO,Unit]
+          fiber <- scope.use { handle =>
+            IO {
+              assert(live == 1 && host.textContent == id.toString)
+              held.foreach(_())
+              path match {
+                case "view" =>
+                  val send = view
+                  held :+= (() => send(id))
+                case "local" =>
+                  val send = local
+                  held :+= (() => send(x => { late += 1; x+1 }))
+                case "node" =>
+                  val node = host.querySelector("button").asInstanceOf[dom.HTMLElement]
+                  held :+= (() => node.click())
+                case "handle" => held :+= (() => handle.dispatch(id))
+                case "control" =>
+                  val program = handle.program
+                  held :+= (() => assert(program.init(new dom.URL("https://example.test/"))._1 == id))
+                case _ => ()
+              }
+            } *> ready.complete(()) *> (if (fatal)
+              IO(handle.dispatch(-1)) *> handle.awaitFailure.map(e => assert(e.getMessage == "fatal")).void
+            else if (id % 4 == 2) IO.never[Unit] else IO.unit)
+          }.attempt.start
+          _ <- ready.get
+          _ <- if (id % 4 == 2) fiber.cancel else fiber.joinWithNever.map { result =>
+            assert(result.left.map(_.getMessage) == (if (id % 4 == 0) Left("dispose") else Right(())))
+          }
+          _ <- IO {
+            held.foreach(_())
+            assert(live == 0 && late == 0 && host.childNodes.length == 0)
+          }
+        } yield ()
+      }
+      List("none","view","local","node","handle","control").traverse_ { path =>
+        (1 to 3).toList.traverse_ { cycle =>
+          (1 to 20).toList.traverse_(i => generation(path,cycle*20+i)) *> IO {
+            assert(held.size == (if (path == "none") 0 else 20))
+            info(s"$path cycle $cycle live=$live held=${held.size} late=$late")
+            held = Vector.empty
+          }
+        }
+      }.map(_ => assert(held.isEmpty && live == 0))
+    }.timeout(20.seconds).unsafeToFuture()
+  }
 }

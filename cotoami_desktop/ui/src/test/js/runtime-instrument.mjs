@@ -8,7 +8,7 @@ function replace(needle, next) {
 replace('_._2.offer(item)', 'pair => { js.Dynamic.global.runtimeMark("offer"); pair._2.offer(item) }')
 replace('queue.take.flatMap { item =>','queue.take.flatMap { item =>\n      js.Dynamic.global.runtimeMark("take")')
 replace('work.run()', 'work.run()\n            js.Dynamic.global.runtimeMark("local")')
-const run='private def run(cmd: Cmd[Msg]): IO[Unit] = IO.defer {'
+const run='def run(cmd: Cmd[Msg]): IO[Unit] = IO.defer {'
 replace(run,run+'\n    js.Dynamic.global.runtimeMark("schedule")')
 mkdirSync('target/runtime',{recursive:true})
 writeFileSync('target/runtime/Runtime.scala',source)

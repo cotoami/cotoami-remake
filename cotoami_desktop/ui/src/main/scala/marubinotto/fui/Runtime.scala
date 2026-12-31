@@ -33,21 +33,12 @@ private final class Inbox[A](
 }
 
 final class RuntimeOf[Model, Msg, View] private (
-    render: View => Unit,
     val program: ProgramOf[Model, Msg, View],
     inbox: Inbox[Msg],
-    queue: Queue[IO, Item[Msg]],
-    supervisor: Supervisor[IO],
-    debounceLock: Mutex[IO],
     failure: Deferred[IO, Throwable],
-    onError: RuntimeError => IO[Unit],
-    private var state: Model
+    onError: RuntimeError => IO[Unit]
 ) {
-  // Scala.js callbacks and the message loop share a single JS thread.
   private def active = inbox.active
-  private val subs: MutableMap[String, FiberIO[Unit]] = MutableMap()
-  private val debounceTimers: MutableMap[String, (Object, FiberIO[Unit])] =
-    MutableMap()
 
   /** Observe the first fatal loop error. The owner remains responsible for
     * release.
@@ -69,133 +60,146 @@ final class RuntimeOf[Model, Msg, View] private (
       )).handleErrorWith(_ => IO.unit)
     }
 
-  private def messageLoop: IO[Unit] =
-    processNextMessage.foreverM.void.handleErrorWith { error =>
-      IO.uncancelable(_ => stopAccepting *> failure.complete(error).void)
-    }
-
   def dispatch(msg: Msg): Unit = inbox.dispatch(msg)
-
-  private def offer(msg: Msg): IO[Unit] = inbox.offer(Left(msg))
-
-  private def commit(change: (Model, Cmd[Msg])): IO[Unit] = IO.defer {
-    val (model, cmd) = change
-    if (!active) IO.unit
-    else {
-      state = model
-      render(program.view(model, inbox.dispatch))
-      run(cmd) *> updateSubs(model)
-    }
-  }
-
-  private def run(cmd: Cmd[Msg]): IO[Unit] = IO.defer {
-    if (!active) IO.unit
-    else
-      cmd match {
-        case cmd @ Cmd.One(_, Some(debounce)) => runDebounced(cmd, debounce)
-        case cmd: Cmd.One[Msg] => runOne(cmd)
-        case Cmd.Batch(cmds*)  => cmds.toList.traverse_(run)
-      }
-  }
-
-  private def runDebounced(
-      cmd: Cmd.One[Msg],
-      debounce: Cmd.Debounce
-  ): IO[Unit] = IO.uncancelable { _ =>
-    val Cmd.Debounce(key, delay) = debounce
-    debounceLock.lock.surround {
-      for {
-        previous <- IO(debounceTimers.remove(key))
-        token = new Object()
-        fiber <- supervisor.supervise(
-          IO.sleep(delay) *>
-            fireDebounced(cmd, key, token)
-        )
-        _ <- IO(debounceTimers.update(key, (token, fiber)))
-      } yield previous
-    }.flatMap(_.traverse_(_._2.cancel))
-  }
-
-  private def fireDebounced(
-      cmd: Cmd.One[Msg],
-      key: String,
-      token: Object
-  ): IO[Unit] = debounceLock.lock.surround(IO.uncancelable { _ =>
-    IO(debounceTimers.get(key).exists(_._1 eq token)).flatMap {
-      case true  => IO(debounceTimers.remove(key)) *> runOne(cmd)
-      case false => IO.unit
-    }
-  })
-
-  private def runOne(cmd: Cmd.One[Msg]): IO[Unit] = IO.defer {
-    if (active)
-      supervisor.supervise(
-        cmd.io.flatMap(_.traverse_(offer))
-          .handleErrorWith(error => report(RuntimeError.Command(error)))
-      ).void
-    else IO.unit
-  }
-
-  private def updateSubs(model: Model): IO[Unit] = IO.defer {
-    val nextSubs = Sub.toMap(program.subscriptions(model))
-    val keysToAdd = nextSubs.keySet.diff(subs.keySet).toList
-    val keysToRemove = subs.keySet.diff(nextSubs.keySet).toList
-    keysToRemove.traverse_(key =>
-      IO(subs.remove(key)).flatMap(_.traverse_(_.cancel))
-    ) *>
-      keysToAdd.traverse_(key =>
-        supervisor.supervise(
-          nextSubs(key).evalMap(offer).compile.drain
-            .handleErrorWith(error =>
-              report(RuntimeError.Subscription(key, error))
-            )
-        )
-          .flatMap(fiber => IO { subs.update(key, fiber) })
-      )
-  }
 
   def onPushUrl(url: URL): Unit =
     if (active) program.onUrlChange.foreach(f => dispatch(f(url)))
 
-  private def processNextMessage: IO[Unit] =
-    queue.take.flatMap { item =>
-      IO.defer {
-        if (!active) IO.unit
-        else item match {
-          case Right(work) =>
-            work.run()
-            IO.unit
-          case Left(msg) =>
-            val change = program.update(msg, state)
-            if (program.skipUnchanged &&
-                (change._1.asInstanceOf[AnyRef] eq state.asInstanceOf[AnyRef]) &&
-                change._2 == Cmd.none)
-              updateSubs(state)
-            else commit(change)
-        }
-      } *> IO.cede
+  // The public handle has no back reference to this resource-owned session.
+  private final class Session(
+      render: View => Unit,
+      queue: Queue[IO, Item[Msg]],
+      supervisor: Supervisor[IO],
+      debounceLock: Mutex[IO],
+      private var state: Model
+  ) {
+    private val subs: MutableMap[String, FiberIO[Unit]] = MutableMap()
+    private val debounceTimers: MutableMap[String, (Object, FiberIO[Unit])] =
+      MutableMap()
+
+    def messageLoop: IO[Unit] =
+      processNextMessage.foreverM.void.handleErrorWith { error =>
+        IO.uncancelable(_ => stopAccepting *> failure.complete(error).void)
+      }
+
+    private def offer(msg: Msg): IO[Unit] = inbox.offer(Left(msg))
+
+    def commit(change: (Model, Cmd[Msg])): IO[Unit] = IO.defer {
+      val (model, cmd) = change
+      if (!active) IO.unit
+      else {
+        state = model
+        render(program.view(model, inbox.dispatch))
+        run(cmd) *> updateSubs(model)
+      }
     }
 
-  private def stopAccepting: IO[Unit] = IO(inbox.close())
+    def run(cmd: Cmd[Msg]): IO[Unit] = IO.defer {
+      if (!active) IO.unit
+      else
+        cmd match {
+          case cmd @ Cmd.One(_, Some(debounce)) => runDebounced(cmd, debounce)
+          case cmd: Cmd.One[Msg] => runOne(cmd)
+          case Cmd.Batch(cmds*)  => cmds.toList.traverse_(run)
+        }
+    }
 
-  private def clearTimers: IO[Unit] =
-    debounceLock.lock.surround(IO {
-      val pending = debounceTimers.values.toList
-      debounceTimers.clear()
-      pending
-    }).flatMap(_.traverse_(_._2.cancel))
+    private def runDebounced(
+        cmd: Cmd.One[Msg],
+        debounce: Cmd.Debounce
+    ): IO[Unit] = IO.uncancelable { _ =>
+      val Cmd.Debounce(key, delay) = debounce
+      debounceLock.lock.surround {
+        for {
+          previous <- IO(debounceTimers.remove(key))
+          token = new Object()
+          fiber <- supervisor.supervise(
+            IO.sleep(delay) *>
+              fireDebounced(cmd, key, token)
+          )
+          _ <- IO(debounceTimers.update(key, (token, fiber)))
+        } yield previous
+      }.flatMap(_.traverse_(_._2.cancel))
+    }
 
-  private def urlListener: Resource[IO, Unit] = program.onUrlChange match {
-    case None => Resource.unit[IO]
-    case Some(_) =>
-      Resource.make(IO {
-        val listener: js.Function1[Event, Unit] =
-          (_: Event) => if (active) onPushUrl(new URL(dom.window.location.href))
-        dom.window.addEventListener("popstate", listener)
-        listener
-      })(listener =>
-        IO(dom.window.removeEventListener("popstate", listener))
-      ).void
+    private def fireDebounced(
+        cmd: Cmd.One[Msg],
+        key: String,
+        token: Object
+    ): IO[Unit] = debounceLock.lock.surround(IO.uncancelable { _ =>
+      IO(debounceTimers.get(key).exists(_._1 eq token)).flatMap {
+        case true  => IO(debounceTimers.remove(key)) *> runOne(cmd)
+        case false => IO.unit
+      }
+    })
+
+    private def runOne(cmd: Cmd.One[Msg]): IO[Unit] = IO.defer {
+      if (active)
+        supervisor.supervise(
+          cmd.io.flatMap(_.traverse_(offer))
+            .handleErrorWith(error => report(RuntimeError.Command(error)))
+        ).void
+      else IO.unit
+    }
+
+    private def updateSubs(model: Model): IO[Unit] = IO.defer {
+      val nextSubs = Sub.toMap(program.subscriptions(model))
+      val keysToAdd = nextSubs.keySet.diff(subs.keySet).toList
+      val keysToRemove = subs.keySet.diff(nextSubs.keySet).toList
+      keysToRemove.traverse_(key =>
+        IO(subs.remove(key)).flatMap(_.traverse_(_.cancel))
+      ) *>
+        keysToAdd.traverse_(key =>
+          supervisor.supervise(
+            nextSubs(key).evalMap(offer).compile.drain
+              .handleErrorWith(error =>
+                report(RuntimeError.Subscription(key, error))
+              )
+          )
+            .flatMap(fiber => IO { subs.update(key, fiber) })
+        )
+    }
+
+    private def processNextMessage: IO[Unit] =
+      queue.take.flatMap { item =>
+        IO.defer {
+          if (!active) IO.unit
+          else item match {
+            case Right(work) =>
+              work.run()
+              IO.unit
+            case Left(msg) =>
+              val change = program.update(msg, state)
+              if (program.skipUnchanged &&
+                  (change._1.asInstanceOf[AnyRef] eq state.asInstanceOf[AnyRef]) &&
+                  change._2 == Cmd.none)
+                updateSubs(state)
+              else commit(change)
+          }
+        } *> IO.cede
+      }
+
+    def stopAccepting: IO[Unit] = IO(inbox.close())
+
+    def clearTimers: IO[Unit] =
+      debounceLock.lock.surround(IO {
+        val pending = debounceTimers.values.toList
+        debounceTimers.clear()
+        pending
+      }).flatMap(_.traverse_(_._2.cancel))
+
+    def urlListener: Resource[IO, Unit] = program.onUrlChange match {
+      case None => Resource.unit[IO]
+      case Some(_) =>
+        Resource.make(IO {
+          val listener: js.Function1[Event, Unit] =
+            (_: Event) => if (active) onPushUrl(new URL(dom.window.location.href))
+          dom.window.addEventListener("popstate", listener)
+          listener
+        })(listener =>
+          IO(dom.window.removeEventListener("popstate", listener))
+        ).void
+    }
   }
 }
 
@@ -225,21 +229,8 @@ object RuntimeOf {
       program <- Resource.eval(IO(create(inbox.enqueue)))
       failure <- Resource.eval(Deferred[IO, Throwable])
       init <- Resource.eval(IO(program.init(new URL(dom.window.location.href))))
-      runtime <- Resource.eval(
-        IO(
-          new RuntimeOf(
-            render,
-            program,
-            inbox,
-            queue,
-            supervisor,
-            debounceLock,
-            failure,
-            onError,
-            init._1
-          )
-        )
-      )
+      handle = new RuntimeOf(program, inbox, failure, onError)
+      runtime = new handle.Session(render, queue, supervisor, debounceLock, init._1)
       // Finalizers run in reverse acquisition order: close inputs, stop work, unmount.
       loop <- Resource.make(Ref.of[IO, Option[FiberIO[Unit]]](None))(ref =>
         ref.get.flatMap(_.traverse_(_.cancel))
@@ -252,5 +243,5 @@ object RuntimeOf {
         runtime.messageLoop.start.flatMap(fiber => loop.set(Some(fiber)))
       })
       _ <- Resource.eval(runtime.run(init._2))
-    } yield runtime
+    } yield handle
 }
