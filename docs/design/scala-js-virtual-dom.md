@@ -845,6 +845,15 @@ Use the [decision criteria](#experiments-and-decision-criteria) to
 identify fixes needed before switching the subtree. Keep the React path
 available for comparison during integration.
 
+[Step 7 measurements](scala-js-virtual-dom/step7.md) support keeping the
+optimized React Timeline. At 200 rows, skipping body construction reduced
+hosted first-select medians from 16–19 ms to 6 ms against 4 ms for React
+in synchronous slice replays. Row-only reuse missed on selection. Even
+complete construction hits still visited the mounted tree. Keep the
+renderer eager pending a bounded retention design, matched interaction
+coverage and release measurements. The test-only caches must not cross
+speculative renders or migrate into the runtime.
+
 ### 8. Integrate the renderer with the local fui runtime
 
 Parameterize the view result and inject a renderer at the browser root.
