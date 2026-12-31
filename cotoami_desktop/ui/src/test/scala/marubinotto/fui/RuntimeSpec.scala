@@ -41,6 +41,31 @@ class RuntimeSpec extends AsyncFunSuite {
     }
   }
 
+  test("fresh equal models render before reconciliation and command execution") {
+    environment.use { _ =>
+      for {
+        done <- Deferred[IO, Unit]
+        trace = scala.collection.mutable.ArrayBuffer.empty[String]
+        program = Program[List[Int], Unit](
+          _ => (List(1), Cmd.none),
+          (_, _) => { trace += "view"; div("equal") },
+          (_, _) => {
+            trace += "update"
+            (List(1), Cmd.exec(IO { trace += "effect" } *> done.complete(())))
+          },
+          _ => { trace += "subs"; Sub.Empty },
+          skipUnchanged = true
+        )
+        _ <- Browser.mount(dom.document.getElementById("app"), program).use { runtime =>
+          IO(runtime.dispatch(())) *> done.get.timeout(2.seconds)
+        }
+      } yield {
+        assert(trace.filterNot(_ == "effect").toList == List("view", "subs", "update", "view", "subs"))
+        assert(trace.indexOf("effect") > trace.lastIndexOf("view"))
+      }
+    }.unsafeToFuture()
+  }
+
   for (skip <- Seq(false, true)) {
     test(s"unchanged model preserves commands, subscriptions and dispatch (skip=$skip)") {
       environment.use { _ =>
