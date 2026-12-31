@@ -20,3 +20,19 @@ gives 2d reading BA then 1u3 and 3u3 reading CAD. The test FIFO consumes
 these after transition, render, subscription and command work. Recursive
 same-root commits throw. Exceptions propagate without rollback. Discard
 a failed root after best-effort cleanup. Real queue shutdown is Step 8.
+
+## Test-only boundary
+
+Bridge receives a VNode with current event sinks. A lifetime layout effect
+creates and unmounts the exclusive root, a second layout effect renders
+each commit. Consumers pass enqueue functions. No reverse bridge or
+production entry. messages("first", 1) scrolls the attached marker once
+per changed ID, unlike ContentArea's every-render effect. A new lifetime
+replays the request. A transition must acknowledge it if replay is unwanted.
+
+pane(Pane(100))(enqueue) uses explicit flex axis and direction. Only the
+primary controller writes width, height and temporary user-select. No global
+style writes or shared class tokens. Changed external size rebases the next
+pointer delta, equal size leaves the live measurement alone. Disabling ends
+the gesture. jsdom counted three move/up pairs with exact removals, including
+mid-drag removal. A reversed keyed move delivered -95 to the new handler.
