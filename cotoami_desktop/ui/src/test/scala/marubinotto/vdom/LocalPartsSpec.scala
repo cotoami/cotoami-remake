@@ -1,6 +1,7 @@
 package marubinotto.vdom
 
 import org.scalajs.dom
+import scala.scalajs.js
 import org.scalatest.funsuite.AnyFunSuite
 import marubinotto.examples.Driver
 import html.*
@@ -16,10 +17,26 @@ class LocalPartsSpec extends AnyFunSuite {
       var active = 0
       var old = Option.empty[dom.html.Input]
       var stale = () => ()
+      var registrations = 0
+      var reads = 0
       val observer = Controller.Kind[String,Unit] { (el,parts,_) =>
         new Controller.Instance[String] {
           var watched = Option.empty[dom.html.Input]
           var name = ""
+          private var disconnect = () => ()
+          private def watch(node: dom.html.Input): Unit = {
+            assert(registrations == 0)
+            registrations += 1
+            def measure(): Unit = if (watched.contains(node)) reads += 1
+            val listener: js.Function1[dom.Event,Unit] = _ => measure()
+            node.addEventListener("input",listener)
+            disconnect = () => {
+              registrations -= 1
+              node.removeEventListener("input",listener)
+              stale = () => measure()
+              disconnect = () => ()
+            }
+          }
           def mount(s: String) = { active += 1; update(s) }
           def update(s: String): Unit = {
             name = s
@@ -27,9 +44,9 @@ class LocalPartsSpec extends AnyFunSuite {
             if (s == "outer") {
               assert(parts(stable).exists(el.contains(_)))
               if (next != watched) {
-                val previous = watched
-                stale = () => if (previous.nonEmpty && previous == watched) log :+= "obsolete"
+                disconnect()
                 watched = next
+                next.foreach(watch)
               }
               old = next
             }
@@ -38,6 +55,7 @@ class LocalPartsSpec extends AnyFunSuite {
           def dispose(): Unit = {
             assert(el.parentNode != null)
             if (name == "inner") assert(parts(part).exists(_.value == "nested"))
+            disconnect()
             watched = None
             active -= 1
           }
@@ -59,7 +77,16 @@ class LocalPartsSpec extends AnyFunSuite {
         for (n <- List(1,2,3,0,1)) {
           val before = old
           log = Vector.empty
+          val previousReads = reads
           submit(_ => n); q.drain(); stale()
+          def fire(node: dom.html.Input): Unit = {
+            val event = js.Dynamic.newInstance(js.Dynamic.global.window.Event)("input")
+            node.dispatchEvent(event.asInstanceOf[dom.Event])
+          }
+          before.filterNot(old.contains).foreach(fire)
+          assert(reads == previousReads && registrations == old.size)
+          old.foreach(fire)
+          assert(reads == previousReads + old.size)
           val expected = if (n == 0) Vector("outer-") else Vector("innernested","outer"+n)
           assert(log == expected)
           if (n == 2) assert(before == old && h.querySelector("input").asInstanceOf[dom.html.Input].value == "nested")
@@ -69,7 +96,7 @@ class LocalPartsSpec extends AnyFunSuite {
           assert(log == expected :+ "side-")
         }
       } finally { other.unmount(); root.unmount() }
-      assert(active == 0)
+      assert(active == 0 && registrations == 0)
     }
   }
 

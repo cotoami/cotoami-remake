@@ -55,4 +55,65 @@ class DispatchSpec extends AnyFunSuite {
       assert(trace == Vector("store","app view","commit","start","subs"))
     }
   }
+
+  test("same reference skips only without commands, completion follows subscriptions") {
+    Environment { (root,_) =>
+      case class Message(next: Object, command: Boolean)
+      var current = new Object
+      var log = Vector.empty[String]
+      var complete = () => ()
+      lazy val q: Driver[Message] = Driver { m =>
+        if ((m.next ne current) || m.command) {
+          current = m.next
+          log :+= "store"
+          root.render(span()("view"))
+          log :+= "commit"
+          if (m.command) {
+            log :+= "start"
+            complete = () => q.dispatch(Message(m.next,false))
+          }
+        }
+        log :+= "subs"
+      }
+      q.dispatch(Message(current,false))
+      q.dispatch(Message(current,true))
+      q.drain()
+      assert(log == Vector("subs","store","commit","start","subs"))
+      complete()
+      assert(log.length == 5)
+      q.drain()
+      assert(log.takeRight(2) == Vector("subs","subs"))
+    }
+  }
+
+  test("both step types finish before controller messages are consumed") {
+    Environment { (root,_) =>
+      var log = Vector.empty[String]
+      var set: Local.Submit[Int] = _ => fail()
+      val kind = Controller.Kind[Int,String] { (_,_,send) =>
+        new Controller.Instance[Int] {
+          def emit(name: String): Unit = {
+            send(name+"1"); send(name+"2")
+          }
+          def mount(i: Int) = emit("mount")
+          def update(i: Int) = emit("update")
+          def dispose() = emit("dispose")
+        }
+      }
+      lazy val q: Driver[String] = Driver {
+        case "render" => root.render(tree); log :+= "returned"
+        case event => log :+= event
+      }
+      lazy val tree: VNode = Local.Kind[Int]()(0,q.local) { (i,submit) =>
+        set = submit
+        group()(Option.when(i < 2)(div(kind.bind(i)(q.dispatch))()))
+      }
+      q.dispatch("render"); q.dispatch("render"); q.drain()
+      assert(log == Vector("returned","returned","mount1","mount2","update1","update2"))
+      log = Vector.empty
+      set(_ => 1); set(_ => 2); set(_ => 0); q.drain()
+      assert(log == Vector("update1","update2","dispose1","dispose2","mount1","mount2"))
+      assert(q.trace.takeRight(9).take(3) == Vector("-local","+mount1","+mount2"))
+    }
+  }
 }

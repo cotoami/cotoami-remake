@@ -117,4 +117,61 @@ class LocalSpec extends AnyFunSuite {
       assert(h.firstChild == null)
     }
   }
+
+  test("seed 5005 tracks independent occurrence lifetimes across delayed delivery") {
+    Environment { (root,h) =>
+      val rand = new scala.util.Random(5005)
+      val kinds = Vector.fill(2)(Local.Kind[Int]())
+      val q = Driver[String](_ => fail())
+      var live = 0
+      val count = Controller.Kind[Unit,Unit] { (_,_,_) =>
+        new Controller.Instance[Unit] {
+          def mount(i: Unit) = live += 1
+          def update(i: Unit) = ()
+          def dispose() = live -= 1
+        }
+      }
+      case class Expected(id: Int, kind: Int, lifetime: Int, n: Int)
+      var model = Vector.empty[Expected]
+      var pending = Vector.empty[Int]
+      for (i <- 1 to 150) {
+        if (model.nonEmpty) {
+          val j = rand.nextInt(model.size)
+          pending :+= model(j).lifetime
+          h.querySelectorAll("button")(j).asInstanceOf[dom.HTMLElement].click()
+        }
+        val next = rand.shuffle(Vector(1,2,3,4)).take(rand.nextInt(5)).map { id =>
+          val k = rand.nextInt(2)
+          model.find(m => m.id == id && m.kind == k).getOrElse(Expected(id,k,i*10+id,0))
+        }
+        model = next
+        root.render(div()(next.map(m => kinds(m.kind)(0,q.local,Some(m.id.toString)) {
+          (n,set) => button(count.bind(())(_ => ()),onClick := (_ => set(_+1)))(m.id,"/",n,";")
+        })))
+        if (rand.nextBoolean()) {
+          q.drain()
+          model = model.map(m => m.copy(n = m.n + pending.count(_ == m.lifetime)))
+          pending = Vector.empty
+        }
+        assert(h.textContent == model.map(m => s"${m.id}/${m.n};").mkString && live == model.size)
+      }
+      root.unmount(); q.drain()
+      assert(live == 0)
+    }
+  }
+
+  test("invalid initial output leaves no range or usable submitter") {
+    Environment { (root,h) =>
+      val q = Driver[String](_ => fail())
+      var submit: Local.Submit[Int] = _ => fail()
+      intercept[IllegalArgumentException] {
+        root.render(Local.Kind[Int]()(0,q.local) { (_,set) =>
+          submit = set
+          group()(span(key := "dup")(),span(key := "dup")())
+        })
+      }
+      submit(_ => fail())
+      assert(h.firstChild == null && q.trace.isEmpty)
+    }
+  }
 }

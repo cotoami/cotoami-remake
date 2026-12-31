@@ -189,11 +189,14 @@ final class Root(host: dom.Element) {
     }
   }
 
-  private def rebuild(m: Mounted, local: Local.Boundary[?]): Unit = {
+  private def build(m: Mounted, local: Local.Boundary[?]): Vector[VNode] = {
     val output = Vector(m.cell.get.build(local))
     if (scala.scalajs.LinkingInfo.developmentMode) validate(output)
-    m.children = reconcile(m.first.parentNode, m.children, output, m.last)
+    output
   }
+
+  private def rebuild(m: Mounted, local: Local.Boundary[?]): Unit =
+    m.children = reconcile(m.first.parentNode, m.children, build(m, local), m.last)
 
   private def step(target: Mounted, change: () => Boolean): Unit = commit {
     if (change()) {
@@ -235,22 +238,28 @@ final class Root(host: dom.Element) {
       parent.insertBefore(n, before)
       Mounted(node, n, n)
     }
+    def range() = Mounted(node, doc.createComment("["), doc.createComment("]"))
+    def insert(m: Mounted, items: Vector[VNode]): Mounted = {
+      parent.insertBefore(m.first, before)
+      parent.insertBefore(m.last, before)
+      m.children = items.map(mount(parent, _, m.last))
+      m
+    }
     node match {
       case Empty => single(doc.createComment(""))
       case Text(s) => single(doc.createTextNode(s))
-      case _: Group | _: Local.Boundary[?] =>
-        val start = doc.createComment("[")
-        val end = doc.createComment("]")
-        parent.insertBefore(start, before)
-        parent.insertBefore(end, before)
-        val m = Mounted(node, start, end)
-        node match {
-          case local: Local.Boundary[?] =>
-            m.cell = Some(Local.start(local, change => step(m, change)))
-            rebuild(m, local)
-          case _ => m.children = node.asInstanceOf[Group].children.map(mount(parent, _, end))
+      case Group(_, items) => insert(range(), items)
+      case local: Local.Boundary[?] =>
+        val m = range()
+        val cell = Local.start(local, change => step(m, change))
+        m.cell = Some(cell)
+        // Validate the initial output before publishing either anchor.
+        try insert(m, build(m, local))
+        catch {
+          case error: Throwable =>
+            cell.close()
+            throw error
         }
-        m
       case Element(tag, fields, items) =>
         val el = doc.createElement(tag)
         val m = Mounted(node, el, el)
