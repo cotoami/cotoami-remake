@@ -17,6 +17,7 @@ final class Root(host: dom.Element) {
   }
 
   private final class Mounted(var node: VNode, val first: dom.Node, val last: dom.Node) {
+    var parts: Option[Controller.Parts] = None
     var live: Option[Controller.Live] = None
     var bindings = Map.empty[String, EventBinding]
     var children = Vector.empty[Mounted]
@@ -47,7 +48,10 @@ final class Root(host: dom.Element) {
     }
     if (scala.scalajs.LinkingInfo.developmentMode) validate(Vector(node))
     current = reconcile(host, current, Vector(node), null)
-    if (controllers > 0) current.foreach(finish)
+    if (controllers > 0) {
+      current.foreach(resolve(_, None))
+      current.foreach(finish)
+    }
   }
 
   def unmount(): Unit = commit {
@@ -60,6 +64,23 @@ final class Root(host: dom.Element) {
     detach(m)
   }
 
+  private def resolve(m: Mounted, outer: Option[Controller.Parts]): Unit = {
+    val scope = m.node match {
+      case Element(_, fields, _) =>
+        fields.part.foreach { part =>
+          outer.getOrElse(throw new IllegalArgumentException("Unscoped part"))
+            .add(part, m.first.asInstanceOf[dom.HTMLElement])
+        }
+        if (fields.controller.isDefined) {
+          if (m.parts.isEmpty) m.parts = Some(Controller.Parts())
+          m.parts.foreach(_.clear())
+          m.parts
+        } else outer
+      case _ => outer
+    }
+    m.children.foreach(resolve(_, scope))
+  }
+
   private def finish(m: Mounted): Unit = {
     m.children.foreach(finish)
     m.node match {
@@ -67,9 +88,9 @@ final class Root(host: dom.Element) {
         m.live match {
           case Some(live) => live.update(binding)
           case None =>
-            val live = binding.start(m.first.asInstanceOf[dom.HTMLElement], Controller.Parts())
+            val live = binding.start(m.first.asInstanceOf[dom.HTMLElement], m.parts.get)
             m.live = Some(live)
-            live.mount()
+            live.mount(binding)
         }
       }
       case _ => ()
@@ -79,7 +100,11 @@ final class Root(host: dom.Element) {
   private def release(m: Mounted): Unit = m.live.foreach { live =>
     m.live = None
     controllers -= 1
-    live.dispose()
+    try live.dispose()
+    finally {
+      m.parts.foreach(_.clear())
+      m.parts = None
+    }
   }
 
   private def dispose(m: Mounted): Unit = {

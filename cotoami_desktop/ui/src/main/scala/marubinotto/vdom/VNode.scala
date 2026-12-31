@@ -21,6 +21,7 @@ object VNode {
       styles: Map[String, String] = Map.empty,
       value: Option[String] = None,
       checked: Option[Boolean] = None,
+      part: Option[Controller.Part[?]] = None,
       controller: Option[Controller.Binding[?,?]] = None,
       events: Map[String, dom.Event => Unit] = Map.empty
   )

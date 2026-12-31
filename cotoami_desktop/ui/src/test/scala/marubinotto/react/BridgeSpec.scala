@@ -91,4 +91,68 @@ class BridgeSpec extends ReactMount {
       }
     }
   }
+
+  test("viewport generation, queued room offsets and attached React cleanup") {
+    mounted { (root, host) =>
+      val win = js.Dynamic.global.window
+      var callbacks = Vector.empty[js.Function0[Unit]]
+      var observed, disconnected = 0
+      class Fake(cb: js.Function0[Unit]) extends js.Object {
+        callbacks :+= cb
+        def observe(el: dom.Element): Unit = {
+          assert(host.contains(el))
+          observed += 1
+        }
+        def disconnect(): Unit = disconnected += 1
+      }
+      win.ResizeObserver = js.constructorOf[Fake]
+      val queue = scala.collection.mutable.Queue.empty[(String,Reading)]
+      def show(a: Area, handler: String) = Flush(() =>
+        root.render(Bridge(area(a) { event =>
+          assert(host.querySelector("[data-room]").getAttribute("data-room") == a.id)
+          queue.enqueue(handler -> event)
+        })))
+      def viewport = host.querySelector("[data-view]").asInstanceOf[dom.HTMLElement]
+      def scroll(el: dom.Element) = el.dispatchEvent(
+        js.Dynamic.newInstance(win.Event)("scroll").asInstanceOf[dom.Event])
+      try {
+        val a = Area("A",12)
+        show(a,"old")
+        val old = viewport
+        assert(old.scrollTop == 12 && queue.last._2.top == 12)
+        old.scrollTop = 35
+        show(a,"new")
+        assert(old.scrollTop == 35)
+        show(a.copy(threshold = 50),"new")
+        callbacks.head()
+        scroll(old)
+        assert(queue.last == ("new" -> Reading("A",35,true,"scroll")))
+        assert(observed == 2 && disconnected == 0)
+        show(a.copy(version = None),"new")
+        assert(viewport == null && disconnected == 1)
+        show(a.copy(version = Some("2")),"new")
+        assert(viewport != old && observed == 4)
+        show(a.copy(version = Some("2"), offset = 22),"latest")
+        assert(viewport.scrollTop == 22)
+        viewport.scrollTop = 91
+        queue.clear()
+        callbacks.head()
+        scroll(old)
+        assert(queue.isEmpty)
+        show(Area("B",17),"B")
+        assert(viewport.scrollTop == 17)
+        callbacks(1)()
+        val saved = queue.dequeue()
+        assert(saved == ("latest" -> Reading("A",91,true,"final")))
+        assert(queue.forall(_._2.id == "B"))
+        show(a.copy(offset = saved._2.top),"return")
+        assert(viewport.scrollTop == 91)
+        queue.clear()
+        Flush(() => root.render(html.div()()))
+        callbacks.foreach(_())
+        assert(queue.toList == List("return" -> Reading("A",91,true,"final")))
+        assert(disconnected == 4 && observed == 8)
+      } finally js.Dynamic.global.Reflect.deleteProperty(win,"ResizeObserver")
+    }
+  }
 }

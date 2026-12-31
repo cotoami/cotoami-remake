@@ -36,3 +36,29 @@ style writes or shared class tokens. Changed external size rebases the next
 pointer delta, equal size leaves the live measurement alone. Disabling ends
 the gesture. jsdom counted three move/up pairs with exact removals, including
 mid-drag removal. A reversed keyed move delivered -95 to the new handler.
+
+## Scoped parts
+
+A widget keeps private val field = Part.input(), attaches field.bind and
+reads parts(field): Option[dom.html.Input]. Closed factories couple tag and
+result type. Generic html.Mod cannot reject a span statically. Check actual
+localName and uniqueness in all builds before starting controllers (HTML
+documents only). Parts on a controller host belong to its enclosing scope.
+Groups are transparent. Keys and roots determine occurrence lifetime.
+An unowned part is invalid widget code and ignored on controller-free trees.
+
+With controllers, one O(n) pass after writes rebuilds maps, then one O(n)
+pass invokes controllers. No per-part subtree queries. Space is O(parts +
+controllers + depth) beyond two optional slots per mounted occurrence and
+two optional fields per description. Empty options are shared. Without
+controllers the count skips both passes. Step 5 must refresh enclosing
+scopes too, initially by repeating the root passes or tracking dirty scopes.
+
+area(Area("A",12))(enqueue) keys the controller by room. A Watch owns one
+scroll function and observes viewport and content. Object identity rejects
+late calls even after replacement within A. No timer, frame or animation.
+Track visibility uses overflow on each axis. Existing ScrollAreaSpec still
+covers thumb travel, minimum and clamping. This example omits thumb drag.
+Fake observers recorded 8 observe calls and 4 disconnects. The latest A
+handler queued 91 before B restored 17, returning A restored 91 and React
+removal delivered one final 91. This fixture does not fix production D4.
