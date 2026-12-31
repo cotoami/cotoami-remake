@@ -411,7 +411,7 @@ object SectionTimeline {
                 aria - "busy" := model.loading.toString()
               )())*
           )
-        ),
+        ).withKey(currentCotonomaId.uuid),
         Option.when(model.newPostsAvailable) {
           button(
             className := "new-message-indicator default",

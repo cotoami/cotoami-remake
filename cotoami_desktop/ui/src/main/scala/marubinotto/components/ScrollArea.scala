@@ -85,8 +85,8 @@ object ScrollArea {
       Seq(props.onScrollToBottom, props.onScrollTopChange, bottomThreshold)
     )
 
-    // setScrollTop
-    useEffect(
+    // Restore the connected viewport before paint.
+    useLayoutEffect(
       () => {
         props.setScrollTop.foreach { scrollTop =>
           scrollableNodeRef.value.orNull.scrollTop = scrollTop
@@ -96,10 +96,15 @@ object ScrollArea {
       Seq(props.setScrollTop.getOrElse(-1))
     )
 
-    // scroll to top when requested.
+    // Remounting with a saved offset must not replay a previous jump.
+    val previousJump = useRef(
+      if (props.setScrollTop.isDefined) props.scrollToTopWhen else None
+    )
     useEffect(
       () => {
-        props.scrollToTopWhen.foreach { _ =>
+        val changed = previousJump.current != props.scrollToTopWhen
+        previousJump.current = props.scrollToTopWhen
+        props.scrollToTopWhen.filter(_ => changed).foreach { _ =>
           val scrollable = scrollableNodeRef.value.orNull
           scrollable
             .asInstanceOf[js.Dynamic]
@@ -165,8 +170,8 @@ object ScrollArea {
       Seq(onScroll)
     )
 
-    // onUnmounted
-    useEffect(
+    // Passive cleanup runs after removal, when WebKit reports scrollTop = 0.
+    useLayoutEffect(
       () => {
         val scrollable = scrollableNodeRef.value.orNull
         () => {
