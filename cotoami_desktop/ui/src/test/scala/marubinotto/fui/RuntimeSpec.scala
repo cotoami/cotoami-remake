@@ -41,6 +41,41 @@ class RuntimeSpec extends AsyncFunSuite {
     }
   }
 
+  for (skip <- Seq(false, true)) {
+    test(s"unchanged model preserves commands, subscriptions and dispatch (skip=$skip)") {
+      environment.use { _ =>
+        for {
+          done <- Deferred[IO, Unit]
+          model = new Object
+          callbacks = scala.collection.mutable.ArrayBuffer.empty[Int => Unit]
+          subscriptions = scala.collection.mutable.ArrayBuffer.empty[Object]
+          program = Program[Object, Int](
+            _ => (model, Cmd.none),
+            (_, send) => {
+              callbacks += send
+              div("mounted")
+            },
+            (msg, current) => msg match {
+              case 0 => (current, Cmd.none)
+              case 1 => (current, Cmd.One.pure(2))
+              case _ => (new Object, Cmd.exec(done.complete(())))
+            },
+            current => { subscriptions += current; Sub.Empty },
+            skipUnchanged = skip
+          )
+          result <- Runtime.make(dom.document.getElementById("app"), program).use { runtime =>
+            IO { runtime.dispatch(0); runtime.dispatch(1) } *>
+              done.get.timeout(2.seconds) *> IO {
+                assert(callbacks.size == (if (skip) 3 else 4))
+                assert(callbacks.forall(_ eq callbacks.head))
+                assert(subscriptions.size == 4 && (subscriptions.last ne model))
+              }
+          }
+        } yield result
+      }.unsafeToFuture()
+    }
+  }
+
   test(
     "reentrant dispatch is queued and updates are processed without nesting"
   ) {

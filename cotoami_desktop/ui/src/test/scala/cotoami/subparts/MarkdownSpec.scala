@@ -35,10 +35,33 @@ private object RenderMarkdown extends js.Function1[js.Any, String] {
   def apply(node: js.Any): String = js.native
 }
 
-class MarkdownSpec extends AsyncFunSuite {
+trait MountedContent extends AsyncFunSuite {
   override implicit def executionContext: scala.concurrent.ExecutionContext =
     org.scalajs.macrotaskexecutor.MacrotaskExecutor
 
+  protected def mounted(test: (Root, dom.Element, js.Dynamic) => Unit) = {
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val oldObserver = globals.IntersectionObserver
+    val win = new MarkdownDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    globals.IntersectionObserver = js.constructorOf[OffscreenObserver]
+    val container = dom.document.getElementById("app")
+    val root = ReactDOMClient.createRoot(container)
+    IO { test(root, container, win); succeed }.guarantee(
+      IO(FlushMarkdown(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+        win.close()
+        globals.window = oldWindow
+        globals.document = oldDocument
+        globals.IntersectionObserver = oldObserver
+      }
+    ).unsafeToFuture()
+  }
+}
+
+class MarkdownSpec extends MountedContent {
   private given Context = AppModel(
     url = new dom.URL("https://app.cotoami.local/"),
     flowInput = SectionFlowInput.Model(),
@@ -199,24 +222,4 @@ class MarkdownSpec extends AsyncFunSuite {
     }
   }
 
-  private def mounted(test: (Root, dom.Element, js.Dynamic) => Unit) = {
-    val globals = js.Dynamic.global.globalThis
-    val oldWindow = globals.window
-    val oldDocument = globals.document
-    val oldObserver = globals.IntersectionObserver
-    val win = new MarkdownDOM("<div id='app'></div>").window
-    globals.window = win
-    globals.document = win.document
-    globals.IntersectionObserver = js.constructorOf[OffscreenObserver]
-    val container = dom.document.getElementById("app")
-    val root = ReactDOMClient.createRoot(container)
-    IO { test(root, container, win); succeed }.guarantee(
-      IO(FlushMarkdown(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
-        win.close()
-        globals.window = oldWindow
-        globals.document = oldDocument
-        globals.IntersectionObserver = oldObserver
-      }
-    ).unsafeToFuture()
-  }
 }

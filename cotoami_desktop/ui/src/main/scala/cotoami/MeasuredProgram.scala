@@ -66,6 +66,13 @@ private object MeasuredProgram {
       }
   }
 
+  private case class ObservedDispatch(send: Msg => Unit) extends (Msg => Unit) {
+    def apply(msg: Msg): Unit = {
+      observe(msg)
+      send(msg)
+    }
+  }
+
   def apply(program: Program[Model, Msg]): Program[Model, Msg] =
     program.copy(
       update = (msg: Msg, model: Model) => {
@@ -77,6 +84,8 @@ private object MeasuredProgram {
         }
         val timeline = change._1.timeline
         RenderMetrics.updated(valid, timeline.cotoIds.order.size, timeline.fetchNumber)
+        if (program.skipUnchanged && (change._1 eq model) && change._2 == marubinotto.fui.Cmd.none)
+          RenderMetrics.skipped()
         change
       },
       view = (model: Model, dispatch: Msg => Unit) => {
@@ -88,10 +97,7 @@ private object MeasuredProgram {
           },
           () => dispatch(Msg.SectionTimelineMsg(SectionTimeline.Msg.FetchMore))
         )
-        val tree = program.view(model, msg => {
-          observe(msg)
-          dispatch(msg)
-        })
+        val tree = program.view(model, ObservedDispatch(dispatch))
         Fragment(tree, marker(RenderMetrics.request()))
       }
     )

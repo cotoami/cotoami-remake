@@ -56,6 +56,8 @@ class Runtime[Model, Msg] private (
   def dispatch(msg: Msg): Unit =
     if (active) dispatcher.unsafeRunAndForget(offer(msg))
 
+  private val viewDispatch: Msg => Unit = dispatch
+
   private def offer(msg: Msg): IO[Unit] =
     IO.defer(if (active) queue.offer(msg) else IO.unit)
 
@@ -63,7 +65,7 @@ class Runtime[Model, Msg] private (
     val (model, cmd) = change
     IO {
       state = model
-      render(program.view(model, dispatch))
+      render(program.view(model, viewDispatch))
     } *> run(cmd) *> updateSubs(model)
   }
 
@@ -139,7 +141,13 @@ class Runtime[Model, Msg] private (
   private def processNextMessage: IO[Unit] =
     queue.take.flatMap { msg =>
       IO.defer(
-        if (active) apply(program.update(msg, state)) else IO.unit
+        if (active) {
+          val change = program.update(msg, state)
+          if (program.skipUnchanged && (change._1.asInstanceOf[AnyRef] eq state.asInstanceOf[AnyRef]) &&
+              change._2 == Cmd.none)
+            updateSubs(state)
+          else apply(change)
+        } else IO.unit
       ) *> IO.cede
     }
 

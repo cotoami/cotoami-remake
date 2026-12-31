@@ -15,6 +15,7 @@ object RenderMetrics extends js.Object {
   def update(message: js.Any): Unit = js.native
   def publishedField(field: String): Unit = js.native
   def updated(valid: Boolean, loaded: Int, fetchNumber: Int): Unit = js.native
+  def skipped(): Unit = js.native
   def request(): Int = js.native
   def commit(revision: Int): Unit = js.native
   def clicked(message: js.Any, action: String, id: String): Unit = js.native

@@ -41,6 +41,11 @@ object Main {
   def main(args: Array[String]): Unit =
     run.unsafeRunAndForget()
 
+  // Value equality preserves the identity of the underlying runtime callback.
+  private case class AppDispatch(send: Msg => Unit) extends (Into[Msg] => Unit) {
+    def apply(msg: Into[Msg]): Unit = send(msg.into)
+  }
+
   def run: IO[Unit] = {
     IO.defer {
       val container = dom.document.getElementById("app")
@@ -51,10 +56,11 @@ object Main {
         val program = Program[Model, Msg](
           init,
           (model: Model, dispatch: Msg => Unit) =>
-            view(model, msg => dispatch(msg.into)),
+            view(model, AppDispatch(dispatch)),
           update,
           subscriptions,
-          Some(Msg.UrlChanged.apply)
+          Some(Msg.UrlChanged.apply),
+          skipUnchanged = true
         )
         Browser.run(
           container,
@@ -353,12 +359,15 @@ object Main {
         model.modify(_.repo.cotos).using(_.deselect(cotoId)).pipe { model =>
           (
             model,
-            if (!model.repo.cotos.anySelected)
-
-              Modal.close(classOf[Modal.Selection]) ++
-                Modal.close(classOf[Modal.NewIto])
-            else
-              Cmd.none
+            if (model.repo.cotos.anySelected) Cmd.none
+            else {
+              val stack = model.modalStack
+              val selection =
+                if (stack.opened[Modal.Selection]) Modal.close(classOf[Modal.Selection])
+                else Cmd.none
+              if (stack.opened[Modal.NewIto]) selection ++ Modal.close(classOf[Modal.NewIto])
+              else selection
+            }
           )
         }
 

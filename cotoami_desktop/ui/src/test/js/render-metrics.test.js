@@ -312,3 +312,20 @@ test("WebView checks observe fetches and separate field publications outside tim
   assert.equal(metrics.fetchNumber, 5)
   assert.deepEqual(metrics.stop().samples, [])
 })
+
+test("P9 skip reports no submission or commit", t => {
+  const { metrics, advance } = fixture(t)
+  const msg = {}
+  metrics.bind(() => metrics.noop(msg), () => {})
+  metrics.dispatchNoop()
+  metrics.update(msg)
+  advance(2)
+  metrics.updated(true, 20)
+  metrics.skipped()
+  const [sample] = metrics.stop().samples
+  assert.equal(sample.endpoint, "skip-decision")
+  assert.equal(sample.durationMs, 2)
+  assert.equal(sample.requests, 0)
+  assert.equal(sample.commits, 0)
+  assert.equal(sample.commitMs, undefined)
+})

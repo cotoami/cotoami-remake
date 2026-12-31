@@ -9,5 +9,7 @@ case class Program[Model, Msg](
     view: (Model, Msg => Unit) => ReactNode,
     update: (Msg, Model) => (Model, Cmd[Msg]),
     subscriptions: Model => Sub[Msg] = (_: Model) => Sub.Empty,
-    onUrlChange: Option[URL => Msg] = None
+    onUrlChange: Option[URL => Msg] = None,
+    // Opt in only for immutable models whose views need no refresh on a no-op.
+    skipUnchanged: Boolean = false
 )

@@ -265,6 +265,13 @@ export function installMetrics(win, save = () => {}) {
         if (!valid) finish("model-mismatch")
       }
     },
+    skipped() {
+      if (active?.match && active.row.scenario === "P9") {
+        delete active.row.revision
+        active.row.endpoint = "skip-decision"
+        finish("ok", now())
+      }
+    },
     request() {
       if (active) {
         active.row.requests++

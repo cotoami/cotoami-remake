@@ -3,7 +3,8 @@ package cotoami.subparts
 import marubinotto.fui.toCmd
 import scala.util.chaining._
 
-import marubinotto.react.ReactNode
+import marubinotto.react.{FunctionalComponent, ReactNode}
+import cotoami.subparts.modeless.{ModelessEditCoto, ModelessSubcoto}
 import marubinotto.react.html._
 import com.softwaremill.quicklens._
 
@@ -375,7 +376,8 @@ object SectionTimeline {
       cotos: Seq[Coto],
       currentCotonomaId: Id[Cotonoma],
       options: Options
-  )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
+  )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+    val day = java.time.LocalDate.now(context.time.zone)
     section(className := "timeline header-and-body")(
       headerTools(model),
       div(className := "coto-flow body")(
@@ -401,7 +403,7 @@ object SectionTimeline {
             (model.waitingPosts.posts.map(sectionWaitingPost) ++
               cotos.map { coto =>
                 Flipped(key = coto.id.uuid, flipId = coto.id.uuid)(
-                  sectionPost(coto, options)
+                  sectionPost(coto, options, day)
                 ): ReactNode
               } :+
               div(
@@ -422,6 +424,7 @@ object SectionTimeline {
         }
       )
     )
+  }
 
   private def headerTools(
       model: Model
@@ -475,20 +478,71 @@ object SectionTimeline {
       )
     )
 
+  // Compare immutable repository branches by identity. In particular, a
+  // parent can change without changing the post or its original.
+  private[subparts] case class Row(
+      coto: Coto,
+      post: Coto,
+      options: Options,
+      day: java.time.LocalDate,
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ) {
+    def sameContent(next: Row): Boolean = {
+      val other = next.context
+      (coto eq next.coto) && dispatch == next.dispatch &&
+        (context.repo.cotonomas eq other.repo.cotonomas) &&
+        (context.repo.nodes eq other.repo.nodes) &&
+        context.i18n == other.i18n &&
+        context.uiState.map(_.theme) == other.uiState.map(_.theme) &&
+        context.databaseFolder == other.databaseFolder &&
+        context.resourceDir == other.resourceDir
+    }
+
+    def reusable(next: Row): Boolean = {
+      val other = next.context
+      val a = context.repo
+      val b = other.repo
+      sameContent(next) && (post eq next.post) && options == next.options &&
+        day == next.day && context.time == other.time &&
+        context.geomap.focused == other.geomap.focused &&
+        (a.cotos.map eq b.cotos.map) && (a.itos eq b.itos) &&
+        a.cotos.isSelecting(coto.id) == b.cotos.isSelecting(coto.id) &&
+        a.cotos.anySelected == b.cotos.anySelected &&
+        a.beingDeleted(coto.id) == b.beingDeleted(coto.id) &&
+        a.beingPinned(coto.id) == b.beingPinned(coto.id) &&
+        context.modeless.isOpen(ModelessEditCoto.DialogId) ==
+          other.modeless.isOpen(ModelessEditCoto.DialogId) &&
+        context.modeless.isOpen(ModelessSubcoto.DialogId) ==
+          other.modeless.isOpen(ModelessSubcoto.DialogId)
+    }
+  }
+
+  // Selection can change every toolbar without changing any Markdown.
+  private val content = FunctionalComponent.memo[Row](_.sameContent(_)) { row =>
+    PartsCoto.divContent(row.coto)(using row.context, row.dispatch)
+  }
+
+  private[subparts] val articleRow = FunctionalComponent.memo[Row](_.reusable(_)) { row =>
+    articleCoto(row)(using row.context, row.dispatch)
+  }
+
   private def sectionPost(
       post: Coto,
-      options: Options
+      options: Options,
+      day: java.time.LocalDate
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     section(className := "post flow-entry")(
       context.repo.cotos.getOriginal(post)
-        .map(articleCoto(_, post, options))
+        .map(coto => articleRow(Row(coto, post, options, day, context, dispatch)))
     )
   }
 
-  private def articleCoto(coto: Coto, post: Coto, options: Options)(using
+  private def articleCoto(row: Row)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode = {
+    val Row(coto, post, options, _, _, _) = row
     val repo = context.repo
     if (marubinotto.RenderMetricsBuild.installed) marubinotto.RenderMetrics.article()
     PartsCoto.article(coto, dispatch)(
@@ -509,7 +563,7 @@ object SectionTimeline {
         PartsCoto.addressRemoteAuthor(coto)
       ),
       div(className := "body")(
-        PartsCoto.divContent(coto)
+        content(row)
       ),
       PartsCoto.articleFooter(coto),
       div(className := "padding-bottom")(
