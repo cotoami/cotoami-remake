@@ -361,7 +361,7 @@ object ModalWelcome {
       )(context.i18n.text.ModalWelcome_update_updateNow)
     )
 
-  private def sectionRecent(
+  private[subparts] def sectionRecent(
       model: Model,
       databases: Seq[DatabaseOpenedJson]
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =

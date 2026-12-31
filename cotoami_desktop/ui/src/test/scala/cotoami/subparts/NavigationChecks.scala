@@ -102,6 +102,55 @@ object NavigationChecks {
       render(ReactNode.empty)
       action.click()
       require(calls.size == 10 && calls.last._2 == ModalSwitchNode.Msg.Switch.into)
+      val server = Server(ServerNode(other.id, date, "", false), None,
+        Some(Server.NotConnected.Connecting(None)), None)
+      val nodes = base.repo.nodes.put(node).put(other).copy(
+        localId = Some(node.id), selfSettings = Some(LocalNode(node.id, None, false, None)),
+        focusedId = Some(other.id),
+        parents = base.repo.nodes.parents.append(ParentNode(other.id, date, 0, None, None, false)),
+        servers = base.repo.nodes.servers.put(server))
+      val model = base.copy(repo = base.repo.copy(nodes = nodes))
+      def navigation(pending: Boolean): Unit = render(html.div()(
+        NavNodes(model, UiState())(using model, send(5)),
+        NavCotonomas(NavCotonomas.Model(), SectionNodeTools.Model(pending))(other)(using model, send(5))
+      ))
+      navigation(false)
+      require(button("li.parent button").disabled && el(".status .busy") != null)
+      button("li.self button").click()
+      val toggle = el(".sync-switch input").asInstanceOf[dom.html.Input]
+      val details = el("details")
+      details.setAttribute("open", "")
+      toggle.click()
+      require(toggle.checked && calls.last._2 == SectionNodeTools.Msg.SetSyncDisabled(other.id, true).into)
+      navigation(true)
+      require(toggle.disabled && details == el("details") && details.hasAttribute("open"))
+      val clients = Seq(node, other).map(n => ClientNode(n.id, date, None, false, None))
+      def clientsView(pending: Boolean): Unit = render(ModalClients(new ModalClients.Model(
+        clientNodes = PaginatedItems(items = clients, totalItems = 2),
+        togglingDisabled = if (pending) Set(other.id) else Set.empty
+      ))(using model, send(6)))
+      clientsView(false)
+      require(button(".client .settings button").disabled)
+      val enabled = el(".client + .client input").asInstanceOf[dom.html.Input]
+      enabled.click()
+      require(enabled.checked && calls.last._2 == ModalClients.Msg.SetDisabled(other.id, true).into)
+      clientsView(true)
+      require(enabled.disabled)
+      val db = scala.scalajs.js.Dynamic.literal(folder = "/test", name = "<fixture>", icon = "")
+        .asInstanceOf[cotoami.backend.DatabaseOpenedJson]
+      def recent(busy: Boolean): Unit = render(ModalWelcome.sectionRecent(
+        ModalWelcome.Model(None, processing = busy), Seq(db)))
+      recent(false)
+      val open = button(".database")
+      open.click()
+      recent(true)
+      require(open.disabled && calls.last._2 == ModalWelcome.Msg.OpenDatabaseIn("/test").into)
+      val post = Coto(a.cotoId, node.id, None, node.id, Some("post"),
+        None, None, None, None, false, None, None, date, date)
+      render(ModalRepost.sectionAlreadyPostedIn(ModalRepost.Model(post, post, Seq(a, b)))(using model))
+      require(el(".cotonoma-name").textContent == b.name)
+      render(ReactNode.empty)
+      require(calls.size == 14, calls.toString)
     } finally {
       node.revokeIconUrl()
       other.revokeIconUrl()

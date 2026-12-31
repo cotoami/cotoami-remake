@@ -282,7 +282,7 @@ object ModalRepost {
       )
     )
 
-  private def sectionAlreadyPostedIn(model: Model)(using
+  private[subparts] def sectionAlreadyPostedIn(model: Model)(using
       context: Context
   ): ReactNode =
     section(className := "already-posted-in")(
