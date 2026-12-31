@@ -9,55 +9,55 @@ import scala.concurrent.duration.*
 import scala.scalajs.js
 
 class FooterReadinessSpec extends ReactMount {
-  for ((pathVDom, messagesVDom) <- Seq((false, false), (true, false), (true, true)))
-    test(s"footer routes and actions (path=$pathVDom, messages=$messagesVDom)") {
-    mounted { (root, host) =>
-      import cotoami.models.SystemMessages
-      import cotoami.subparts.{AppFooter, ViewMessages}
-      var calls = Vector.empty[Int]
-      var bubbles = 0
-      def show(path: String, messages: SystemMessages, visit: Int): Unit =
-        Flush(() => root.render(html.div(html.onClick := (_ => bubbles += 1))(
-          AppFooter.render(path, messages.lastEntry, pathVDom, messagesVDom)(using msg => {
-            assert(msg.into == ViewMessages.Msg.Toggle.into)
-            calls :+= visit
-          })
-        )))
-      def slot = host.querySelector("footer > .browser-nav > div.path")
-      def button = host.querySelector(".message-peek > button.open-messages-view.default")
-        .asInstanceOf[dom.HTMLButtonElement]
-      val empty = SystemMessages()
-      show("", empty, 0)
-      val initial = slot
-      assert(initial.textContent == "" && button == null)
-      val info = empty.info("<info>")
-      show("/a", info, 1)
-      val first = button
-      assert(first.parentElement.classList.contains("info"))
-      assert(first.textContent.endsWith("<info>"))
-      first.focus()
-      first.click()
-      val path = "/b?q=<img>&" + "長" * 500 + "#hash"
-      show(path, info.error("failure"), 2)
-      assert((slot eq initial) && slot.textContent == path && slot.children.length == 0)
-      assert((button eq first) && (dom.document.activeElement eq first))
-      assert(first.parentElement.classList.contains("error"))
-      assert(first.querySelector(".material-symbols").textContent == "error")
-      first.click()
-      slot.asInstanceOf[dom.HTMLElement].click()
-      assert(calls == Vector(1, 2) && bubbles == 3)
-      show("/b", empty, 3)
-      first.click()
-      assert(button == null && calls == Vector(1, 2) && bubbles == 3)
-      show("/b#again", info, 4)
-      assert(button ne first)
-      button.click()
-      val last = button
-      Flush(() => root.render(ReactNode.empty))
-      last.click()
-      assert(calls == Vector(1, 2, 4) && bubbles == 4)
+  for ((pathVDom, fullFooter) <- Seq((false, false), (true, false), (true, true)))
+    test(s"footer routes and actions (path=$pathVDom, full=$fullFooter)") {
+      mounted { (root, host) =>
+        import cotoami.models.SystemMessages
+        import cotoami.subparts.{AppFooter, ViewMessages}
+        var calls = Vector.empty[Int]
+        var bubbles = 0
+        def show(path: String, messages: SystemMessages, visit: Int): Unit =
+          Flush(() => root.render(html.div(html.onClick := (_ => bubbles += 1))(
+            AppFooter.render(path, messages.lastEntry, pathVDom, fullFooter)(using msg => {
+              assert(msg.into == ViewMessages.Msg.Toggle.into)
+              calls :+= visit
+            })
+          )))
+        def slot = host.querySelector("footer > .browser-nav > div.path")
+        def button = host.querySelector(".message-peek > button.open-messages-view.default")
+          .asInstanceOf[dom.HTMLButtonElement]
+        val empty = SystemMessages()
+        show("", empty, 0)
+        val initial = slot
+        assert(initial.textContent == "" && button == null)
+        val info = empty.info("<info>")
+        show("/a", info, 1)
+        val first = button
+        assert(first.parentElement.classList.contains("info"))
+        assert(first.textContent.endsWith("<info>"))
+        first.focus()
+        first.click()
+        val path = "/b?q=<img>&" + "長" * 500 + "#hash"
+        show(path, info.error("failure"), 2)
+        assert((slot eq initial) && slot.textContent == path && slot.children.length == 0)
+        assert((button eq first) && (dom.document.activeElement eq first))
+        assert(first.parentElement.classList.contains("error"))
+        assert(first.querySelector(".material-symbols").textContent == "error")
+        first.click()
+        slot.asInstanceOf[dom.HTMLElement].click()
+        assert(calls == Vector(1, 2) && bubbles == 3)
+        show("/b", empty, 3)
+        first.click()
+        assert(button == null && calls == Vector(1, 2) && bubbles == 3)
+        show("/b#again", info, 4)
+        assert(button ne first)
+        button.click()
+        val last = button
+        Flush(() => root.render(ReactNode.empty))
+        last.click()
+        assert(calls == Vector(1, 2, 4) && bubbles == 4)
+      }
     }
-  }
 
   test("ordinary React commits, bridge and independent path agree across visits") {
     val g = js.Dynamic.global.globalThis

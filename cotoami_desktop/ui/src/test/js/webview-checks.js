@@ -733,12 +733,14 @@ async function footerPath() {
   await until(() => find("dialog.repost button.close"), "footer overlay")
   try {
     const next = new URL(location.href)
-    next.searchParams.set("footer", "<日本>&")
+    next.searchParams.set("footer", "<日本>&" + "a".repeat(512))
     history.pushState(null, "", next)
     dispatchEvent(new PopStateEvent("popstate"))
     const changed = current()
     await verify(changed)
     require(find("dialog.repost[open]"), "lost overlay")
+    require(find("footer .message-peek button")?.getBoundingClientRect().width > 0,
+      "missing message on long route")
     history.back()
     await verify(initial)
     history.forward()

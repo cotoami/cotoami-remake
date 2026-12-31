@@ -13,24 +13,40 @@ object AppFooter {
   def apply(
       model: Model
   )(using dispatch: Into[AppMsg] => Unit): ReactNode =
-    render(model.path, model.messages.lastEntry, FooterBuild.useVDom, FooterBuild.messages)
+    render(
+      model.path,
+      model.messages.lastEntry,
+      FooterBuild.useVDom,
+      FooterBuild.fullFooter
+    )
 
   @inline def render(
       path: String,
       lastEntry: Option[SystemMessages.Entry],
       useVDom: Boolean,
-      messages: Boolean
+      fullFooter: Boolean
   )(using dispatch: Into[AppMsg] => Unit): ReactNode =
-    footer(
-      div(className := "browser-nav")(
-        if (useVDom) VDomHost("path", VNode.Text(path))
-        else div(className := "path")(path)
-      ),
-      lastEntry.map { entry =>
-        val css = s"message-peek ${entry.category.name}"
-        if (messages) VDomHost(css, messageButton(entry))
-        else
-          div(className := css)(
+    if (fullFooter)
+      VDomHost.footer(
+        v.group()(
+          v.div(v.className := "browser-nav")(
+            v.div(v.className := "path")(path)
+          ),
+          lastEntry.map { entry =>
+            v.div(v.className := s"message-peek ${entry.category.name}")(
+              messageButton(entry)
+            )
+          }
+        )
+      )
+    else
+      footer(
+        div(className := "browser-nav")(
+          if (useVDom) VDomHost("path", VNode.Text(path))
+          else div(className := "path")(path)
+        ),
+        lastEntry.map { entry =>
+          div(className := s"message-peek ${entry.category.name}")(
             button(
               className := "open-messages-view default",
               onClick := (_ => dispatch(ViewMessages.Msg.Toggle))
@@ -39,8 +55,8 @@ object AppFooter {
               entry.message
             )
           )
-      }
-    )
+        }
+      )
 
   private def messageButton(entry: SystemMessages.Entry)(using
       dispatch: Into[AppMsg] => Unit

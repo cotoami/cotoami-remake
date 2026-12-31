@@ -26,6 +26,7 @@ object FooterProbe {
       Commit(() => root.render(AppFooter.render(path, entry, candidate, candidate)(using
         _ => sys.error("unexpected message")
       )))
+      val footer = app.querySelector("footer")
       val slot = app.querySelector("footer > div.browser-nav > div.path")
       require(slot.textContent == path && slot.children.length == 0)
       val style = dom.window.getComputedStyle(app.querySelector(".browser-nav"))
@@ -43,7 +44,7 @@ object FooterProbe {
           css.overflowX, css.overflowY)
       }
       Commit(() => root.render(ReactNode.empty))
-      if (candidate) require(slot.childNodes.length == 0)
+      if (candidate) require(footer.childNodes.length == 0 && !slot.isConnected)
       result
     }
 
