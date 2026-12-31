@@ -254,7 +254,7 @@ object SectionTraversals {
         )
       )
 
-  private def divParents(
+  private[subparts] def divParents(
       parents: Seq[(Coto, Ito)],
       traversalIndex: Int
   )(using dispatch: Into[AppMsg] => Unit): Option[ReactNode] =

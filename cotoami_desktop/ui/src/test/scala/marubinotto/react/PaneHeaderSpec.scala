@@ -25,6 +25,12 @@ class PaneHeaderSpec extends ReactMount {
       }
     }
 
+  test("navigation and dialog controls dispatch once through the latest visit") {
+    panes { (root, host, base) =>
+      cotoami.subparts.NavigationChecks.run(base, host, view => Flush(() => root.render(view)))
+    }
+  }
+
   test("focused navigation keeps focus, suppresses hover and routes Back separately from Close") {
     panes { (root, host, base) =>
       var backs, bubbles, overs = 0

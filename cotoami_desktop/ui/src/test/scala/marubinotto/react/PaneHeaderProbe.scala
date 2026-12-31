@@ -42,6 +42,7 @@ object PaneHeaderProbe {
         queryInput = "pending", executedQuery = query
       ))(using base, msg => calls :+= msg.into)))
 
+    cotoami.subparts.NavigationChecks.run(base, host, view => Commit(() => root.render(view)))
     focus("one")
     val back = el(".focused-coto > header > button.back")
     val close = el(".focused-coto > header > button.close")

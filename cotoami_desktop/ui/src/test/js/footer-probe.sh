@@ -5,7 +5,11 @@ entry=FooterProbe
 if [ "${1:-}" = dialog ]; then entry=ReadOnlyDialogProbe; fi
 if [ "${1:-}" = selection ]; then entry=SelectionDialogProbe; fi
 if [ "${1:-}" = panes ]; then entry=PaneHeaderProbe; fi
-sbt 'set Compile / sources += (Test / scalaSource).value / "marubinotto/react/'"${entry}"'.scala"' \
+extra="set Compile / sources ++= Seq.empty[File]"
+if [ "$entry" = PaneHeaderProbe ]; then
+  extra='set Compile / sources += (Test / scalaSource).value / "cotoami/subparts/NavigationChecks.scala"'
+fi
+sbt "$extra" 'set Compile / sources += (Test / scalaSource).value / "marubinotto/react/'"${entry}"'.scala"' \
   'set Compile / mainClass := Some("marubinotto.react.'"${entry}"'")' \
   'set Compile / fullLinkJS / scalaJSLinkerOutputDirectory := target.value / "footer-probe"' fullLinkJS
 node_modules/.bin/sass --quiet --no-source-map assets/css/style.scss target/footer.css

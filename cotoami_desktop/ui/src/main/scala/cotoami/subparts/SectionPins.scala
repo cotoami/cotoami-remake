@@ -194,6 +194,12 @@ object SectionPins {
           cotonoma.name
         )
       ),
+      layoutSwitch(cotonoma, layout)
+    )
+
+  private[subparts] def layoutSwitch(cotonoma: Cotonoma, layout: Layout)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode =
       section(className := "layout-switch")(
         buttonLayout(
           cotonoma.id,
@@ -217,9 +223,8 @@ object SectionPins {
           context.i18n.text.SectionPins_layout_masonry
         )
       )
-    )
 
-  private def sectionSuperCotonomas()(using
+  private[subparts] def sectionSuperCotonomas()(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode = {

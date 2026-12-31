@@ -1,0 +1,110 @@
+package cotoami.subparts
+
+import cotoami.{Into, Model, Msg}
+import cotoami.models.*
+import cotoami.subparts.modals.*
+import marubinotto.react.{ReactNode, html}
+import org.scalajs.dom
+
+object NavigationChecks {
+  def run(base: Model, host: dom.Element, render: ReactNode => Unit): Unit = {
+    val date = "2026-01-01T00:00:00"
+    val node = Node(Id("n"), new dom.Blob(scala.scalajs.js.Array("icon")), "N", None, 1, date)
+    val a = Cotonoma(Id("a"), node.id, Id("p"), "<a>", date, date)
+    val b = a.copy(id = Id("b"), name = "部屋")
+    var calls = Vector.empty[(Int, Msg)]
+    def send(i: Int): Into[Msg] => Unit = m => calls :+= (i -> m.into)
+    def el(css: String) = host.querySelector(css).asInstanceOf[dom.HTMLElement]
+    def button(css: String) = el(css).asInstanceOf[dom.html.Button]
+    def show(i: Int): Unit = {
+      val rooms = base.repo.cotonomas.putAll(Seq(a, b)).copy(
+        focusedId = Some(b.id), superIds = Seq(a.id))
+      given Model = base.copy(repo = base.repo.copy(cotonomas = rooms),
+        i18n = I18n.fromBcp47(if (i == 1) "en" else "ja"))
+      given (Into[Msg] => Unit) = send(i)
+      import SectionPins.Layout
+      val parent = Coto(a.cotoId, node.id, None, node.id, Some("parent"),
+        None, None, None, None, false, None, None, date, date)
+      val ito = Ito(Id("i"), node.id, node.id, parent.id, b.cotoId, None, None, 0, date, date)
+      render(html.div()(
+        SectionPins.layoutSwitch(if (i == 1) a else b,
+          if (i == 1) Layout.Document else Layout.Masonry(491)),
+        SectionPins.sectionSuperCotonomas(),
+        SectionTraversals.divParents(Seq(parent -> ito), i),
+        NavNodes(summon[Model], UiState()),
+        NavCotonomas(NavCotonomas.Model(loadingRecent = i == 2), SectionNodeTools.Model())(node)
+      ))
+    }
+    show(1)
+    val columns = button(".layout-columns")
+    val tip = columns.getAttribute("data-tooltip")
+    val viewport = el(".scroll-viewport")
+    val parent = button(".parent")
+    val link = el(".of-focused a")
+    require(link.textContent == "<a>" && button(".layout-document.selected").disabled)
+    button(".layout-document").click()
+    button(".all").click()
+    columns.focus()
+    show(2)
+    require(dom.document.activeElement == columns && tip != columns.getAttribute("data-tooltip"))
+    require(button(".layout-masonry.selected").disabled && viewport == el(".scroll-viewport"))
+    require(el(".scroll-content .more").getAttribute("aria-busy") == "true")
+    columns.click()
+    link.click()
+    parent.click()
+    button(".fold").click()
+    button(".more-sub-cotonomas").click()
+    el("a.home").click()
+    require(calls == Vector(
+      SectionPins.Msg.SwitchLayout(b.id, SectionPins.Layout.Columns).into,
+      Msg.FocusCotonoma(a), SectionTraversals.Msg.StepToParent(2, parentId = a.cotoId).into,
+      Msg.SetPaneOpen(NavNodes.PaneName, false), NavCotonomas.Msg.FetchMoreSubs.into,
+      Msg.UnfocusCotonoma
+    ).map(2 -> _), calls.toString)
+    render(ReactNode.empty)
+    columns.click()
+    parent.click()
+    link.click()
+    require(calls.size == 6)
+    show(3)
+    require(columns != button(".layout-columns"))
+    given Model = base
+    given (Into[Msg] => Unit) = send(4)
+    render(ModalConfirm(ModalConfirm.Model(html.span()("message"), Msg.UnfocusNode)))
+    val ok = button(".buttons button:last-child")
+    button(".buttons .cancel").click()
+    ok.click()
+    require(calls.takeRight(2).map(_._2) == Vector(
+      Modal.Msg.CloseModal(classOf[Modal.Confirm]).into, ModalConfirm.Msg.Confirm.into))
+    val done = ParentSyncEnd(node.id, Some(2d -> 4d), None)
+    def sync(busy: Boolean): Unit =
+      render(ModalParentSync(ModalParentSync.Model(), ParentSync(
+        Option.when(busy)(ParentSyncProgress(Id("other"), 1, 5)).toSeq, Seq(done))))
+    sync(true)
+    val close = button(".synced button")
+    require(close.disabled && el("progress").getAttribute("max") == "5")
+    sync(false)
+    require(close == button(".synced button") && !close.disabled && el(".changes").textContent == "(3 changes)")
+    close.click()
+    ok.click()
+    require(calls.size == 9 && calls.last._2 == ModalParentSync.Msg.Close.into)
+    val other = node.copy(id = Id("remote"), name = "<remote>")
+    try {
+      def switch(busy: Boolean): Unit =
+        render(ModalSwitchNode(ModalSwitchNode.Model(node, other, switching = busy)))
+      switch(false)
+      val action = button(".buttons button:last-child")
+      require(el(".switching-to .name").textContent == other.name)
+      action.click()
+      switch(true)
+      require(action.disabled && action.getAttribute("aria-busy") == "true")
+      action.click()
+      render(ReactNode.empty)
+      action.click()
+      require(calls.size == 10 && calls.last._2 == ModalSwitchNode.Msg.Switch.into)
+    } finally {
+      node.revokeIconUrl()
+      other.revokeIconUrl()
+    }
+  }
+}
