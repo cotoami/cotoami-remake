@@ -35,6 +35,52 @@ class PaneHeaderSpec extends ReactMount {
     }
   }
 
+  test("recent rooms retain keyed links and scroll position but release old pagination callbacks") {
+    panes { (root, host, base) =>
+      import cotoami.models.{Cotonoma, Node, PaginatedIds}
+      import cotoami.subparts.{NavCotonomas, SectionNodeTools}
+      val node = Node(Id("n"), new dom.Blob(js.Array("fixture")), "N", None, 1, "")
+      val a = Cotonoma(Id("a"), node.id, Id("ca"), "A", "", "")
+      val b = Cotonoma(Id("b"), node.id, Id("cb"), "B", "", "")
+      var calls = Vector.empty[(Int, Msg)]
+      def show(visit: Int, rooms: Seq[Cotonoma]): Unit = {
+        val order = rooms.map(_.id)
+        val repo = base.repo.copy(cotonomas = base.repo.cotonomas.putAll(rooms).copy(
+          recentIds = PaginatedIds(ids = order.toSet, order = order)
+        ))
+        Flush(() => root.render(
+          NavCotonomas(NavCotonomas.Model(), SectionNodeTools.Model())(node)(
+            using base.copy(repo = repo), msg => calls :+= (visit, msg.into)
+          )
+        ))
+      }
+      def viewport = host.querySelector(".scroll-viewport").asInstanceOf[dom.HTMLElement]
+      def scroll(area: dom.HTMLElement): Unit = {
+        area.scrollTop = 0 // jsdom has zero scrollHeight and clientHeight
+        area.dispatchEvent(js.Dynamic.newInstance(js.Dynamic.global.globalThis.window.Event)(
+          "scroll").asInstanceOf[dom.Event])
+      }
+      show(1, Seq(a, b))
+      val area = viewport
+      area.scrollTop = 73
+      val first = host.querySelector(".recent a").asInstanceOf[dom.HTMLElement]
+      show(2, Seq(b, a.copy(name = "renamed")))
+      assert((viewport eq area) && area.scrollTop == 73)
+      assert((host.querySelector(".recent li:last-child a") eq first) && first.textContent == "renamed")
+      first.click()
+      scroll(area)
+      assert(calls == Vector(2 -> Msg.FocusCotonoma(a.copy(name = "renamed")),
+        2 -> NavCotonomas.Msg.FetchMoreRecent.into))
+      Flush(() => root.render(ReactNode.empty))
+      first.click()
+      scroll(area)
+      show(3, Seq(b))
+      scroll(viewport)
+      assert((viewport ne area) && calls.size == 3 &&
+        calls.last == (3 -> NavCotonomas.Msg.FetchMoreRecent.into))
+    }
+  }
+
   test("focused navigation keeps focus, suppresses hover and routes Back separately from Close") {
     panes { (root, host, base) =>
       var backs, bubbles, overs = 0
