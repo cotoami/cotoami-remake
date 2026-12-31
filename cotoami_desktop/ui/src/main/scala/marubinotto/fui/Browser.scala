@@ -13,6 +13,30 @@ import cats.syntax.functor.*
 import io.circe.*
 import io.circe.parser.*
 
+import marubinotto.vdom.{Local, Root, VNode}
+import marubinotto.react.{ReactDOMClient, ReactNode}
+
+type Renderer[V] = Element => Resource[IO, V => Unit]
+
+object Renderer {
+  private val hosts = scala.collection.mutable.Set.empty[Element]
+
+  private[fui] def exclusive[V](host: Element, renderer: Renderer[V]) =
+    Resource.make(IO(require(hosts.add(host), "Host already mounted")))(
+      _ => IO { hosts.remove(host); () }
+    ).flatMap(_ => renderer(host))
+
+  def react: Renderer[ReactNode] = host =>
+    Resource.make(IO(ReactDOMClient.createRoot(host)))(root =>
+      IO(root.unmount())
+    ).map(root => node => root.render(node))
+
+  def vdom: Renderer[VNode] = host =>
+    Resource.make(IO(new Root(host)))(root =>
+      IO(root.unmount())
+    ).map(root => node => root.render(node))
+}
+
 object Browser {
   // https://github.com/scala-js/scala-js-macrotask-executor
   import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.*
@@ -43,7 +67,21 @@ object Browser {
       program: Program[Model, Msg],
       onError: RuntimeError => IO[Unit] = RuntimeError.log
   ): Resource[IO, Runtime[Model, Msg]] =
-    Runtime.make(container, program, onError).flatMap { runtime =>
+    mountWith(container, Renderer.react, onError)(_ => program)
+
+  def runWith[M, A, V](
+      container: Element,
+      renderer: Renderer[V],
+      onError: RuntimeError => IO[Unit] = RuntimeError.log
+  )(create: (Local.Work => Unit) => ProgramOf[M, A, V]): IO[Unit] =
+    mountWith(container, renderer, onError)(create).use(_.awaitTermination)
+
+  def mountWith[M, A, V](
+      container: Element,
+      renderer: Renderer[V],
+      onError: RuntimeError => IO[Unit] = RuntimeError.log
+  )(create: (Local.Work => Unit) => ProgramOf[M, A, V]): Resource[IO, RuntimeOf[M, A, V]] =
+    Runtime.acquire(container, renderer, create, onError).flatMap { runtime =>
       Resource.make(IO {
         val listener: URL => Unit = runtime.onPushUrl
         listenersOnPushUrl = listener :: listenersOnPushUrl

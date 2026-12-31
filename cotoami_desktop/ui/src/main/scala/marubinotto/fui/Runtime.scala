@@ -9,13 +9,34 @@ import cats.effect.{Deferred, FiberIO, IO, Ref, Resource}
 import cats.effect.std.{Dispatcher, Mutex, Queue, Supervisor}
 import cats.syntax.all.*
 import marubinotto.react.ReactNode
-import marubinotto.react.ReactDOMClient
+import marubinotto.vdom.Local
 
-class Runtime[Model, Msg] private (
-    render: ReactNode => Unit,
-    val program: Program[Model, Msg],
-    dispatcher: Dispatcher[IO],
-    queue: Queue[IO, Msg],
+type Runtime[M, A] = RuntimeOf[M, A, ReactNode]
+
+private type Item[A] = Either[A, Local.Work]
+
+// Retained callbacks capture only this gate. Disconnect both the dispatcher
+// and the queue (which may contain arbitrary application closures) on close.
+private final class Inbox[A](
+    private var destination: Option[(Dispatcher[IO], Queue[IO, Item[A]])]
+) {
+  def active: Boolean = destination.isDefined
+  def close(): Unit = destination = None
+  def offer(item: Item[A]): IO[Unit] =
+    IO.defer(destination.fold(IO.unit)(_._2.offer(item)))
+
+  private def submit(item: Item[A]): Unit =
+    destination.foreach(_._1.unsafeRunAndForget(offer(item)))
+
+  val dispatch: A => Unit = msg => submit(Left(msg))
+  val enqueue: Local.Work => Unit = work => submit(Right(work))
+}
+
+class RuntimeOf[Model, Msg, View] private[fui] (
+    render: View => Unit,
+    val program: ProgramOf[Model, Msg, View],
+    inbox: Inbox[Msg],
+    queue: Queue[IO, Item[Msg]],
     supervisor: Supervisor[IO],
     debounceLock: Mutex[IO],
     failure: Deferred[IO, Throwable],
@@ -23,7 +44,7 @@ class Runtime[Model, Msg] private (
     private var state: Model
 ) {
   // Scala.js callbacks and the message loop share a single JS thread.
-  private var active = true
+  private def active = inbox.active
   private val subs: MutableMap[String, FiberIO[Unit]] = MutableMap()
   private val debounceTimers: MutableMap[String, (Object, FiberIO[Unit])] =
     MutableMap()
@@ -48,28 +69,24 @@ class Runtime[Model, Msg] private (
       )).handleErrorWith(_ => IO.unit)
     }
 
-  private def messageLoop: IO[Unit] =
+  private[fui] def messageLoop: IO[Unit] =
     processNextMessage.foreverM.void.handleErrorWith { error =>
       IO.uncancelable(_ => stopAccepting *> failure.complete(error).void)
     }
 
-  def dispatch(msg: Msg): Unit =
-    if (active) dispatcher.unsafeRunAndForget(offer(msg))
+  def dispatch(msg: Msg): Unit = inbox.dispatch(msg)
 
-  private val viewDispatch: Msg => Unit = dispatch
+  private def offer(msg: Msg): IO[Unit] = inbox.offer(Left(msg))
 
-  private def offer(msg: Msg): IO[Unit] =
-    IO.defer(if (active) queue.offer(msg) else IO.unit)
-
-  private def apply(change: (Model, Cmd[Msg])): IO[Unit] = {
+  private[fui] def apply(change: (Model, Cmd[Msg])): IO[Unit] = {
     val (model, cmd) = change
     IO {
       state = model
-      render(program.view(model, viewDispatch))
+      render(program.view(model, inbox.dispatch))
     } *> run(cmd) *> updateSubs(model)
   }
 
-  private def run(cmd: Cmd[Msg]): IO[Unit] = IO.defer {
+  private[fui] def run(cmd: Cmd[Msg]): IO[Unit] = IO.defer {
     if (!active) IO.unit
     else
       cmd match {
@@ -139,28 +156,32 @@ class Runtime[Model, Msg] private (
     if (active) program.onUrlChange.foreach(f => dispatch(f(url)))
 
   private def processNextMessage: IO[Unit] =
-    queue.take.flatMap { msg =>
-      IO.defer(
-        if (active) {
-          val change = program.update(msg, state)
-          if (program.skipUnchanged && (change._1.asInstanceOf[AnyRef] eq state.asInstanceOf[AnyRef]) &&
-              change._2 == Cmd.none)
-            updateSubs(state)
-          else apply(change)
-        } else IO.unit
-      ) *> IO.cede
+    queue.take.flatMap { item =>
+      IO.defer {
+        if (!active) IO.unit
+        else item match {
+          case Right(work) => IO(work.run())
+          case Left(msg) =>
+            val change = program.update(msg, state)
+            if (program.skipUnchanged &&
+                (change._1.asInstanceOf[AnyRef] eq state.asInstanceOf[AnyRef]) &&
+                change._2 == Cmd.none)
+              updateSubs(state)
+            else apply(change)
+        }
+      } *> IO.cede
     }
 
-  private def stopAccepting: IO[Unit] = IO { active = false }
+  private[fui] def stopAccepting: IO[Unit] = IO(inbox.close())
 
-  private def clearTimers: IO[Unit] =
+  private[fui] def clearTimers: IO[Unit] =
     debounceLock.lock.surround(IO {
       val pending = debounceTimers.values.toList
       debounceTimers.clear()
       pending
     }).flatMap(_.traverse_(_._2.cancel))
 
-  private def urlListener: Resource[IO, Unit] = program.onUrlChange match {
+  private[fui] def urlListener: Resource[IO, Unit] = program.onUrlChange match {
     case None => Resource.unit[IO]
     case Some(_) =>
       Resource.make(IO {
@@ -180,22 +201,30 @@ object Runtime {
       program: Program[Model, Msg],
       onError: RuntimeError => IO[Unit] = RuntimeError.log
   ): Resource[IO, Runtime[Model, Msg]] =
+    acquire(container, Renderer.react, _ => program, onError)
+
+  private[fui] def acquire[Model, Msg, View](
+      container: Element,
+      renderer: Renderer[View],
+      create: (Local.Work => Unit) => ProgramOf[Model, Msg, View],
+      onError: RuntimeError => IO[Unit]
+  ): Resource[IO, RuntimeOf[Model, Msg, View]] =
     for {
-      root <- Resource.make(IO(ReactDOMClient.createRoot(container)))(root =>
-        IO(root.unmount())
-      )
+      render <- Renderer.exclusive(container, renderer)
       dispatcher <- Dispatcher.sequential[IO]
       supervisor <- Supervisor[IO](await = false)
       debounceLock <- Resource.eval(Mutex[IO])
-      queue <- Resource.eval(Queue.unbounded[IO, Msg])
+      queue <- Resource.eval(Queue.unbounded[IO, Item[Msg]])
+      inbox <- Resource.make(IO(new Inbox(Some((dispatcher, queue)))))(i => IO(i.close()))
+      program <- Resource.eval(IO(create(inbox.enqueue)))
       failure <- Resource.eval(Deferred[IO, Throwable])
       init <- Resource.eval(IO(program.init(new URL(dom.window.location.href))))
       runtime <- Resource.eval(
         IO(
-          new Runtime(
-            element => root.render(element),
+          new RuntimeOf(
+            render,
             program,
-            dispatcher,
+            inbox,
             queue,
             supervisor,
             debounceLock,
