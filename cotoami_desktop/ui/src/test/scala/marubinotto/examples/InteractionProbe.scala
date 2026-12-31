@@ -41,7 +41,7 @@ object InteractionProbe {
         textarea(attr("aria-label") := id)(), div(className := "highlight")(),
         div(className := "numbers")(), div(className := "measure")())
       case "map" => div(identity*)(span()(id),
-        div(key := p.hostKey.asInstanceOf[String], bind)())
+        div(key := p.hostKey.asInstanceOf[String], MapSession.bind(p))())
       case "local" => div(identity*)(expandable)
       case _ =>
         val items = p.items.asInstanceOf[js.Array[String]].toVector.map { name =>

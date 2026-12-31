@@ -1,3 +1,6 @@
+import {maps} from './map-cases.js'
+import {layouts} from './layout-cases.js'
+import {inputs} from './input-cases.js'
 const check = (ok, detail) => { if (!ok) throw Error(detail) }
 const log = []
 const stage = name => log.push(name)
@@ -15,6 +18,9 @@ async function run(render, hide, drain) {
     check(field.value === 'abcd', 'controlled resync')
     stage(field.localName + '=' + field.value)
   }
+  await inputs({render,drain,check,stage,frame,byId})
+  await layouts({render,hide,drain,check,stage,frame,byId})
+  await maps({render,hide,check,stage,byId})
 }
 
 globalThis.runInteractions = (render, hide, close, drain) => {
