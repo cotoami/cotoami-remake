@@ -1,0 +1,23 @@
+[info] - ordinary React commits, bridge and independent path agree across visits
+[info] - host reuse after mount failure
+[info] - host reuse after update failure
+[info] - host reuse after dispose failure
+[info] - inner distinct inputs under edit and unrelated churn *** FAILED ***
+[info]   Vector(1, 20, 1) did not equal Vector(20, 20, 20) (GenerationSpec.scala:51)
+[info]   + inner 1 model/map/sentinel Vector(1, 20, 1)
+[info] - outer distinct inputs under edit and unrelated churn *** FAILED ***
+[info]   Vector(2, 20, 1) did not equal Vector(1, 1, 1) (GenerationSpec.scala:51)
+[info]   + outer 1 model/map/sentinel Vector(2, 20, 1)
+[info] - nested distinct inputs under edit and unrelated churn *** FAILED ***
+[info]   Vector(2, 20, 1) did not equal Vector(20, 20, 20) (GenerationSpec.scala:51)
+[info]   + nested 1 model/map/sentinel Vector(2, 20, 1)
+[info] - project distinct inputs under edit and unrelated churn
+[info]   + project 1 model/map/sentinel Vector(0, 0, 0)
+[info]   + project 2 model/map/sentinel Vector(0, 0, 0)
+[info]   + project 3 model/map/sentinel Vector(0, 0, 0)
+[info] - 200 rows isolate the map identity miss from actual body changes *** FAILED ***
+[info]   200 did not equal 0 (GenerationSpec.scala:76)
+[info] Total number of tests run: 9
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 5, failed 4, canceled 0, ignored 0, pending 0
+[info] *** 4 TESTS FAILED ***

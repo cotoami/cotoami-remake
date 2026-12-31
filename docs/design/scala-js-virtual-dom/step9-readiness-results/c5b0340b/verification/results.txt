@@ -1,0 +1,16 @@
+[info] Total number of tests run: 161
+[info] Suites: completed 19, aborted 0
+[info] Tests: succeeded 161, failed 0, canceled 0, ignored 0, pending 0
+[info] Total number of tests run: 258
+[info] Suites: completed 40, aborted 0
+[info] Tests: succeeded 258, failed 0, canceled 0, ignored 0, pending 0
+# tests 18
+# pass 18
+# fail 0
+events=csi resync=abcd stable=true/1/3 moved=true/1/3 disclosure=ok races=ok focus=ok viewer=ok requests=ok drag=90 resize=ok final=91/17/91
+bridge disclosure=ok races=ok focus=ok viewer=ok requests=ok drag=90 resize=ok final=91/17/91
+events=mermaid cache=ok failure=ok theme=ok preview=ok
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=60 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=60 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+events=csi resync=abcd stable=true/1/3 moved=true/1/3
+✓ built in 15.60s

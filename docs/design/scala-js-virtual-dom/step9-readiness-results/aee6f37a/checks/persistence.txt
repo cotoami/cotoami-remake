@@ -1,0 +1,7 @@
+confirmed ctrlKey 0 1
+confirmed ctrlKey 500 1
+unintended ctrlKey 1
+confirmed metaKey 0 1
+confirmed metaKey 500 1
+unintended metaKey 1
+total new rows 6

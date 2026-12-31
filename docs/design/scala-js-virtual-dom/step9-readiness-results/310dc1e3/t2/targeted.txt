@@ -1,0 +1,25 @@
+[info] - ordinary React commits, bridge and independent path agree across visits
+[info] - host reuse after mount failure
+[info] - host reuse after update failure
+[info] - host reuse after dispose failure
+[info] - inner distinct inputs under edit and unrelated churn
+[info]   + inner 1 model/map/sentinel Vector(20, 20, 20)
+[info]   + inner 2 model/map/sentinel Vector(20, 20, 20)
+[info]   + inner 3 model/map/sentinel Vector(20, 20, 20)
+[info] - outer distinct inputs under edit and unrelated churn
+[info]   + outer 1 model/map/sentinel Vector(1, 1, 1)
+[info]   + outer 2 model/map/sentinel Vector(1, 1, 1)
+[info]   + outer 3 model/map/sentinel Vector(1, 1, 1)
+[info] - nested distinct inputs under edit and unrelated churn
+[info]   + nested 1 model/map/sentinel Vector(20, 20, 20)
+[info]   + nested 2 model/map/sentinel Vector(20, 20, 20)
+[info]   + nested 3 model/map/sentinel Vector(20, 20, 20)
+[info] - project distinct inputs under edit and unrelated churn
+[info]   + project 1 model/map/sentinel Vector(0, 0, 0)
+[info]   + project 2 model/map/sentinel Vector(0, 0, 0)
+[info]   + project 3 model/map/sentinel Vector(0, 0, 0)
+[info] - 200 rows isolate the map identity miss from actual body changes
+[info] Total number of tests run: 9
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 9, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.

@@ -940,9 +940,15 @@ prebuilt inputs. Recheck real application costs and remove whole-model
 retention before considering production reuse. Do not infer paint or
 native input behavior from frame callbacks.
 
-Before starting Step 10, follow the [9J–9N readiness plan](scala-js-virtual-dom/step9-readiness-plan.md).
-Decide whether one reversible leaf can proceed independently of the
-Timeline, editor and application root. Record blockers for each surface.
+[Steps 9J–9N](scala-js-virtual-dom/step9-readiness.md) recommend one
+reversible trial under React, the selectable path text in AppFooter.
+Keep the React fallback and a single owner per slot. No production
+subtree has moved. The attached footer comparison and release reference
+support this limited decision. Synthetic J7 and D4 still fail in React.
+Keep Timeline, editing, BrowserShell, the application root and React
+removal behind their separate checks. A stable dispatch destination
+materially reduced work, but the tested article predicate missed a changed
+repost payload. Preserve the single FIFO and current delivery policy.
 
 ### 10. Migrate Cotoami incrementally and remove React
 

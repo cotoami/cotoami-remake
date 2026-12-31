@@ -1,0 +1,316 @@
+[info] - fresh equal models render before reconciliation and command execution
+[info] - unchanged model preserves commands, subscriptions and dispatch (skip=false)
+[info] - unchanged model preserves commands, subscriptions and dispatch (skip=true)
+[info] - reentrant dispatch is queued and updates are processed without nesting
+[info] - dispatch from one callback preserves message order
+[info] - initial view and subscription evaluation precede the initial command
+[info] - a burst of messages is retained and debounced commands keep only the last value
+[info] - pushUrl and popstate dispatch URL changes
+[info] - subscriptions retain identity, cancel on removal, and restart when re-added
+[info] - subscription re-addition waits for the previous cleanup to finish
+[info] - batch commands run independently and both results reach update
+[info] - normal, failed and canceled use await command and subscription cleanup exactly once
+[info] - Batch emits independently and debounce does not cancel an already started command
+[info] - debounce keys are independent and non-positive delays run without waiting
+[info] - release clears pending debounce and ignores retained dispatch callbacks
+[info] - URL registrations are removed and another independently owned Runtime survives
+[info] - startup failures unmount the root and unregister popstate before remounting
+[info] - a failing listener finalizer still cancels subscriptions and unmounts React
+[info] - command and subscription failures report once while other work continues
+[info] - mount exposes dispatch and fatal failures without interrupting use
+[info] - reporter exceptions do not prevent other commands or fatal resource release
+[info] - Browser.run releases work and URL listeners on failure and cancellation
+[info] - recording root serializes mount, immediate stream and initial effect
+[info] - layout effects observe React commit independently of render return
+[info] - controller and handler offers preserve app/local FIFO and current scoped parts
+[info] - moves, skipped parents, removal and reopen isolate retained submitters across roots
+[info] - VDOM failure at acquire closes the correct scope without retry
+[info] - VDOM failure at init closes the correct scope without retry
+[info] - VDOM failure at view closes the correct scope without retry
+[info] - VDOM failure at render closes the correct scope without retry
+[info] - VDOM failure at mount closes the correct scope without retry
+[info] - VDOM failure at update closes the correct scope without retry
+[info] - VDOM failure at patch closes the correct scope without retry
+[info] - VDOM failure at local closes the correct scope without retry
+[info] - VDOM failure at subscriptions closes the correct scope without retry
+[info] - VDOM failure at dispose closes the correct scope without retry
+[info] - VDOM failure at release closes the correct scope without retry
+[info] - closing the scope gates callback work and waits for producers before unmount
+[info] - FIFO starts at admission and delayed dispatcher submissions recheck closure
+[info] - shutdown drops queued application and local work behind subscription cleanup
+[info] - fatal update survives throwing reporter and failing renderer cleanup
+[info] - retained owners across three cycles of twenty generations per path
+[info]   + none cycle 1 live=0 held=0 late=0
+[info]   + none cycle 2 live=0 held=0 late=0
+[info]   + none cycle 3 live=0 held=0 late=0
+[info]   + view cycle 1 live=0 held=20 late=0
+[info]   + view cycle 2 live=0 held=20 late=0
+[info]   + view cycle 3 live=0 held=20 late=0
+[info]   + local cycle 1 live=0 held=20 late=0
+[info]   + local cycle 2 live=0 held=20 late=0
+[info]   + local cycle 3 live=0 held=20 late=0
+[info]   + node cycle 1 live=0 held=20 late=0
+[info]   + node cycle 2 live=0 held=20 late=0
+[info]   + node cycle 3 live=0 held=20 late=0
+[info]   + handle cycle 1 live=0 held=20 late=0
+[info]   + handle cycle 2 live=0 held=20 late=0
+[info]   + handle cycle 3 live=0 held=20 late=0
+[info]   + control cycle 1 live=0 held=20 late=0
+[info]   + control cycle 2 live=0 held=20 late=0
+[info]   + control cycle 3 live=0 held=20 late=0
+[info] - connected cleanup continues after unmount failure
+[info] - connected cleanup continues after remove failure
+[info] - connected cleanup continues after replace failure
+[info] - connected cleanup continues after update failure
+[info] - connected cleanup continues after mount failure
+[info] - failed deferred sibling disconnects an unpublished local target
+[info] - failed allocator loses its sender and parts without inventing a handle
+[info] - a failed DOM removal cannot reactivate listeners or repeat cleanup
+[info] - parts cross the boundary, local updates stop at the ancestor chain
+[info] - first and last controller, duplicate part across a local boundary
+[info] - keyed posts retain their nodes through insertion, edit, move and removal
+[info] - selection follows a moved post and emits one message per click
+[info] - a post update preserves the focused draft and range until a keyed reset
+[info] - a retained button uses the latest dispatch and stops emitting on unmount
+[info] - counterexample: equal timestamps can hide a focused room in a deferred repost
+[info] - restoring a missing parent and changing the current root invalidate pin and parent inputs
+[info] - pre-edit, cancellation, flush and remount reject obsolete deliveries
+[info] - 20 edits schedule 20 commands but only the last delivery publishes
+[info] - an equal submission does not patch the local descendant
+[info] - ranges follow key and kind, speculative inputs and failed builds never hit
+[info] - hidden controllers resolve parts, update in postorder and dispose once
+[info] - nested hits preserve a moved local target and reject work for a previous visit
+[info] - keyed posts retain their nodes through insertion, edit, move and removal
+[info] - selection follows a moved post and emits one message per click
+[info] - a post update preserves the focused draft and range until a keyed reset
+[info] - a retained button uses the latest dispatch and stops emitting on unmount
+[info] - keyed Timeline row construction and invalidation (memoized=false)
+[info] - keyed Timeline row construction and invalidation (memoized=true)
+[info] - exclusive host, adjacent text, nested groups and reusable roots
+[info] - key and original index govern mixed lists, group anchors and replacement
+[info] - mutation records for a small keyed list
+[info] - attributes and individual CSS declarations respect ownership
+[info] - live values resync, suppress setters and reset when control ends
+[info] - native bubbling, cancellation, replacement and teardown
+[info] - checkbox click, select change, pre-edit conflict and focused group move
+[info]   + events=csi resync=abcd stable=true/1/3 moved=true/1/3
+[info] - selection transitions preserve UTF-16 ranges and clamp partial outdents
+[info] - local refresh, root replacement, delayed setup, callback swap and disposal
+[info] - independent roots, failed setup and same-key reopen
+[info] - navigation wraps, clamps page jumps and reconciles changed results
+[info] - browser ignores earlier searches for the same text and results after clearing
+[info] - repost tracks loading, rejects stale results and disables posted destinations
+[info] - combobox handles IME, disabled rows, selection, dismissal and clearing
+[info] - SplitPane replaces listeners during drag and removes them on unmount
+[info] - resize handle uses the latest focus callback at unchanged bounds
+[info] - pre-edit survives parent render and blur flushes latest draft (modelOwned=false)
+[info] - pre-edit survives parent render and blur flushes latest draft (modelOwned=true)
+[info] - constructors are lazy and distinguish values from optional notifications
+[info] - fromFuture defers creation and evaluates the expression on each execution
+[info] - fromFuture emits Future failures and synchronous creation exceptions as Left
+[info] - all constructors preserve failure and cancellation
+[info] - IO sequencing, parent mapping and batches retain execution policies
+[info] - ReplaceCotoDraft replaces existing fields with a preview coto draft
+[info] - native disclosure costs
+[info] - model disclosure costs
+[info] - local disclosure costs
+[info] - one description in two roots, latest permission, label and receiver
+[info] - react: real repository delivery, focus, controls and content
+[info] - react: unresolved reposts, independent disclosure and dead visits
+[info] - host: real repository delivery, focus, controls and content
+[info] - host: unresolved reposts, independent disclosure and dead visits
+[info] - direct: real repository delivery, focus, controls and content
+[info] - direct: unresolved reposts, independent disclosure and dead visits
+[info] - host-row: real repository delivery, focus, controls and content
+[info] - host-row: unresolved reposts, independent disclosure and dead visits
+[info] - direct-row: real repository delivery, focus, controls and content
+[info] - direct-row: unresolved reposts, independent disclosure and dead visits
+[info] - host-body: real repository delivery, focus, controls and content
+[info] - host-body: unresolved reposts, independent disclosure and dead visits
+[info] - direct-body: real repository delivery, focus, controls and content
+[info] - direct-body: unresolved reposts, independent disclosure and dead visits
+[info] - react-project: real repository delivery, focus, controls and content
+[info] - react-project: unresolved reposts, independent disclosure and dead visits
+[info] - host-inner: real repository delivery, focus, controls and content
+[info] - host-inner: unresolved reposts, independent disclosure and dead visits
+[info] - direct-inner: real repository delivery, focus, controls and content
+[info] - direct-inner: unresolved reposts, independent disclosure and dead visits
+[info] - host-outer: real repository delivery, focus, controls and content
+[info] - host-outer: unresolved reposts, independent disclosure and dead visits
+[info] - direct-outer: real repository delivery, focus, controls and content
+[info] - direct-outer: unresolved reposts, independent disclosure and dead visits
+[info] - host-nested: real repository delivery, focus, controls and content
+[info] - host-nested: unresolved reposts, independent disclosure and dead visits
+[info] - direct-nested: real repository delivery, focus, controls and content
+[info] - direct-nested: unresolved reposts, independent disclosure and dead visits
+[info] - host-project: real repository delivery, focus, controls and content
+[info] - host-project: unresolved reposts, independent disclosure and dead visits
+[info] - direct-project: real repository delivery, focus, controls and content
+[info] - direct-project: unresolved reposts, independent disclosure and dead visits
+[info] - seed 701: independent roots agree after each repository and local delivery
+[info] - seed 811: independent roots agree after each repository and local delivery
+[info] - seed 997: independent roots agree after each repository and local delivery
+[info] - projection retains each independent invalidation and drops unrelated records
+[info] - queued and late diagrams across theme and visit, reuse=false
+[info] - queued and late diagrams across theme and visit, reuse=true
+[info] - inner distinct inputs under edit and unrelated churn
+[info]   + inner 1 model/map/sentinel Vector(20, 20, 20)
+[info]   + inner 2 model/map/sentinel Vector(20, 20, 20)
+[info]   + inner 3 model/map/sentinel Vector(20, 20, 20)
+[info] - outer distinct inputs under edit and unrelated churn
+[info]   + outer 1 model/map/sentinel Vector(1, 1, 1)
+[info]   + outer 2 model/map/sentinel Vector(1, 1, 1)
+[info]   + outer 3 model/map/sentinel Vector(1, 1, 1)
+[info] - nested distinct inputs under edit and unrelated churn
+[info]   + nested 1 model/map/sentinel Vector(20, 20, 20)
+[info]   + nested 2 model/map/sentinel Vector(20, 20, 20)
+[info]   + nested 3 model/map/sentinel Vector(20, 20, 20)
+[info] - project distinct inputs under edit and unrelated churn
+[info]   + project 1 model/map/sentinel Vector(0, 0, 0)
+[info]   + project 2 model/map/sentinel Vector(0, 0, 0)
+[info]   + project 3 model/map/sentinel Vector(0, 0, 0)
+[info] - 200 rows isolate the map identity miss from actual body changes
+[info] - OpenBrowser with a blank URL opens the embedded browser
+[info] - CloseBrowser resets the embedded browser
+[info] - localStorage commands emit missing values and persist/remove entries
+[info] - HEAD returns the response, including non-success HTTP status
+[info] - HEAD reports network failure as a message
+[info] - DOM and storage effects are lazy and compose before one notification
+[info] - GET is lazy and preserves parsing, decoding and network errors
+[info] - FileReader handles success and failure and Base64 decoding is suspended
+[info] - geolocation registration is lazy and preserves both callback outcomes
+[info] - image loading starts only on execution and reports load errors
+[info] - fetch cancellation aborts each API and ignores late responses
+[info] - GET cancellation also aborts pending body consumption
+[info] - repeated and concurrent fetch executions own independent controllers
+[info] - FileReader cancellation aborts once, detaches handlers and ignores late notifications
+[info] - FileReader detaches handlers on success, error and registration failure without aborting
+[info] - shared occurrence, moved pending work, new inputs and dead targets
+[info] - range edits, equal steps, slots and incompatible same-key kinds
+[info] - inner before outer commits once, outer before inner cancels, reopening resets
+[info] - delivery and commit failures stop the fixture and allow teardown
+[info] - seed 5005 tracks independent occurrence lifetimes across delayed delivery
+[info] - invalid initial output leaves no range or usable submitter
+[info] - derive external props with explicit omission, null, nested values and callbacks
+[info] - UndefOr composes with nullable and nested props
+[info] - manual encoder overrides special external representations
+[info] - unsupported fields and callback inputs fail at compile time
+[info] - resource registration is lazy and retains emissions during acquisition through map
+[info] - resource cleanup runs once on consumer failure and cancellation
+[info] - failed second resource acquisition releases the first and preserves the error
+[info] - resource finalizers run in reverse order even when one fails
+[info] - every reads epoch milliseconds from the effect clock at each virtual tick
+[info] - cancellation during asynchronous registration waits for cleanup
+[info] - registration failure reaches the stream consumer
+[info] - timeout emits once and every can be canceled and restarted
+[info] - DOM event listeners are removed when their stream is canceled
+[info] - ordered snapshots survive reuse, nesting, failures and rerender across roots
+[info] - mixed ranges follow an independent key and original position model
+[info] - Timeline pre-edit does not fetch and confirmation requests the first page
+[info] - posts away from the latest row wait for an explicit jump
+[info] - scroll restoration is scoped to the saved Cotonoma
+[info] - one click, local first = true
+[info] - one click, local first = false
+[info] - same reference skips only without commands, completion follows subscriptions
+[info] - both step types finish before controller messages are consumed
+[info] - thumb position and drag use the same scale on inset tracks
+[info] - a minimum thumb still reaches both ends and clamps overscroll
+[info] - empty, fitting and hidden viewports have no thumb travel
+[info] - center the largest square in portrait and landscape images
+[info] - zoom around the selection center and clamp at both limits
+[info] - drag stops at each source edge even at maximum zoom
+[info] - equivalent movements before and after resizing select the same pixels
+[info] - inner model generations after sequential edits and teardown
+[info]   + inner cycle 1: 20
+[info]   + inner cycle 2: 20
+[info]   + inner cycle 3: 20
+[info] - outer model generations after sequential edits and teardown
+[info]   + outer cycle 1: 1
+[info]   + outer cycle 2: 1
+[info]   + outer cycle 3: 1
+[info] - nested model generations after sequential edits and teardown
+[info]   + nested cycle 1: 20
+[info]   + nested cycle 2: 20
+[info]   + nested cycle 3: 20
+[info] - project model generations after sequential edits and teardown
+[info]   + project cycle 1: 0
+[info]   + project cycle 2: 0
+[info]   + project cycle 3: 0
+[info] - password dialogs have one submit button and keep auxiliary actions separate
+[info] - setup and change require a nonempty exact match and reject duplicate submits
+[info] - only confirmed authenticated local registration needs setup
+[info] - storage failure updates local status and waits for acknowledgment before resuming
+[info] - preview failure, success and abandonment never start setup
+[info] - only a configured local profile offers Change
+[info] - only initial setup explains the password and changing it uses new password labels
+[info] - cancelling a profile change preserves the configured password status
+[info] - registration resumes exactly once after saving, never on cancel or error
+[info] - missing parent password shows guidance distinct from authentication failure
+[info] - only rejected manual passwords show an error, cleared on editing
+[info] - attached postorder, FIFO delivery and retained hosts
+[info] - kind changes release writes before takeover and keep children
+[info] - child sees later live form values and cannot recursively commit
+[info] - ordinary React commits, bridge and independent path agree across visits
+[info] - host reuse after mount failure
+[info] - host reuse after update failure
+[info] - host reuse after dispose failure
+[info] - FLIP measures keyed moves across commits and cancels interrupted motion
+[info] - icon preview rolls back cancelled drags and commits only the active pointer
+[info] - file picker accepts one image via change or drop and clears drag state
+[info] - children normalize strings, numbers, Options and sequences; builders are reusable
+[info] - optional attributes and event currentTarget retain their meaning
+[info] - pointer and wheel handlers expose typed targets and event data
+[info] - state values, updater functions, context, refs and cleanup
+[info] - DOM ref identity keeps effect dependencies stable across updates
+[info] - stable callback refs survive updates and changed callbacks detach
+[info] - stable cleanup refs only clean up on replacement or unmount
+[info] - function-valued state is stored without invoking it
+[info] - React 19 calls callback ref cleanup
+[info] - effect dependencies and callback identity follow React semantics
+[info] - StrictMode balances effect setup and teardown
+[info] - attributes and events reject incompatible types
+[info] - React refresh, local commits, source races and host removal
+[info] - nearest scope across groups, siblings, moves, nested widgets and roots
+[info] - wrong tags and duplicate part names fail before mount
+[info] - seed 3017: fresh output, retained nodes and exact listener lifetimes
+[info] - requests survive ordinary commits and replay per React lifetime
+[info] - drag follows a keyed move and latest inputs with balanced document listeners
+[info] - viewport generation, queued room offsets and attached React cleanup
+[info] - React drains nested mount, update and cleanup messages outside flush
+[info] - real article preserves focus and updates repository, labels, content and dispatch
+[info] - last deselection closes only open selection dialogs
+[info] - text content preserves block structure, breaks and GFM
+[info] - raw markup stays literal and unsafe schemes never reach attributes
+[info] - only Mermaid blocks use the diagram viewer
+[info] - relative references, supported schemes and footnotes survive filtering
+[info] - Coto and preview route only unmodified primary clicks
+[info] - identical Mermaid blocks keep independent state across theme changes
+[info] - converts common HTML fragments to Markdown with a source link
+[info] - falls back to selected text when converted HTML is blank
+[info] - escapes source link titles
+[info] - escapes source URLs with balanced parentheses
+[info] - converts relative image URLs to absolute URLs
+[info] - converts relative link URLs to absolute URLs
+[info] - zoomable images preserve the original image and open the dialog on demand
+[info] - Mermaid rejects configuration overrides and oversized sources
+[info] - Flipper preserves keyed children without extra wrappers
+[info] - image picker renders a labeled single file input
+[info] - ScrollArea keeps the public id and class on the native viewport
+[info] - root route matches only the root path
+[info] - single-argument route round-trips
+[info] - multi-argument route round-trips
+[info] - route arguments are URI encoded
+[info] - required query distinguishes missing and empty values
+[info] - queries round-trip reserved characters and Unicode
+[info] - first duplicate wins and unknown parameters and fragments are ignored
+[info] - multiple typed queries combine with path arguments
+[info] - query parameter names are encoded and later path composition preserves queries
+[info] - malformed path encoding does not throw
+[info] - six mixed route arguments remain a flat typed tuple
+[info] - tuple appenders preserve types and split the appended value
+[info] - encoding rejection distinguishes path arguments and query parameters
+[info] - codec exceptions and malformed Unicode are returned as encoding failures
+[info] Total number of tests run: 269
+[info] Suites: completed 43, aborted 0
+[info] Tests: succeeded 269, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
