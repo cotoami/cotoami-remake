@@ -1,0 +1,108 @@
+package marubinotto.react
+
+import cats.effect.IO
+import cats.effect.unsafe.implicits.global
+import marubinotto.vdom
+import marubinotto.vdom.html as v
+import org.scalajs.dom
+import scala.concurrent.duration.*
+import scala.scalajs.js
+
+class FooterReadinessSpec extends ReactMount {
+  test("ordinary React commits, bridge and independent path agree across visits") {
+    val g = js.Dynamic.global.globalThis
+    val oldWindow = g.window
+    val oldDocument = g.document
+    val env = new TestDOM("<main></main><aside></aside>")
+    g.window = env.window
+    g.document = env.window.document
+    val host = dom.document.querySelector("main")
+    val other = dom.document.querySelector("aside")
+    val react = ReactDOMClient.createRoot(host)
+    val direct = vdom.Root(other)
+    var oldPath: Option[dom.Element] = None
+    var oldHost: Option[dom.Element] = None
+    var calls = Vector.empty[Int]
+
+    def visit(i: Int): IO[Unit] = {
+      val path = if (i % 4 < 2) "/?q=<a>&x=日本#p" else "/new"
+      val removed = i % 4 == 3
+      val leaf = v.div(v.className := "path")(path)
+      val reference = html.div(html.className := "path")(path).withKey("ref")
+      val bridge = Bridge(leaf).withKey("bridge")
+      val pair = if (i % 2 == 0) Seq(reference, bridge) else Seq(bridge, reference)
+      val children = if (removed) Seq.empty else pair
+      IO {
+        direct.render(if (removed) vdom.VNode.Empty else leaf)
+        react.render(html.div(html.onClick := (_ => calls :+= i))(
+          (html.span()(i.toString) +: children)*))
+      } *> IO.defer {
+        def committed: IO[Unit] = IO(Option(host.querySelector("span")).exists(
+          _.textContent == i.toString)).flatMap {
+          case true => IO.unit
+          case false => IO.sleep(2.millis) *> IO.defer(committed)
+        }
+        committed.timeout(2.seconds)
+      } *> IO {
+        val paths = host.querySelectorAll(".path")
+        if (removed) {
+          assert(paths.length == 0 && other.textContent == "")
+          assert(oldHost.get.childNodes.length == 0)
+          oldPath.get.asInstanceOf[dom.HTMLElement].click()
+          assert(calls.isEmpty)
+          oldPath = None
+        } else {
+          assert(paths.length == 2)
+          val nested = paths(if (i % 2 == 0) 1 else 0).asInstanceOf[dom.HTMLElement]
+          assert(nested.textContent == path && nested.tabIndex == -1)
+          assert(paths(0).asInstanceOf[dom.Element].outerHTML == other.innerHTML)
+          assert(paths(1).asInstanceOf[dom.Element].outerHTML == other.innerHTML)
+          oldPath.foreach(el => assert(el eq nested))
+          oldPath = Some(nested)
+          oldHost = Some(nested.parentElement)
+          nested.click()
+          assert(calls == Vector(i))
+          calls = Vector.empty
+        }
+      }
+    }
+    (0 until 12).foldLeft(IO.unit)((io,i) => io *> IO.defer(visit(i)))
+      .guarantee(IO { react.unmount(); direct.unmount() } *> IO.sleep(20.millis) *> IO {
+        env.window.close()
+        g.window = oldWindow
+        g.document = oldDocument
+      }).as(succeed).unsafeToFuture()
+  }
+
+  for (phase <- Seq("mount", "update", "dispose")) test(s"host reuse after $phase failure") {
+    mounted { (_, host) =>
+      import vdom.Controller
+      var live = 0
+      var late: Unit => Unit = _ => ()
+      val kind = Controller.Kind[String, Unit] { (_, _, send) =>
+        late = send
+        new Controller.Instance[String] {
+          def fail(at: String): Unit = if (phase == at) sys.error(at)
+          def mount(s: String): Unit = { live += 1; fail("mount") }
+          def update(s: String): Unit = fail("update")
+          def dispose(): Unit = { live -= 1; fail("dispose") }
+        }
+      }
+      val root = vdom.Root(host)
+      def show(s: String): Unit = root.render(v.div(v.className := "path",
+        kind.bind(s)(_ => fail("stale")))(s))
+      intercept[RuntimeException] {
+        show("a")
+        show("b")
+        root.unmount()
+      }
+      root.unmount()
+      late(())
+      assert(live == 0 && host.childNodes.length == 0)
+      val next = vdom.Root(host)
+      next.render(v.div()("again"))
+      assert(host.textContent == "again")
+      next.unmount()
+    }
+  }
+}
