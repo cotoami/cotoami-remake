@@ -45,7 +45,20 @@ final class Probe: NSObject, WKNavigationDelegate {
               return [r.left + r.width/2, r.top + r.height/2]
             })()
             """,
-            "document.body.getAttribute('calls') === '3' && !!document.querySelector('.system-messages')"
+            """
+            (() => {
+              const panel = document.querySelector('.system-messages')
+              const viewport = panel.querySelector('.scroll-viewport')
+              if (document.body.getAttribute('calls') !== '3' ||
+                  viewport.querySelectorAll('.scroll-content > .entry').length !== 100 ||
+                  viewport.scrollTop <= 0 ||
+                  Math.abs(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop) > 1) return false
+              const close = panel.querySelector('button.close')
+              close.click()
+              close.click()
+              return !panel.isConnected && document.body.getAttribute('calls') === '4'
+            })()
+            """
         ][stage]
         view.evaluateJavaScript(script) { value, error in
             if stage == 3, let point = value as? [Double], point.count == 2 {

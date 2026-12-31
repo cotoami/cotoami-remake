@@ -39,6 +39,10 @@ class PanelSpec extends ReactMount {
         show(true, empty, 1)
         val first = close
         val area = viewport
+        val frame = host.querySelector(".scroll-area")
+        def scroll() = area.dispatchEvent(
+          js.Dynamic.newInstance(g.window.Event)("scroll").asInstanceOf[dom.Event]
+        )
         first.focus()
         show(true, messages, 2)
         assert((viewport eq area) && (dom.document.activeElement eq first))
@@ -47,9 +51,13 @@ class PanelSpec extends ReactMount {
         show(true, messages.info("last"), 2)
         assert(host.querySelectorAll(".entry").length == 2)
         assert(host.querySelector(".entry .message").textContent == "失敗")
+        scroll()
+        assert(frame.classList.contains("scroll-active"))
         first.click()
         show(false, messages, 3)
         first.click()
+        scroll()
+        assert(!frame.classList.contains("scroll-active"))
         assert(close == null && visits == Vector(2))
         show(true, messages, 4)
         assert((close ne first) && (viewport ne area) && scrolls == 4)

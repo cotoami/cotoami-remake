@@ -1,7 +1,7 @@
 package marubinotto.react
 
 import cotoami.models.SystemMessages
-import cotoami.subparts.{AppFooter, ViewMessages}
+import cotoami.subparts.{AppFooter, PartsNode, ViewConnectionStatus, ViewMessages}
 import org.scalajs.dom
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
@@ -58,11 +58,30 @@ object FooterProbe {
       require(reference.head._3 == width)
       require(measure(path, message, true) == reference, s"$width ${path.length} $message")
     }
+    def status(symbol: Option[String], message: Option[String]): Unit =
+      Commit(() => root.render(PartsNode.detailsConnectionStatus(
+        ViewConnectionStatus("connecting", symbol, "接続", message)
+      )))
+    status(None, Some("<wait>"))
+    val disclosure = app.querySelector("details")
+    val summary = disclosure.querySelector("summary").asInstanceOf[dom.HTMLElement]
+    require(summary.querySelector(".busy[aria-busy=true]") != null)
+    summary.click()
+    require(disclosure.hasAttribute("open"))
+    status(Some("link"), None)
+    require(disclosure.hasAttribute("open") && summary.isConnected)
+    require(summary.querySelector(".material-symbols").textContent == "link")
+    require(disclosure.querySelector(".message") == null)
+    summary.click()
+    require(!disclosure.hasAttribute("open"))
+    Commit(() => root.render(ReactNode.empty))
+
     val before = doc.createElement("input").asInstanceOf[dom.html.Input]
     doc.body.insertBefore(before, app)
     val show: js.Function1[Boolean, Unit] = candidate => {
       var calls = 0
-      var panel = ViewMessages.Model(messages = SystemMessages().info("Ready"))
+      val history = (1 to 100).foldLeft(SystemMessages())((m, i) => m.info(s"Entry $i"))
+      var panel = ViewMessages.Model(messages = history.info("Ready"))
       def draw(): Unit = {
         given (cotoami.Into[cotoami.Msg] => Unit) = msg => {
           require(msg.into == ViewMessages.Msg.Toggle.into)
