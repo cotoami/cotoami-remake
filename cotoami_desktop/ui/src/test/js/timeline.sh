@@ -18,6 +18,10 @@ if [ "$entry" = RuntimeProbe ]; then
   sources="$sources"' :+ ((Test / scalaSource).value / "cotoami/subparts/RuntimeProbe.scala")'
   profile='set Compile / sources := (Compile / sources).value.map(f => if (f.getPath.endsWith("/fui/Runtime.scala")) target.value / "runtime" / "Runtime.scala" else f)'
 fi
+if [ "${COST_TRACE:-}" = 1 ]; then
+  node src/test/js/runtime-cost.mjs
+  profile='set Compile / sources := (Compile / sources).value.map(f => if (Seq("/fui/Runtime.scala","/vdom/Root.scala","/subparts/TimelineSlice.scala").exists(f.getPath.endsWith)) target.value / "runtime" / f.getName else f)'
+fi
 if [ "${TIMELINE_PROFILE:-}" = 1 ]; then
   node src/test/js/timeline-profile.mjs
   profile='set Compile / sources := { val dir = target.value / "timeline-profile"; (Compile / sources).value.map(f => if (Seq("/marubinotto/vdom/VNode.scala","/marubinotto/vdom/Root.scala","/cotoami/subparts/SectionTimeline.scala","/cotoami/subparts/TimelineSlice.scala").exists(f.getPath.endsWith)) dir / f.getName else f) }'

@@ -18,6 +18,17 @@
   const all = selector => [...host.querySelectorAll(selector)]
   const now = () => performance.now()
   let pending=[],current
+  const starts={}
+  window.cost = tag => {
+    if(!current)return
+    const key=tag.slice(1)
+    if(tag[0]==='+'){
+      starts[key]=now()
+      current[key+'Calls']=(current[key+'Calls']||0)+1
+    }else if(tag[0]==='-'){
+      current[key]=(current[key]||0)+now()-starts[key]
+    }else current[tag]=(current[tag]||0)+1
+  }
   const observer = new MutationObserver(records => {
     if(current) current.writes += records.length
   })
@@ -42,7 +53,7 @@
     for(const lane of order.split(',')){
       stage=lane
       const port=await openRuntime(host,lane,n)
-      const first=q('article')
+      const first=q('article'), members=all('article'), original=first?.textContent
       check(all('article').length===n,'count')
       const send=(op,i)=>new Promise(resolve=>{
         const row={lane,op,i,id:out.length,resolve,event:now(),writes:0}
@@ -67,6 +78,11 @@
           check(first===q('article') && first.classList.contains('selected')===(op==='select') &&
             first.textContent.includes('Edited')===(op==='edit'),'DOM')
           row.dom=now()
+          if(i===trials-1){
+            const next=all('article')
+            check(next.length===n&&members.every((el,j)=>el===next[j]),'membership')
+            if(op==='base')check(first.textContent===original,'restore')
+          }
           await tick()
           row.frame=now()
         }
