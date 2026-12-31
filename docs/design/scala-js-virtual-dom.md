@@ -953,8 +953,8 @@ builds. At 200 posts, selection p95 was 34 ms on React and 36 ms on the
 trial using frame proxies. Both reached 33 ms for typing. The sync
 timeout did not recur. Both reopened and released their database handles
 on exit. The [manual clipboard check](scala-js-virtual-dom/step10-results.md#manual-clipboard-check)
-passed for one trial path. Keep React as the default pending the React
-clipboard comparison and VoiceOver checks on both builds.
+passed for Station 19 on both builds. Keep React as the default pending
+the VoiceOver comparison.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

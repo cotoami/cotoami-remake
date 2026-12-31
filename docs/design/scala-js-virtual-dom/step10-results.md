@@ -210,16 +210,15 @@ per size. No excluded operations. Times are p95 ms, React → trial.
 
 ### Manual clipboard check
 
-In Cotoami VDOM Preview (manual-path-103110), the user copied a footer
-path and pasted it into chat. A read-only lookup confirmed an exact match
-to `/cotonomas/` followed by the UUID of Station 19 in the disposable
-fixture. This covers one candidate path. Manual React comparison and
-VoiceOver output remain open.
+The user copied the Station 19 footer path from Cotoami VDOM Preview
+(manual-path-103110) and Cotoami React Preview (manual-react-103111)
+into chat. Both strings matched exactly. Read-only lookups confirmed
+the path against the Station 19 UUID in each disposable database.
 
 **判断**　画面ロック解除後は両版とも1,000件まで完走した。200件の同期停止は
 再現しなかったが、原因は未特定。既存の flex 要素をホストに使い、DOM の階層を
 維持できた。レイアウトエフェクトと内側のルートの寿命、二つのビルドの検証が
-引き続き必要になる。候補版の手動コピーは確認済み。React 版の手動コピーと両版の VoiceOver 出力を
+引き続き必要になる。両版の手動コピー結果は一致した。両版の VoiceOver 出力を
 確認するまで、10A は試験ビルドに限定し、標準は React のままとする。
 10B の操作テストと10C のキュー検証は準備済み。メッセージボタン以降の移行、
 React 削除、物理 IME、実描画とヒープの検証は未完了。
