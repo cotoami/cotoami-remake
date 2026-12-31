@@ -16,11 +16,11 @@ case "$2" in
     exit ;;
   replay)
     export VITE_REPLAY_FIXTURE="$base/replay-$id" VITE_RENDER_METRICS=1
-    app='Cotoami Replay'
+    app="Readiness Replay $id"
     identifier=app.cotoami.webviewreplay ;;
   check)
     export VITE_CHECK_FIXTURE="$base/check-$id" VITE_RENDER_METRICS=0
-    app='Cotoami Checks'
+    app="Readiness Checks $id"
     identifier=app.cotoami.webviewchecks ;;
   *) exit 1 ;;
 esac
@@ -28,7 +28,11 @@ test ! -s "$base/baseline/cotoami.db-wal"
 cmp "$base/baseline/cotoami.db" "$base/$2-$id/cotoami.db"
 out="target/ready-$2-$id"
 mkdir "$out"
-yarn run build --outDir "$out"
+if [ "$2" = check ]; then
+  node src/test/js/readiness-check.mjs "$out"
+else
+  yarn run build --outDir "$out"
+fi
 cd ../tauri
 config=$(printf '{"identifier":"%s","productName":"%s","build":{"beforeBuildCommand":"","frontendDist":"../ui/%s"},"bundle":{"createUpdaterArtifacts":false}}' "$identifier" "$app" "$out")
 cargo tauri build --features render-metrics --bundles app --config "$config"
