@@ -944,11 +944,29 @@ native input behavior from frame callbacks.
 reversible trial under React, the selectable path text in AppFooter.
 Keep the React fallback and a single owner per slot. No production
 subtree has moved. The attached footer comparison and release reference
-support this limited decision. Synthetic J7 and D4 still fail in React.
+support this limited decision. The [React follow-up](#react-fixes-after-step-9)
+addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React
 removal behind their separate checks. A stable dispatch destination
 materially reduced work, but the tested article predicate missed a changed
 repost payload. Preserve the single FIFO and current delivery policy.
+
+#### React fixes after Step 9
+
+The [original checks](scala-js-virtual-dom/step9-readiness-results/aee6f37a/checks/)
+remain a pre-fix record. Repeating the same dedicated macOS release
+driver on a fresh copy (check-9123121) gave the following results.
+
+- J7 synthetic Ctrl+Enter and Cmd+Enter during composition saved zero
+  rows. Immediately after confirmation and after 500 ms, each saved
+  the correct Japanese text exactly once. The database contained four
+  new rows and no changes to the original posts. Physical J1–J7 remain
+  open. See [EditorImeSpec](../../cotoami_desktop/ui/src/test/scala/cotoami/subparts/EditorImeSpec.scala).
+- D4 returned from details at 350 px and opened the other timeline at
+  zero. Read the viewport during layout cleanup before React removes it.
+  A prior jump must not override restoration on remount. See
+  [ScrollRestoreSpec](../../cotoami_desktop/ui/src/test/scala/marubinotto/react/ScrollRestoreSpec.scala).
+  The asynchronous horizontal reveal check remains separate.
 
 ### 10. Migrate Cotoami incrementally and remove React
 
