@@ -1,5 +1,11 @@
 # Step 2 — React experiments
 
+The migration to a Scala.js virtual DOM is planned regardless of the
+React results. Use these experiments to establish an optimized comparison
+and isolate improvements that can benefit both implementations. Track
+[performance and design outcomes](../scala-js-virtual-dom.md#experiments-and-decision-criteria)
+separately.
+
 ## Keyed Timeline rows
 
 [TimelineMemoSpec](../../../cotoami_desktop/ui/src/test/scala/marubinotto/react/TimelineMemoSpec.scala)

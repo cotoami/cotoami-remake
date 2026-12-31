@@ -1,16 +1,16 @@
-# Evaluating a Scala.js virtual DOM for Cotoami Desktop
+# Migrating Cotoami Desktop to a Scala.js virtual DOM
 
 **Status** — [All six third-party React components](replacing-react-components.md)
-have been replaced. The replacements passed automated tests. Desktop WebView
-checks and performance measurements are pending. React and React DOM are the
-only direct React runtime dependencies in the [UI package][packages]. The
-adapters still use React. The renderer below is a proposal.
+have been replaced. The replacements passed automated tests. The [React baseline](scala-js-virtual-dom/step1.md)
+is recorded, with native Japanese IME and other WebView checks outstanding.
+React and React DOM remain direct dependencies in the [UI package][packages].
 
-The design question for scalafui is how little rendering machinery a program
-needs when it already has a model, a message queue and explicit effects.
-Prototype a synchronous DOM renderer with no independent component update
-loop. Evaluate correctness, ease of testing and performance before committing
-to removing React.
+The goal is to replace React with a Scala.js virtual DOM in scalafui.
+Design a synchronous renderer around the existing model, message queue
+and explicit effects. Test whether it can outperform optimized React
+on real interactions. A win on every metric is unnecessary. Evaluate
+the architectural benefits separately, including explicit state ownership,
+predictable effect ordering and the ability to test behavior in pure Scala.
 
 ## What needs to survive React?
 
@@ -681,14 +681,13 @@ The [React baseline](scala-js-virtual-dom/react-baseline.md) includes
 exploratory write timings and frame proxies. Use them to choose experiments.
 Apply the [performance protocol](scala-js-virtual-dom/performance-checks.md)
 when comparing builds. Collect more samples or traces if the evidence
-cannot resolve a migration decision.
+cannot resolve a performance or rollout question.
 
 Prioritize [native Japanese IME checks](scala-js-virtual-dom/webview-checks.md#japanese-input)
 on the original React build before evaluating editor changes. Use the
 [IME trace](scala-js-virtual-dom/ime-trace.js) for diagnostics. Carry the
 [remaining WebView checks](scala-js-virtual-dom/step1.md#open-checks)
-into regression testing for the affected views. Starting Step 2 does
-not establish interaction parity or authorize expanding the migration.
+into regression testing for the affected views. Verify interaction parity before switching each affected view.
 
 ### 2. Test improvements under React
 
@@ -702,10 +701,10 @@ Keep these experiments small and measure each change separately.
 See the [Step 2 experiments](scala-js-virtual-dom/step2.md) for the
 first controlled comparison of keyed row construction.
 
-Compare optimized React with the baseline. If it meets the interaction
-budgets and resolves the maintenance problems, keep those improvements
-and stop here. Otherwise record which remaining costs or behaviors the
-renderer prototype needs to address.
+Use optimized React as a second baseline alongside the original release.
+Record which improvements transfer to the new renderer and which depend
+on React. Continue to the standalone renderer even if React meets every
+budget and the experiments resolve the identified maintenance issues.
 
 ### 3. Build a minimal standalone renderer in scalafui
 
@@ -804,13 +803,13 @@ Check repository-only edits, permission changes and language switches.
 Preserve an open Mermaid viewer across theme changes. If using local
 state, update it beneath a skipped parent and verify the next root patch.
 
-Apply the [decision criteria](#experiments-and-decision-criteria) before
-expanding the migration. Keep the optimized React path if the prototype
-does not justify the additional renderer and adapter maintenance.
+Use the [decision criteria](#experiments-and-decision-criteria) to
+identify fixes needed before switching the subtree. Keep the React path
+available for comparison during integration.
 
 ### 8. Integrate the renderer with the upstream fui runtime
 
-If the decision criteria below are met, parameterize the view result and
+Parameterize the view result and
 inject a renderer at the browser root upstream. Preserve the existing React
 entry point during migration. Cover `Program` and `Runtime`, which currently
 reference `ReactNode`. If retaining `localState`, integrate its transitions
@@ -855,21 +854,23 @@ against the original and optimized React baselines.
    visible content and reuse rules as the optimized React version. Include
    the cost of crossing any remaining React boundaries. Check that unrelated
    edits skip article views and that repository-only changes refresh them.
-4. **Decide whether to expand.** Require interaction parity, no leaked
-   resources and the agreed latency budget. Record which behaviors now have
-   pure transition tests and which still need browser tests. Compare the
-   maintenance cost of the renderer and adapters with the React facade.
-   Proceed for a repeatable user-visible gain or a demonstrated reduction
-   in hard-to-test behavior with no material performance regression. If
-   moving state out of hooks and memoizing views already delivers the
-   benefits, retain React and keep those improvements.
+4. **Assess readiness for each switch.** Report where the renderer
+   beats, matches or trails both React baselines by operation and size.
+   Require interaction parity, resource cleanup and the agreed latency
+   budgets. Investigate material regressions and address blockers before
+   switching the affected view. Use the results to prioritize improvements
+   and sequence the rollout.
+5. **Assess the design separately.** Document which hook interactions
+   became pure transitions, which ordering guarantees are explicit and
+   which behaviors still need browser tests. Weigh those gains against
+   the cost of maintaining the renderer and its adapters. Record these
+   trade-offs even when timing results are mixed.
 
 Report median and 95th-percentile input-to-paint latency, missed frames,
 article render counts, allocations and garbage collection. Use traces to
 separate Scala view construction, component rendering, DOM commits, layout
-and paint. Timing `root.render` alone misses deferred React work. Set an
-interaction budget before comparing implementations so that a faster
-microbenchmark alone cannot justify a full migration.
+and paint. Timing `root.render` alone misses deferred React work. Use the
+predefined interaction budgets to assess user-visible performance.
 
 [runtime]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/fui/Runtime.scala
 [parts]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/PartsCoto.scala
