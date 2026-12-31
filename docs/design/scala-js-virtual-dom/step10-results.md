@@ -311,7 +311,7 @@ No editor, model, timer or production scheduler changes.
 | [Footer 103116](step10-results/bd772963/10B/interrupted/) | Interrupted after the first warm-up sample at 20. Exclude. |
 | [Footer 103117](step10-results/bd772963/10B/sync-timeout/) | 200 posts, measured edit 68 missing its sync after 67 publications. |
 | [React 103118](step10-results/bd772963/10B/react/report.csv) | Forced React, completed to 1,000. P6 frame proxy p95 32/32/34 ms and P7 replacement commit p95 5/5/9 ms. |
-| [Footer 103119](step10-results/bd772963/10B/sync-timeout-103119/) | Completed 200, then the same timeout at 1,000. Field connected, current and focused, value no longer matched, recorder idle, last sample input. |
+| [Footer 103119](step10-results/bd772963/10B/sync-timeout-103119/) | Completed 200, then the same timeout at 1,000. Field connected, current and focused, value differed from the requested value at timeout, recorder idle, last sample input. |
 
 Both failed typing blocks recorded 163 inputs (95 intermediate events and
 68 final values) and 67 syncs. The last input passed its second-frame
@@ -342,6 +342,46 @@ completed through 1,000, so the writer of the mismatched value remains
 unknown. Exclude this instrumented run from release acceptance.
 After removing the observer, the 10 footer and editor IME tests passed
 with the path-only default.
+
+### Edit 68 investigation
+
+The last input accumulated 900 and 901 frame intervals respectively.
+In `assets/js/render-metrics.js`, only entries still in `inputs` collect
+intervals. A recorded `publish` for the flow editor removes the entry
+before starting P7. Neither failure reached that point for edit 68.
+The 15 s wait therefore precedes measured publication. The P6 check
+uses `startsWith` against the value read during event capture. It cannot
+establish that the synthetic setter wrote the intended string or that
+React received it.
+
+In an isolated WKWebView probe, drive the controlled textarea through
+its prototype setter and a bubbling input event. Manually fire the
+300 ms callback and feed each published value back through the form.
+Both footer modes completed 100 edits. Holding back the 67th form
+update until just after input 68 caused both modes to restore value 67
+and skip publication of 68. The content effect in `EditorCoto.scala`
+copies a changed form value over a differing draft. The next debounce
+then sees a draft equal to the model. This demonstrates a separate
+ordering hazard. In the failures, P7 for edit 67 had already committed
+10 and 8 ms before input 68. The logs do not show when the passive
+effect ran.
+
+A follow-up jsdom probe observed React commits through the DevTools
+hook. It dispatched the next whole-value input from the commit promise
+continuation or after an additional 8 or 10 ms, without forcing a
+synchronous parent render. Both footer modes passed all 100 edits for
+each delay. This isolates ordering with manually fired debounce callbacks
+and does not reproduce WebKit scheduling.
+
+Desktop diagnostic 103123 (2026-12-31T13:04:43.015Z) added temporary
+event, setter, change handler, render, reconciliation and timer probes
+from edit 61 to a copy of the 103119 bundle. All three sizes recorded
+195 input samples and 100 successful syncs each. Commit 67 preceded
+input 68 by 14, 8 and 7 ms for 20, 200 and 1,000 posts respectively.
+The interval alone does not distinguish failure from success. Exclude
+this run from performance comparisons. A failing trace is still needed
+to distinguish an incorrect DOM value at dispatch, a missed change
+handler and a subsequent draft reset.
 
 **判断**　パスのみを VDOM にした10A を既定とする。10B の手動確認と
 メッセージパネルの実機検証は通過した。統合版の通常リプレイで2回、
