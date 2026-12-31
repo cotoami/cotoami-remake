@@ -717,6 +717,10 @@ budget and the experiments resolve the identified maintenance issues.
 
 ### 3. Build a minimal standalone renderer
 
+[Step 3 record](scala-js-virtual-dom/step3.md) documents the standalone
+implementation and optimized WKWebView probe. When moving a focused
+range, rotate intervening siblings to preserve focus and selection.
+
 Add `marubinotto.vdom` alongside `marubinotto.fui` under
 `cotoami_desktop/ui/src/main/scala`, with matching tests under
 `cotoami_desktop/ui/src/test/scala`. Keep Cotoami fixtures and React
