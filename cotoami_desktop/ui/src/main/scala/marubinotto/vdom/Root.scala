@@ -17,6 +17,7 @@ final class Root(host: dom.Element) {
   }
 
   private final class Mounted(var node: VNode, val first: dom.Node, val last: dom.Node) {
+    var live: Option[Controller.Live] = None
     var bindings = Map.empty[String, EventBinding]
     var children = Vector.empty[Mounted]
   }
@@ -24,7 +25,15 @@ final class Root(host: dom.Element) {
   host.textContent = ""
   private var current = Vector.empty[Mounted]
 
-  def render(node: VNode): Unit = {
+  private var controllers = 0
+  private var busy = false
+  private def commit(work: => Unit): Unit = {
+    require(!busy, "Recursive root commit")
+    busy = true
+    try work finally busy = false
+  }
+
+  def render(node: VNode): Unit = commit {
     def validate(items: Vector[VNode]): Unit = {
       val seen = scala.collection.mutable.Set.empty[String]
       items.foreach { item =>
@@ -38,9 +47,10 @@ final class Root(host: dom.Element) {
     }
     if (scala.scalajs.LinkingInfo.developmentMode) validate(Vector(node))
     current = reconcile(host, current, Vector(node), null)
+    if (controllers > 0) current.foreach(finish)
   }
 
-  def unmount(): Unit = {
+  def unmount(): Unit = commit {
     current.foreach(remove)
     current = Vector.empty
   }
@@ -50,9 +60,32 @@ final class Root(host: dom.Element) {
     detach(m)
   }
 
+  private def finish(m: Mounted): Unit = {
+    m.children.foreach(finish)
+    m.node match {
+      case Element(_, fields, _) => fields.controller.foreach { binding =>
+        m.live match {
+          case Some(live) => live.update(binding)
+          case None =>
+            val live = binding.start(m.first.asInstanceOf[dom.HTMLElement], Controller.Parts())
+            m.live = Some(live)
+            live.mount()
+        }
+      }
+      case _ => ()
+    }
+  }
+
+  private def release(m: Mounted): Unit = m.live.foreach { live =>
+    m.live = None
+    controllers -= 1
+    live.dispose()
+  }
+
   private def dispose(m: Mounted): Unit = {
-    m.bindings.foreach { case (name, b) => m.first.removeEventListener(name, b.listener) }
     m.children.foreach(dispose)
+    release(m)
+    m.bindings.foreach { case (name, b) => m.first.removeEventListener(name, b.listener) }
   }
 
   private def detach(m: Mounted): Unit = {
@@ -162,6 +195,10 @@ final class Root(host: dom.Element) {
   private def updateElement(m: Mounted, old: Fields, next: Fields)(
       children: => Vector[Mounted]
   ): Unit = {
+    if (old.controller.map(_.kind) != next.controller.map(_.kind)) {
+      release(m)
+      if (next.controller.isDefined) controllers += 1
+    }
     val el = m.first.asInstanceOf[dom.HTMLElement]
     old.attrs.keysIterator.filterNot(next.attrs.contains).foreach(el.removeAttribute)
     next.attrs.foreach { case (name, v) =>
