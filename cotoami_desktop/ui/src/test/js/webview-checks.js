@@ -713,3 +713,43 @@ async function awayPost() {
     viewport.scrollTop === 0, "latest")
   return { before, after }
 }
+
+// Dedicated readiness builds only. Exercise history with the real app listener.
+async function footerPath() {
+  const selector = "footer > .browser-nav > div.path"
+  const slot = find(selector)
+  const current = () => location.pathname + location.search + location.hash
+  const initial = current()
+  async function verify(expected) {
+    await until(() => current() === expected && slot.textContent === expected, "footer route")
+    require(find(selector) === slot && !slot.children.length, "footer identity")
+  }
+  await verify(initial)
+  const selection = getSelection()
+  selection.selectAllChildren(slot)
+  require(selection.toString() === initial, "footer selection")
+  selection.removeAllRanges()
+  find(articles + " .repost-coto").click()
+  await until(() => find("dialog.repost button.close"), "footer overlay")
+  try {
+    const next = new URL(location.href)
+    next.searchParams.set("footer", "<日本>&")
+    history.pushState(null, "", next)
+    dispatchEvent(new PopStateEvent("popstate"))
+    const changed = current()
+    await verify(changed)
+    require(find("dialog.repost[open]"), "lost overlay")
+    history.back()
+    await verify(initial)
+    history.forward()
+    await verify(changed)
+    history.back()
+    await verify(initial)
+  } finally {
+    find("dialog.repost button.close")?.click()
+  }
+  await until(() => !find("dialog.repost"), "close footer overlay")
+  await until(() => find(".timeline .scroll-viewport") &&
+    find(articles)?.textContent.includes("Post 1000"), "timeline after history")
+  return { selection: true, history: true, overlay: true }
+}

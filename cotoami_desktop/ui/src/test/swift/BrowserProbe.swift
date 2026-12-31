@@ -16,6 +16,10 @@ final class Probe: NSObject, WKNavigationDelegate {
                 print(error?.localizedDescription ?? "Probe failed")
                 exit(1)
             }
+            if value == "footer-keys" && footer {
+                self.checkKeys(view, 0)
+                return
+            }
             if value == "resize" && view.window != nil {
                 view.window?.setContentSize(NSSize(width: 800, height: 740))
                 view.evaluateJavaScript("document.body.removeAttribute('result')") { _, _ in self.poll(view) }
@@ -26,19 +30,74 @@ final class Probe: NSObject, WKNavigationDelegate {
             exit(0)
         }
     }
+
+    // Send events only to this test window. Option-Tab includes buttons in WebKit.
+    func checkKeys(_ view: WKWebView, _ step: Int) {
+        let stage = step % 5
+        let script = [
+            "showFooter(\(step >= 5)); document.activeElement.tagName === 'INPUT'",
+            "document.activeElement.matches('button.open-messages-view')",
+            "document.body.getAttribute('calls') === '1' && !!document.querySelector('.system-messages')",
+            """
+            (() => {
+              if (document.body.getAttribute('calls') !== '2' || document.querySelector('.system-messages')) return false
+              const r = document.querySelector('.open-messages-view').getBoundingClientRect()
+              return [r.left + r.width/2, r.top + r.height/2]
+            })()
+            """,
+            "document.body.getAttribute('calls') === '3' && !!document.querySelector('.system-messages')"
+        ][stage]
+        view.evaluateJavaScript(script) { value, error in
+            if stage == 3, let point = value as? [Double], point.count == 2 {
+                let pos = NSPoint(x: point[0], y: view.bounds.height - point[1])
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    let event = NSEvent.mouseEvent(with: type, location: pos, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                        context: nil, eventNumber: step, clickCount: 1, pressure: 1)!
+                    let target = view.hitTest(view.convert(pos, from: nil))
+                    if type == .leftMouseDown { target?.mouseDown(with: event) }
+                    else { target?.mouseUp(with: event) }
+                }
+            } else if value as? Bool != true {
+                print("footer activation step", step, error?.localizedDescription ?? "failed")
+                exit(1)
+            }
+            if step == 9 {
+                view.evaluateJavaScript("closeFooter(); !document.querySelector('footer')") { ok, _ in
+                    guard ok as? Bool == true else { exit(1) }
+                    print("12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown")
+                    exit(0)
+                }
+                return
+            }
+            if stage < 3 {
+                let chars = ["\t", "\r", " "][stage]
+                for type in [NSEvent.EventType.keyDown, .keyUp] {
+                    let event = NSEvent.keyEvent(with: type, location: .zero,
+                        modifierFlags: stage == 0 ? [.option] : [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, characters: chars,
+                        charactersIgnoringModifiers: chars, isARepeat: false, keyCode: [48, 36, 49][stage])!
+                    window.sendEvent(event)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.checkKeys(view, step + 1) }
+        }
+    }
 }
 
+let footer = CommandLine.arguments.last == "footer"
 let timeline = CommandLine.arguments.last == "timeline"
 let app = NSApplication.shared
 let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
 let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: timeline ? 900 : 800, height: timeline ? 800 : 600),
                       styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-if timeline || CommandLine.arguments.last == "attached" {
+if timeline || footer || CommandLine.arguments.last == "attached" {
     window.contentView = view
-    if timeline {
+    if timeline || footer {
         app.setActivationPolicy(.regular)
         app.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        if footer { window.makeFirstResponder(view) }
     }
     window.orderFrontRegardless()
     print("WebKit", Bundle(for: WKWebView.self).infoDictionary?["CFBundleVersion"] ?? "?")
