@@ -74,4 +74,23 @@ private[subparts] object PanelNodes {
         if (!disabled) action
       })
     )
+
+  def toggleButtons(setOpen: Boolean => Unit): VNode = {
+    def toggle(css: String, label: String, arrow: String, open: Boolean) =
+      v.button(
+        v.className := s"$css default",
+        v.attr("title") := label,
+        v.onClick := (_ => setOpen(open))
+      )(icon(arrow))
+    v.group()(
+      toggle("fold", "Fold", "arrow_left", false),
+      toggle("unfold", "Unfold", "arrow_right", true)
+    )
+  }
+
+  def field(css: String, label: String)(content: v.Child*): VNode =
+    v.div(v.className := s"field $css")(
+      v.section(v.className := "field-name")(label),
+      v.section(v.className := "field-content")(content*)
+    )
 }

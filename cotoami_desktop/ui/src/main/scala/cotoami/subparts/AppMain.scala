@@ -8,7 +8,7 @@ import marubinotto.react.html._
 import marubinotto.optionalClasses
 import marubinotto.fui.Cmd
 import marubinotto.libs.tauri
-import marubinotto.components.{paneToggle, SplitPane}
+import marubinotto.components.SplitPane
 
 import cotoami.{Context, Into, Model, Msg => AppMsg}
 import cotoami.models.UiState
@@ -183,14 +183,8 @@ object AppMain {
       uiState.paneOpened(PaneStock.PaneName).toString()
 
   private[subparts] def flowPaneToggle(using dispatch: AppMsg => Unit): ReactNode =
-    paneToggle(
-      onFoldClick = () => dispatch(Msg.SetPaneFlowOpen(false).into),
-      onUnfoldClick = () => dispatch(Msg.SetPaneFlowOpen(true).into)
-    )
+    paneButtons(open => dispatch(Msg.SetPaneFlowOpen(open).into))
 
   private[subparts] def stockPaneToggle(using dispatch: AppMsg => Unit): ReactNode =
-    paneToggle(
-      onFoldClick = () => dispatch(Msg.SetPaneStockOpen(false).into),
-      onUnfoldClick = () => dispatch(Msg.SetPaneStockOpen(true).into)
-    )
+    paneButtons(open => dispatch(Msg.SetPaneStockOpen(open).into))
 }

@@ -168,13 +168,6 @@ object NavNodes {
       context: Context, dispatch: Into[AppMsg] => Unit
   ): VNode = {
     import PanelNodes.{icon, image}
-    def toggle(css: String, label: String, arrow: String, open: Boolean) =
-      v.button(
-        v.className := s"$css default",
-        v.attr("title") := label,
-        v.onClick := (_ => dispatch(AppMsg.SetPaneOpen(PaneName, open)))
-      )(icon(arrow))
-
     def focusButton(css: String, tip: String, focused: Boolean, unread: Boolean)(
         action: => AppMsg
     )(children: v.Child*) = {
@@ -218,8 +211,7 @@ object NavNodes {
     )
     v.group()(
       v.div(v.className := "pane-toggle")(
-        toggle("fold", "Fold", "arrow_left", false),
-        toggle("unfold", "Unfold", "arrow_right", true)
+        PanelNodes.toggleButtons(open => dispatch(AppMsg.SetPaneOpen(PaneName, open)))
       ),
       back,
       focusButton("all", context.i18n.text.NavNodes_allNodes, nodes.focused.isEmpty,

@@ -200,34 +200,28 @@ object SectionPins {
 
   private[subparts] def layoutSwitch(cotonoma: Cotonoma, layout: Layout)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode =
-    {
-      val text = context.i18n.text
-      val choices = Seq(
-        (Layout.Document, "view_agenda", text.SectionPins_layout_document),
-        (Layout.Columns, "view_column", text.SectionPins_layout_columns),
-        (Layout.Masonry(), "browse", text.SectionPins_layout_masonry)
-      )
-      if (PanelBuild.navigation) {
-        val buttons = choices.map { case (choice, symbol, tip) =>
-          val selected = choice.name == layout.name
-          v.button(
-            v.className := s"default tool ${layoutClasses(choice, selected)}",
-            v.attr("data-tooltip") := tip,
-            v.attr("data-placement") := "bottom",
-            v.disabled := selected,
-            v.onMouseOver := (_.stopPropagation()),
-            v.onClick := (_ => if (!selected) dispatch(Msg.SwitchLayout(cotonoma.id, choice)))
-          )(PanelNodes.icon(symbol))
-        }
-        PanelNodes.sectionHost(("layout-switch", v.group()(buttons)))
-      } else
-        section(className := "layout-switch")(
-          choices.map { case (choice, symbol, tip) =>
-            buttonLayout(cotonoma.id, choice, layout, symbol, tip)
-          }*
+  ): ReactNode = {
+    val text = context.i18n.text
+    val choices = Seq(
+      (Layout.Document, "view_agenda", text.SectionPins_layout_document),
+      (Layout.Columns, "view_column", text.SectionPins_layout_columns),
+      (Layout.Masonry(), "browse", text.SectionPins_layout_masonry)
+    )
+    if (PanelBuild.navigation) {
+      val buttons = choices.map { case (choice, symbol, tip) =>
+        val selected = choice.name == layout.name
+        PanelNodes.tool(layoutClasses(choice, selected), symbol, tip, selected)(
+          dispatch(Msg.SwitchLayout(cotonoma.id, choice))
         )
-    }
+      }
+      PanelNodes.sectionHost(("layout-switch", v.group()(buttons)))
+    } else
+      section(className := "layout-switch")(
+        choices.map { case (choice, symbol, tip) =>
+          buttonLayout(cotonoma.id, choice, layout, symbol, tip)
+        }*
+      )
+  }
 
   private def layoutClasses(layout: Layout, selected: Boolean) =
     optionalClasses(Seq((s"layout-${layout.name.toLowerCase()}", true), ("selected", selected)))

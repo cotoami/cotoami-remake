@@ -12,10 +12,16 @@ package object subparts {
   def paneToggle(
       paneName: String
   )(using dispatch: AppMsg => Unit): ReactNode =
-    marubinotto.components.paneToggle(
-      onFoldClick = () => dispatch(AppMsg.SetPaneOpen(paneName, false)),
-      onUnfoldClick = () => dispatch(AppMsg.SetPaneOpen(paneName, true))
-    )
+    paneButtons(open => dispatch(AppMsg.SetPaneOpen(paneName, open)))
+
+  private[subparts] def paneButtons(setOpen: Boolean => Unit): ReactNode =
+    if (PanelBuild.navigation)
+      marubinotto.react.VDomHost("pane-toggle", PanelNodes.toggleButtons(setOpen))
+    else
+      marubinotto.components.paneToggle(
+        onFoldClick = () => setOpen(false),
+        onUnfoldClick = () => setOpen(true)
+      )
 
   val EnterKey = "Enter"
 
