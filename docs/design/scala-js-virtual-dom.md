@@ -989,6 +989,17 @@ use `COTOAMI_VDOM_FLOW_HEADER=1` for focused navigation and
 add 7,515 uncompressed bytes. Both builds passed attached WebKit
 history and resize checks. Keep Desktop D4 open for the navigation
 trial. Input, scrolling and article ownership stay with React.
+The [10C navigation and dialog trials](scala-js-virtual-dom/step10-results.md#10c--navigation-stock-and-dialogs)
+use `COTOAMI_VDOM_NAVIGATION=1` for navigation, pin and traversal controls
+and `COTOAMI_VDOM_DIALOGS=1` for dialog actions, lists and profile panels.
+The eight 10C flags together add 8,711 uncompressed main-chunk bytes
+relative to the path-only build at this revision. Grouped content refs
+preserve the React scroll owner and let a parent own its status and
+navigation rows without nested hosts. The cost is maintaining both view
+descriptions until the remaining article, input and overlay dependencies
+are ready. Native disclosure and repository-controlled switches need no
+new local queue. Keep these trials opt-in pending release evidence.
+The independent 10D article and list work can proceed.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

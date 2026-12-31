@@ -1,0 +1,74 @@
+ref
+[info] Suites: completed 48, aborted 0
+[info] Tests: succeeded 284, failed 0, canceled 0, ignored 0, pending 0
+nav
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 3, failed 0, canceled 0, ignored 0, pending 0
+dialogs
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 3, failed 0, canceled 0, ignored 0, pending 0
+force
+[info] Suites: completed 48, aborted 0
+[info] Tests: succeeded 284, failed 0, canceled 0, ignored 0, pending 0
+all
+[info] Suites: completed 48, aborted 0
+[info] Tests: succeeded 284, failed 0, canceled 0, ignored 0, pending 0
+ref = default 10A, nav/dialogs = individual PaneHeaderSpec, force = PATH=0 with all eight requested, all = eight trials, no full footer
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 607.629458
+forcewk
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown
+panes
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown
+dialog
+WebKit 21624.5.1.11.3
+Read-only dialog entry, selection, Escape, resize, outside, three closes
+selection
+WebKit 21624.5.1.11.3
+Selection entry, Escape, resize, outside, overflow, keyed rows, actions, teardown
+footer
+WebKit 21624.5.1.11.3
+12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown
+direct
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+bridge
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+Earlier single-group WebKit probes before profile and action extensions
+reference
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown
+nav
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown
+dialogs
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown
+profile-ref
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown
+ 5379802 target/final-ref/assets/index-CvYzu6aZ.js
+ 5388513 target/final-all/assets/index-545cs80q.js
+No matches for NavigationChecks, showFooter, finishSelectionDialog, finishReadOnlyDialog, missing history, render-metrics, layout identity, posted rooms, footer-keys in either production assets directory.
+After 2f242bae
+ref
+[info] Suites: completed 48, aborted 0
+[info] Tests: succeeded 285, failed 0, canceled 0, ignored 0, pending 0
+force
+[info] Suites: completed 48, aborted 0
+[info] Tests: succeeded 285, failed 0, canceled 0, ignored 0, pending 0
+all
+[info] Suites: completed 48, aborted 0
+[info] Tests: succeeded 285, failed 0, canceled 0, ignored 0, pending 0
+combined panes
+WebKit 21624.5.1.11.3
+events=pane headers, history, resize, focus, literal query, teardown

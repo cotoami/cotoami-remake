@@ -679,3 +679,186 @@ assertion, footer or selection probe globals or render-metrics marker.
 既定は10A のまま。検索入力、記事、エディタ、Timeline は変更していない。
 Desktop リリースでの D4 のスクロール復元と描画時間は未確認。次の候補は
 PaneStock 内の SectionPins のレイアウト切り替え。
+
+### 10C — navigation, stock and dialogs
+
+Started at `3639a964` on `scala-js-virtual-dom`. Evidence for the expanded
+driver at `e4263f6d` is in [panels](step10-results/e4263f6d/10C/panels/).
+Characterizations `16d49889`, `791624e6`, `6d930f4e` and the action checks
+in `a5cc5160` ran against the React controls first. Use a fresh build
+for each choice. The default still selects only 10A. The draft investigation,
+10B default, application runtime, update, commands and subscriptions are unchanged.
+
+| Flag | VDOM ownership | Existing React boundary |
+| --- | --- | --- |
+| `COTOAMI_VDOM_NAVIGATION=1` | Three pin layouts, both super-room lists and traversal parent choices (`bd2e74da`) | Existing section or div, one root per group. Toolbar, article content and scrollable graph stay together |
+| same | NavNodes contents including remote switch-back, unread and status marks. NavCotonomas home and node tools, current, parent, sub and recent lists with pagination (`4cebb737`) | nav retains folded click propagation. Header and ScrollArea content are separate hosts. No roots inside rows or disclosure |
+| same | Paired fold/unfold actions in AppBody and AppMain (`c0dac1d5`) | SplitPane retains the layout key, resizing and folded parent click |
+| `COTOAMI_VDOM_DIALOGS=1` | Confirm actions, SwitchNode and ParentSync bodies (`08090bba`) | Shared shell, error, title and close position, arbitrary ReactNode confirmation message |
+| same | Welcome recent databases, Repost destination history, Clients add/count and all client rows (`3c37a453`) | ScrollArea, native pickers, editable controls, combobox, rich article preview and table labels |
+| same | Node profile sidebar and server/client field groups including status, reset confirmation request and read-only fields (`f585d140`) | Modeless frame, resizing, editable fields, description and owner settings |
+| same | EditIto disconnect/save and Incorporate preview cancel/add (`a5cc5160`) | The input, validation, connect form, rich previews and actual effects stay with their owners |
+
+A parent flag owns its descendants even with the standalone status flag
+off. The native details element keeps its open state across updates.
+The status description and profile link are shared with the earlier trials.
+ScrollArea attaches a single content ref, still owns its scroll callbacks,
+resize and mutation observers, auto-hide timer and animation frames, and
+disconnects them on cleanup. VDomHost releases the nested root and listeners
+during layout cleanup. Node.iconUrl belongs to the model and must survive
+other views closing. The test releases its own URLs. Controlled switches
+restore the committed checked property before dispatch while the request
+is pending. PaginatedItems may repeat a client at a page boundary and
+ParentSync.end prepends repeated sessions. Keep occurrences distinct so
+root validation accepts both. No production local transition, additional
+runtime, controller or new subscription was needed. RuntimeSpec already
+covers interleaving, stale work, cancellation and subscription cleanup.
+Before introducing ShiftToolButton hover or other local transitions,
+connect Browser.runWith and Renderer.react to the existing Local.Work queue.
+
+**Remaining boundaries**
+
+- SectionPins title is a single double-click target next to ToolbarCoto.
+  The Masonry range is a single live input. Keep them with the next larger
+  boundary. DocumentLayout observes connected pin geometry, directly marks
+  TOC classes and disconnects ResizeObserver and IntersectionObserver.
+  Columns and Masonry share sibling identity and rich posts. Port with 10D.
+- Traversal Close alone would add a host per traversal for one button.
+  Step and detail move/insert controls depend on row order, parent suppression
+  and modeless editing. Step scroll retries currently schedule animation
+  frames without a cancellation finalizer. Verify cancellation, lazy data
+  and horizontal reveal before transferring the graph owner in 10D.
+- PaneSearch loading and pagination share the article viewport. PaneFlow
+  still requires Timeline or the keyed details article group and input.
+  Stock map overlay buttons are direct siblings of the map and depend on
+  split orientation and modeless ownership. Preserve layout and native
+  handles with the map and BrowserShell checks. No new wrapper for them.
+- AppHeader selected count opens Selection. Its tool group includes browser,
+  theme, swap and the Shift map button with window listeners. Keep 10B
+  controls together until local state and teardown pass. Home, geolocation
+  and delete also need the current focus, permissions and confirmation.
+  ToolbarCoto and ToolbarReorder need per-row permissions, pending guards,
+  article identity, suppression and motion in 10D.
+- Messages Close and the single node-profile switch button would each
+  create a single-action root. Selection rich previews and motion, Repost
+  article and picker, and the common overlay stack prevent consolidating
+  these parents. Keep stack focus and close ownership stable. Update and
+  Welcome update messages use translated ReactNode markup. Update also
+  owns a native subscription. Password, registration, promotion, linking,
+  image crop, child privilege editing and modeless forms need their input,
+  editor or external-resource checks in 10E. Roots and dependency removal
+  remain 10F and 10G.
+
+**Reproduction** from Desktop UI, with no other flags inherited.
+
+```sh
+sbt test
+node --test src/test/js/*.test.js
+node_modules/.bin/vite build --outDir target/final-ref
+COTOAMI_VDOM_NAVIGATION=1 sbt 'testOnly *PaneHeaderSpec'
+COTOAMI_VDOM_DIALOGS=1 sbt 'testOnly *PaneHeaderSpec'
+unset COTOAMI_VDOM_FOOTER
+export COTOAMI_VDOM_MESSAGES=1 COTOAMI_VDOM_STATUS=1
+export COTOAMI_VDOM_NEW_PASSWORD=1 COTOAMI_VDOM_SELECTION=1
+export COTOAMI_VDOM_FLOW_HEADER=1 COTOAMI_VDOM_SEARCH_HEADER=1
+export COTOAMI_VDOM_NAVIGATION=1 COTOAMI_VDOM_DIALOGS=1
+COTOAMI_VDOM_PATH=0 sbt test
+COTOAMI_VDOM_PATH=0 sh src/test/js/footer-probe.sh panes
+sbt test
+node_modules/.bin/vite build --outDir target/final-all
+for mode in panes dialog selection footer; do sh src/test/js/footer-probe.sh "$mode"; done
+sh src/test/js/interactions.sh
+sh src/test/js/interactions.sh bridge
+git diff --check
+```
+
+For a local rollback unset the corresponding flag. For a full rollback
+set `COTOAMI_VDOM_PATH=0` before the build. The generated methods were
+checked with all eight requested, first all false, then all true with
+fullFooter false. No default switch commit. The prior code is at
+`3639a964`. Keep fixes and test fixtures when disabling a surface.
+
+**Evidence.** macOS 26.7.1 arm64, WebKit 21624.5.1.11.3. Default, forced
+and combined suites each passed 284 tests across 48 suites, then 285
+after `2f242bae` added the recent-room reorder test. That test retains
+a keyed link and 73 px scroll position, checks current pagination dispatch
+and retries scroll and click after teardown. Individual PaneHeaderSpec
+runs passed three tests each before the final addition. Node passed 19 tests.
+The shared NavigationChecks fixture runs in jsdom and attached WebKit
+and calls production views with synthetic models. It checks current
+dispatch, disabled states, updated language and room, retained controls,
+focus, disclosure, repeated visits, stale clicks and model-controlled
+switches. It does not connect to a server, open a real recent database,
+reset credentials, or exercise live network or native picker resources.
+The first test compile needed explicit Blob parts. The jsdom focus check
+needed the same legacy input shim as ReadOnlyDialogSpec. Both were fixed
+in test code. The sandbox denied sbt.boot.lock on the first Desktop attempt.
+The retry used a new fixture ID. Vite main chunks were 5,379,802 bytes
+(default) and 5,388,513 (combined, +8,711). Both assets scans excluded
+probe, replay and render-metrics markers. These are uncompressed main
+chunk sizes, not a measurement of startup or memory.
+
+All four production fixtures passed on the combined build. The pane
+fixture also passed with all eight requested and PATH=0. Direct and
+bridge interactions both reported zero remaining maps, markers, popups,
+listeners and timers in the map probe. These counts apply to that fixture.
+They do not prove heap collection in the application. No change to
+the renderer, VDomHost, ScrollArea or the shared runtime. The standard
+ScrollArea unmount and controller tests still cover their lifetimes.
+See [automated checks](step10-results/e4263f6d/10C/panels/automated.txt).
+
+**Desktop release checks.** Use a fresh numeric ID per run. The check
+driver verifies the diagnostic identifier, fresh session, offline fixture
+and expected timeline. Keep the window visible and do not interact until
+the report appears. Use the flags above for the candidate and set PATH=0
+via `COTOAMI_VDOM_PATH=0` for the React reference.
+
+```sh
+sh src/test/js/readiness-release.sh "$id" prepare
+COTOAMI_CHECK_PANELS=1 sh src/test/js/readiness-release.sh "$id" check
+```
+
+The dedicated cargo tauri builds used the render-metrics feature for
+report transport with the JS recorder off. Check 103212 was the initial
+10A-default reference with the original readiness checks. Checks 103213
+(React) and 103214 (combined through f585d140) used the first independent
+driver from 202f4e12. Both passed layout changes through Columns, Masonry
+and Document with one selected button, D4 (350 → 350, other room 0),
+history and overlay, two message visits, interrupted selection animations
+(idle after unmount) and the 11-option Repost menu. Their ten Repost pairs
+targeted the first article and did not assert focus. Keep them separate
+from the expanded Post 0997 run. No draft replay or 10B switch.
+
+**Repost DOM observations.** [React check 103215](step10-results/e4263f6d/10C/panels/check-103215.json)
+and [combined check 103216](step10-results/e4263f6d/10C/panels/check-103216.json)
+used `e4263f6d` production sources. Both passed all seven checks including
+the same D4 offsets and pin transitions. From the loaded Timeline 1000
+page, click Post 0997's Repost button, poll for the posted-room list,
+verify focus on the destination field, then time Close until the dialog
+is absent. Retry the detached Close between visits. At 200 rows use
+ordinary 20-row pagination first. For each size the JSON arrays contain
+three ordered sets of 110 [open, close] pairs in ms. Exclude the first
+ten warm-ups of each set. Numbers below are median / nearest-rank p95 /
+max in ms, rounded to whole milliseconds. Zero failed pairs.
+
+| Rows | Action | React sets 1, 2, 3 | Combined sets 1, 2, 3 |
+| --- | --- | --- | --- |
+| 20 | Open | 17/19/19, 17/18/18, 17/19/19 | 17/18/18, 17/18/19, 17/18/19 |
+| 20 | Close | 17/19/20, 17/18/19, 17/18/18 | 17/19/19, 17/19/19, 17/19/19 |
+| 200 | Open | 17/19/19, 17/19/19, 17/19/19 | 17/18/19, 17/19/19, 17/19/23 |
+| 200 | Close | 17/19/19, 16/18/18, 17/19/19 | 17/19/20, 17/18/18, 16/18/18 |
+
+DOM polling is frame-quantized. Background Scala testing overlapped
+part of reference startup. These probes establish repeatability and focus
+in a release build, without establishing a speedup or a P8 paint pass.
+No native input timing, frame-loss trace, allocation/GC or heap evidence,
+old-release pair, P5/P7 budget claim or physical accessibility sign-off.
+No server-side actions were executed. The check app for 103216 was left
+open with its disposable database for manual keyboard and focus checks.
+
+**判断**　10C の独立した操作群と一覧は試験用に移行した。通常起動は
+10A のみ。実機でのキーボード操作、支援技術、重ね表示と復帰、外部接続の
+状態変化、描画と解放の証拠が残るため既定化しない。10B の下書き問題は
+保留を継続する。共通の配送・解放機構の失敗は確認していない。
+10D の記事比較と最初の Timeline の試験には着手できる。親の統合は
+各リストの同一性、動き、復元、解放とリリース検証を通した後に行う。
