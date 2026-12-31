@@ -74,10 +74,16 @@ Compile / sourceGenerators += Def.task {
   val file = (Compile / sourceManaged).value / "FooterBuild.scala"
   val enabled = sys.env.getOrElse("COTOAMI_VDOM_PATH", "1") == "1"
   val fullFooter = enabled && sys.env.get("COTOAMI_VDOM_FOOTER").contains("1")
+  val messages = enabled && sys.env.get("COTOAMI_VDOM_MESSAGES").contains("1")
+  val status = enabled && sys.env.get("COTOAMI_VDOM_STATUS").contains("1")
   IO.write(file, s"""package cotoami.subparts
 object FooterBuild {
   @inline def useVDom: Boolean = $enabled
   @inline def fullFooter: Boolean = $fullFooter
+}
+object PanelBuild {
+  @inline def messages: Boolean = $messages
+  @inline def status: Boolean = $status
 }
 """)
   Seq(file)

@@ -24,7 +24,8 @@ object ScrollArea {
       onUnmounted: Option[Double => Unit] = None,
 
       // scrollTop will be set to the given value during init and when the value has changed
-      setScrollTop: Option[Double] = None
+      setScrollTop: Option[Double] = None,
+      contentRef: Option[DomRef[Div]] = None
   )(children: ReactNode*) {
     // Keep children separate so optional props retain their default arguments.
     def getChildren: Seq[ReactNode] = children
@@ -182,7 +183,8 @@ object ScrollArea {
     )
 
     val area = useDomRef[Div]()
-    val content = useDomRef[Div]()
+    val ownContent = useDomRef[Div]()
+    val content = props.contentRef.getOrElse(ownContent)
     val vertical = useDomRef[Div]()
     val horizontal = useDomRef[Div]()
     val drag = useRef(Option.empty[Drag])
@@ -235,7 +237,7 @@ object ScrollArea {
           root.classList.remove("scroll-active")
         }
       },
-      Seq(props.autoHide)
+      Seq(props.autoHide, content)
     )
 
     def finish(e: SyntheticPointerEvent[Div]): Unit =

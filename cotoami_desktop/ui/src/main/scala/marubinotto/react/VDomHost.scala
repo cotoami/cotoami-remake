@@ -20,7 +20,8 @@ object VDomHost {
     html.footer(ref := useHost[dom.html.Element](view))()
   }
 
-  private def useHost[A <: dom.Element](view: vdom.VNode): DomRef[A] = {
+  /** Attach to a stable, empty React element for the lifetime of the component. */
+  def useHost[A <: dom.Element](view: vdom.VNode): DomRef[A] = {
     val host = useDomRef[A]()
     val nested = useRef(Option.empty[vdom.Root])
     useLayoutEffect(() => {
