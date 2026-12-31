@@ -1,5 +1,5 @@
 // Browser-owned live properties. No render handle or application effects.
-export function field(host, emit) {
+export function field(host, emit, transform) {
   let input, list, props, revision, last, composing, fence, menu, active
   let lifetime, observer, pending
   const stop = () => {
@@ -9,6 +9,7 @@ export function field(host, emit) {
     fence = pending = undefined
     composing = false
     dismiss()
+    list?.replaceChildren()
   }
   function dismiss() {
     menu = false
@@ -27,8 +28,11 @@ export function field(host, emit) {
       top:(r.bottom + list.offsetHeight > innerHeight ? r.top - list.offsetHeight : r.bottom) + 'px'
     })
   }
+  function currentOptions() {
+    return props.result?.visit === props.visit && props.result.revision === revision
+  }
   function show(direction) {
-    if (composing || props.result !== revision || !list) return
+    if (composing || (fence && last !== input.value) || !currentOptions() || !list) return
     const keys = props.options.filter(k => k !== 'disabled')
     if (!menu) active = keys.includes(props.selected) ? props.selected :
       keys[direction === 'ArrowUp' ? keys.length - 1 : 0]
@@ -95,7 +99,10 @@ export function field(host, emit) {
     if (list) {
       if (/^Arrow(Down|Up)$/.test(e.key) || (menu && /^(Home|End|PageUp|PageDown)$/.test(e.key)))
         show(e.key)
-      else if (menu && e.key === 'Escape') {
+      else if ((e.key === ' ' && !input.value) || (e.key === 'Enter' && !menu && props.readOnly)) {
+        if (!menu) show()
+        else if (active) choose(active)
+      } else if (menu && e.key === 'Escape') {
         dismiss()
         input.value = ''
         publish()
@@ -107,15 +114,8 @@ export function field(host, emit) {
     } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send('submit', last)
     else if (['Tab','Enter'].includes(e.key)) {
       const {value, selectionStart:a, selectionEnd:b} = input
-      const start = value.lastIndexOf('\n', a - 1) + 1
-      const enter = e.key === 'Enter'
-      const at = enter ? a : start
-      const removed = enter ? b - a : e.shiftKey ? /^ {0,2}/.exec(value.slice(start))[0].length : 0
-      const insert = enter ? '\n' + (/^ *- /.exec(value.slice(start,a))?.[0] ?? '') : e.shiftKey ? '' : '  '
-      const text = value.slice(0,at) + insert + value.slice(at + removed)
-      const shift = i => Math.max(start, i + insert.length - removed)
-      pending = {value,a,b,text,from:enter ? a + insert.length : shift(a),to:shift(b)}
-      send('transform', text)
+      pending = {value,a,b,...transform(value,a,b,e.key === 'Enter',e.shiftKey)}
+      send('transform', pending.text)
     } else return
     e.preventDefault()
     e.stopPropagation()
@@ -148,21 +148,26 @@ export function field(host, emit) {
   function update(next) {
     const fresh = props?.visit !== next.visit || input !== host.firstElementChild
     const popup = host.querySelector('[role=listbox]')
-    if (fresh || list !== popup) {
-      const reopen = !fresh && menu
+    if (!fresh && list !== popup) {
+      const wasOpen = menu
+      dismiss()
+      list = popup
+      dismiss()
+      menu = wasOpen
+    }
+    if (fresh) {
       stop()
       input = host.firstElementChild
       list = popup
-      if (fresh) {
-        revision = next.revision
-        last = next.text
-        if (input.value !== last) input.value = last
-      }
+      revision = next.revision
+      last = next.text
+      if (input.value !== last) input.value = last
       dismiss()
       lifetime = new AbortController()
       const {signal} = lifetime
       const on = (type, fn) => input.addEventListener(type, fn, {signal})
       on('compositionstart', () => {
+        if (fence) publish()
         clearTimeout(fence)
         fence = pending = undefined
         composing = true
@@ -171,10 +176,15 @@ export function field(host, emit) {
       on('compositionend', () => {
         if (!composing) return
         composing = false
-        fence = setTimeout(() => { fence = undefined }, 0)
-        publish()
+        // Let a same-turn final input replace the provisional DOM string.
+        // The timer is a fallback for end with no subsequent input.
+        fence = setTimeout(() => {
+          fence = undefined
+          publish()
+        }, 0)
       })
       on('blur', () => {
+        if (fence) publish()
         if (composing && input.value !== last) input.value = last
         composing = false
         clearTimeout(fence)
@@ -182,7 +192,10 @@ export function field(host, emit) {
         dismiss()
         send('blur', last)
       })
-      on('input', publish)
+      on('input', e => { if (!e.isComposing) publish() })
+      on('select', () => {
+        if (pending && !valid(pending.text)) pending = undefined
+      })
       on('keydown', keydown)
       on('scroll', sync)
       host.addEventListener('click', e => e.stopPropagation(), {signal})
@@ -192,7 +205,6 @@ export function field(host, emit) {
       if (list) {
         document.addEventListener('scroll', refresh, {signal,capture:true})
         window.addEventListener('resize', refresh, {signal})
-        menu = reopen
       }
     }
     props = {...next}
@@ -206,6 +218,7 @@ export function field(host, emit) {
         revision = next.revision
       }
     }
+    if (menu && !currentOptions()) dismiss()
     if (menu) show()
     measure()
   }
@@ -214,5 +227,7 @@ export function field(host, emit) {
       input.selectionStart === pending.a && input.selectionEnd === pending.b &&
       document.activeElement === input
   }
-  return {update, dispose:stop, place, valid, get guarded() { return !!fence }}
+  return {update, dispose:stop, place, valid,
+    get active() { return !lifetime.signal.aborted },
+    get revision() { return revision }, get guarded() { return !!fence }}
 }

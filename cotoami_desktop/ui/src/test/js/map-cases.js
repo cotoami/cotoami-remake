@@ -1,4 +1,4 @@
-import {Map as GeographicMap, setWorkerUrl} from 'maplibre-gl'
+import {Map as GeographicMap, getWorkerUrl, setWorkerUrl} from 'maplibre-gl'
 import worker from '../../../target/interaction-worker.txt'
 
 // Track resources independently of the session's current attempt.
@@ -58,6 +58,7 @@ async function library({render,hide,stage,check},props) {
   stage('webgl2='+!!gl)
   if (!gl) return
   const url = URL.createObjectURL(new Blob([worker],{type:'text/javascript'}))
+  const previous = getWorkerUrl()
   setWorkerUrl(url)
   let removed = 0
   try {
@@ -71,9 +72,10 @@ async function library({render,hide,stage,check},props) {
             map.once('load',ready)
             map.on('error',e => { fail(); reject(e.error) })
           },
-          perform(op) {
+          perform(op,value) {
             if (op === 'camera') {
-              map.jumpTo({center:[139,35],zoom:4})
+              const [lng,lat,zoom] = value.split(',').map(Number)
+              map.jumpTo({center:[lng,lat],zoom})
               resolve(map)
             }
           },
@@ -87,6 +89,7 @@ async function library({render,hide,stage,check},props) {
     })
   } finally {
     hide()
+    setWorkerUrl(previous)
     URL.revokeObjectURL(url)
   }
   check(removed===1,'library cleanup')
@@ -155,7 +158,7 @@ export async function maps(ctx) {
     hide()
     empty()
     stage('attempts='+attempts.length+' '+JSON.stringify(live))
-    await library(ctx,initial)
+    await library(ctx,{...initial,camera:'139,35,4'})
   } finally {
     hide()
     delete globalThis.createProbeMap

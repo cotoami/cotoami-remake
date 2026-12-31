@@ -7,6 +7,17 @@ import html.*
 import MapSession.*
 
 class InteractionSpec extends AnyFunSuite {
+  test("selection transitions preserve UTF-16 ranges and clamp partial outdents") {
+    import marubinotto.examples.Editing.Selection
+    val original = Selection("- 日本😀",2,6)
+    val indented = original.transform(false,false)
+    assert(indented == Selection("  - 日本😀",4,8))
+    assert(indented.transform(false,true) == original)
+    assert(original.transform(true,false) == Selection("- \n- ",5,5))
+    assert(Selection("x\n a",2,4).transform(false,true) == Selection("x\na",2,3))
+    assert(Selection("\n",0,0).transform(true,false) == Selection("\n\n",1,1))
+  }
+
   private class MapDouble extends Resource {
     var ready, fail: () => Unit = () => ()
     var event: String => Unit = _ => ()

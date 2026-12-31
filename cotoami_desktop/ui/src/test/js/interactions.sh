@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-sources='((Compile / scalaSource).value / "marubinotto/vdom" ** "*.scala").get ++ Seq("Driver","MapSession","InteractionProbe").map(n => (Test / scalaSource).value / "marubinotto/examples" / (n + ".scala"))'
+sources='((Compile / scalaSource).value / "marubinotto/vdom" ** "*.scala").get ++ Seq("Driver","Editing","MapSession","InteractionProbe").map(n => (Test / scalaSource).value / "marubinotto/examples" / (n + ".scala"))'
 entry=examples.InteractionProbe
 out=interactions
 if [ "${1:-}" = bridge ]; then

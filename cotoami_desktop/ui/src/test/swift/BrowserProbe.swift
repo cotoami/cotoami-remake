@@ -16,6 +16,11 @@ final class Probe: NSObject, WKNavigationDelegate {
                 print(error?.localizedDescription ?? "Probe failed")
                 exit(1)
             }
+            if value == "resize" && view.window != nil {
+                view.window?.setContentSize(NSSize(width: 800, height: 740))
+                view.evaluateJavaScript("document.body.removeAttribute('result')") { _, _ in self.poll(view) }
+                return
+            }
             print(value)
             guard value.hasPrefix("events=") || value.hasPrefix("bridge ") || value.hasPrefix("interactions ") else { exit(1) }
             exit(0)

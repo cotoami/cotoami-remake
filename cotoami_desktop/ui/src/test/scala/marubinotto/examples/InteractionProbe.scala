@@ -60,8 +60,13 @@ object InteractionProbe {
   def run(paint: Paint, hide: () => Unit, close: () => Unit): Unit = {
     val render: js.Function2[js.Array[Input], String, Unit] = (inputs, k) =>
       paint(article()(inputs.toVector.map(view)), k)
+    val transform: js.Function5[String,Int,Int,Boolean,Boolean,js.Object] =
+      (text,a,b,enter,outdent) => {
+        val next = Editing.Selection(text,a,b).transform(enter,outdent)
+        js.Dynamic.literal(text=next.text,from=next.start,to=next.end)
+      }
     js.Dynamic.global.runInteractions(render, hide: js.Function0[Unit],
-      close: js.Function0[Unit], (() => queue.drain()): js.Function0[Unit])
+      close: js.Function0[Unit], (() => queue.drain()): js.Function0[Unit], transform)
     ()
   }
 

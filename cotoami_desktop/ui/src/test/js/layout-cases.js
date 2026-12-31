@@ -9,6 +9,8 @@ export async function layouts({render,hide,drain,check,stage,frame,byId}) {
     #grid img {display:block}
     #moves {width:300px;line-height:20px;overflow-wrap:anywhere}
     #moves>div {min-height:20px}
+    #moves img {display:block}
+    #other:has(> div:nth-child(2)) + #moves {max-width:90px}
   `
   document.head.append(style)
   const errors = []
@@ -139,6 +141,20 @@ export async function layouts({render,hide,drain,check,stage,frame,byId}) {
     m.style.width = '130px'
     stage('wrapDelta='+(pos()-wide))
     check(pos()>wide && !running.size,'same key wrap')
+    // An earlier sibling changes this list's wrapping before its own patch.
+    other.items = ['a','c']
+    const pre = pos()
+    change(moves.items)
+    const siblingDelta = moves.port.retained.get('f').y-pre
+    check(siblingDelta>0,'earlier sibling')
+    stage('siblingDelta='+siblingDelta)
+    moves.reduced = true
+    change(['i',...moves.items])
+    const image = m.querySelector('img')
+    image.src = img.src
+    await image.decode()
+    stage('imageDelta='+stale())
+    check(stale()>0,'intrinsic image size')
     const article = m.parentNode
     article.style.cssText = 'height:90px;overflow:auto'
     const relative = pos()
@@ -153,6 +169,8 @@ export async function layouts({render,hide,drain,check,stage,frame,byId}) {
     check(!running.size,'unsupported')
     moves.unsupported = false
     change(['z','b','a2','f'])
+    await frame()
+    check(!errors.length,errors.join())
     hide()
     check(!running.size,'cancel on removal')
   } finally {
