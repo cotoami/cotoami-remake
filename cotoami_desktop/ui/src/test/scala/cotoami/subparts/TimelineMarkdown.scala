@@ -7,11 +7,12 @@ import marubinotto.libs.{tauri, unified}
 import marubinotto.libs.mermaid.MermaidRenderer
 import unified.MarkdownParser.{Node, parse, safeUrl}
 import org.scalajs.dom
-import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.*
+import scala.concurrent.ExecutionContext
 import scala.scalajs.js
 import scala.util.{Failure, Success}
 
-private[subparts] final class TimelineMarkdown(queue: Driver[String]) {
+private[subparts] final class TimelineMarkdown(queue: Driver[String],
+    draw: (String, Boolean) => scala.concurrent.Future[String] = MermaidRenderer.render) {
   val viewer = Viewer(queue)
   private val tags = Set(
     "p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "hr", "br",
@@ -24,7 +25,7 @@ private[subparts] final class TimelineMarkdown(queue: Driver[String]) {
   private type Request = (String, Boolean)
   private type Result = Either[String, String]
   private val state = Local.Kind[Option[Result]]()
-  private val render = Controller.Kind[Request, Result] { (_, _, send) =>
+  private val render = Controller.Kind[Request, () => Option[Result]] { (_, _, send) =>
     new Controller.Instance[Request] {
       private var current = Option.empty[Request]
       private var generation = 0
@@ -34,12 +35,12 @@ private[subparts] final class TimelineMarkdown(queue: Driver[String]) {
         current = Some(r)
         generation += 1
         val token = generation
-        MermaidRenderer.render(r._1, r._2).onComplete {
+        draw(r._1, r._2).onComplete {
           case Success(svg) if token == generation =>
-            send(Right("data:image/svg+xml," + js.URIUtils.encodeURIComponent(svg)))
-          case Failure(e) if token == generation => send(Left(e.getMessage))
+            send(() => Option.when(token == generation)(Right("data:image/svg+xml," + js.URIUtils.encodeURIComponent(svg))))
+          case Failure(e) if token == generation => send(() => Option.when(token == generation)(Left(e.getMessage)))
           case _ => ()
-        }
+        }(using ExecutionContext.parasitic)
       }
     }
   }
@@ -47,11 +48,11 @@ private[subparts] final class TimelineMarkdown(queue: Driver[String]) {
   private def diagram(source: String, dark: Boolean, id: String) =
     state(None, queue.local, Some(id + ":" + source)) { (result, set) =>
       div(className := "mermaid-diagram",
-        render.bind((source, dark))(r => set(_ => Some(r))))(
+        render.bind((source, dark))(receive => set(old => receive().orElse(old))))(
         result match {
           case None => span()("Mermaid…")
           case Some(Left(error)) => Tag("pre")(attr("role") := "alert")(error)
-          case Some(Right(url)) => viewer.previewUrl("diagram-preview", url, true)
+          case Some(Right(url)) => viewer.previewUrl("diagram-preview", url, true, Some("Mermaid diagram"))
         })
     }
 

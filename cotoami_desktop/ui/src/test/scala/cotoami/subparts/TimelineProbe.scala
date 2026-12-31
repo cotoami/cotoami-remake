@@ -28,13 +28,22 @@ object TimelineStandalone {
       (host, lane, n, rich) => {
         val posts = Vector.tabulate(n)(post)
         val first = posts.head
-        val data = if (rich.isEmpty) posts else posts.updated(0, first.copy(content = Some(rich)))
+        val media = rich == "layout"
+        val data = if (media) {
+          def image(i: Int, svg: String) = posts(i).copy(mediaBlob = Some((
+            new dom.Blob(js.Array(svg), new dom.BlobPropertyBag { `type` = "image/svg+xml" }),
+            "image/svg+xml")))
+          posts.updated(0, image(0,
+            """<svg xmlns="http://www.w3.org/2000/svg" width="160" height="48"><rect width="160" height="48"/></svg>"""))
+            .updated(1, posts(1).copy(summary = Some("Folded"), content = Some("wrap " * 90)))
+            .updated(2, image(2, "broken"))
+        } else if (rich.isEmpty) posts else posts.updated(0, first.copy(content = Some(rich)))
           .updated(1, posts(1).copy(summary = Some("Folded")))
         val m = model(data)
         val repo = m.repo
         val cotos = repo.cotos
-        val slice = TimelineSlice()
-        val port: Port = if (lane == "direct") {
+        val slice = TimelineSlice(lane.split("-").last)
+        val port: Port = if (lane.startsWith("direct")) {
           val root = vdom.Root(host)
           ((f, _) => {
             val node = slice(f)
@@ -50,7 +59,12 @@ object TimelineStandalone {
         val edit = first.copy(content = Some("Edited"))
         val changed = (cotos.map - first.id).updated(first.id, edit)
         val extra = post(n)
+        val page = Vector.tabulate(20)(i => post(n + i))
         val frames = Map(
+          "append" -> base.copy(ids = base.ids ++ page.map(_.id),
+            model = m.copy(repo = repo.copy(cotos = cotos.copy(map = cotos.map ++ page.map(p => p.id -> p))))),
+          "reverse" -> base.copy(ids = base.ids.reverse),
+          "empty" -> base.copy(ids = Vector.empty),
           "base" -> base, "clear" -> base, "same" -> base,
           "select" -> base.copy(model = m.copy(repo = repo.copy(cotos = cotos.select(first.id)))),
           "edit" -> base.copy(model = m.copy(repo = repo.copy(cotos = cotos.copy(map = changed)))),
@@ -63,7 +77,7 @@ object TimelineStandalone {
           drain = (() => slice.queue.drain()): js.Function0[Unit],
           offered = (() => messages.size): js.Function0[Int],
           live = (() => slice.markdown.viewer.live): js.Function0[Int],
-          close = (() => { port._2(); slice.queue.stop() }): js.Function0[Unit])
+          close = (() => { port._2(); slice.reset(); slice.queue.stop(); data.foreach(_.revokeMediaUrl()) }): js.Function0[Unit])
       }
     js.Dynamic.global.globalThis.timelineReplay = create
   }

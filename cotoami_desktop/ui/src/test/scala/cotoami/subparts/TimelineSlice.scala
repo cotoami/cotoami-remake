@@ -7,18 +7,42 @@ import marubinotto.examples.Driver
 import marubinotto.vdom.*
 import html.*
 
-private[subparts] final class TimelineSlice {
+private[subparts] final class TimelineSlice(experiment: String = "eager") {
   val queue = Driver[String](s => sys.error(s))
   val markdown = TimelineMarkdown(queue)
   private val disclosure = Local.Kind[Boolean]()
 
-  def apply(frame: TimelineReplay.Frame): VNode =
-    div(className := "posts")(frame.rows.map { (id, row) =>
-      section(key := id, className := "post flow-entry", attr("data-flip-id") := id)(
-        row.map(view))
-    })
+  // Test-only construction experiment. A slice belongs to one synchronous
+  // root lifetime. Never publish this cache across speculative React renders.
+  private case class Entry(row: SectionTimeline.Row, node: VNode)
+  private var previous = Map.empty[String, Entry]
+  def retained: Int = previous.size
+  def reset(): Unit = previous = Map.empty
 
-  private def view(row: SectionTimeline.Row): VNode = {
+  def apply(frame: TimelineReplay.Frame): VNode = {
+    val next = Map.newBuilder[String, Entry]
+    val result = div(className := "posts")(frame.rows.map { (id, resolved) =>
+      section(key := id, className := "post flow-entry", attr("data-flip-id") := id)(
+        resolved.map { row =>
+          def reuse(equal: (SectionTimeline.Row, SectionTimeline.Row) => Boolean)
+              (build: => VNode): VNode = {
+            val entry = previous.get(id).filter(e => equal(e.row, row))
+              .getOrElse(Entry(row, build))
+            next += id -> entry
+            entry.node
+          }
+          experiment match {
+            case "row" => reuse(_.reusable(_))(view(row, body(row)))
+            case "body" => view(row, reuse(_.sameContent(_))(body(row)))
+            case _ => view(row, body(row))
+          }
+        })
+    })
+    previous = next.result()
+    result
+  }
+
+  private def view(row: SectionTimeline.Row, content: => VNode): VNode = {
     if (marubinotto.RenderMetricsBuild.installed) marubinotto.RenderMetrics.article()
     val c = row.coto
     val ctx = row.context
@@ -34,22 +58,6 @@ private[subparts] final class TimelineSlice {
         onClick := (e => { e.stopPropagation(); action }))(
         span(className := "material-symbols ")(icon))
 
-    def text = section(className := "text-content")(
-      markdown(c.content.getOrElse(""), ctx.uiState.getOrElse(UiState()).isDarkMode,
-        url => send(PaneStock.Msg.OpenBrowser(url))))
-    def content = c.summary match {
-      case None => text
-      case Some(summary) => disclosure(false, queue.local) { (open, set) =>
-        val toggle = onClick := (e => { e.stopPropagation(); set(!_) })
-        div(className := "collapsible-content")(
-          section(className := "summary")(
-            button(className := "content-toggle default", toggle)(
-              span(className := "material-symbols ")(
-                if (open) "keyboard_double_arrow_up" else "keyboard_double_arrow_down")),
-            span(className := "summary", toggle)(summary)),
-          Option.when(open)(div(className := "details")(text)))
-      }
-    }
     val classes = "coto selectable" + (if (selected) " selected" else "") +
       (if (repo.beingDeleted(c.id)) " being-deleted" else "")
     val parents = if (row.options.showItoTraversalParts) repo.parentsOf(c.id) else Seq.empty
@@ -115,7 +123,11 @@ private[subparts] final class TimelineSlice {
               span(className := "name")(node.name))
           }))),
       div(className := "body")(div(className := "content")(
-        section(className := "coto-content")(content))),
+        section(className := "coto-content")(
+          c.mediaUrl.collect { case (url, mime) if mime.startsWith("image/") =>
+            section(className := "media-content", key := url)(
+              markdown.viewer.previewUrl("zoomable-image", url, true, Some("Image content"), "media-image"))
+          }, content))),
       Tag("footer")()(Tag("time")(className := "posted-at",
         attr("title") := ctx.time.formatDateTime(c.createdAt), onClick := (_.stopPropagation()))(
         ctx.time.display(c.createdAt))),
@@ -123,5 +135,27 @@ private[subparts] final class TimelineSlice {
         Option.when(row.options.showItoTraversalParts && repo.itos.anyFrom(c.id))(
           div(className := "has-details")(
             tool("open-details", "", "view_headline")(send(Msg.FocusCoto(c.id)))))))
+  }
+
+  private def body(row: SectionTimeline.Row): VNode = {
+    val c = row.coto
+    val ctx = row.context
+    val send = row.dispatch
+    def text = section(className := "text-content")(
+      markdown(c.content.getOrElse(""), ctx.uiState.getOrElse(UiState()).isDarkMode,
+        url => send(PaneStock.Msg.OpenBrowser(url))))
+    c.summary match {
+      case None => text
+      case Some(summary) => disclosure(false, queue.local) { (open, set) =>
+        val toggle = onClick := (e => { e.stopPropagation(); set(!_) })
+        div(className := "collapsible-content")(
+          section(className := "summary")(
+            button(className := "content-toggle default", toggle)(
+              span(className := "material-symbols ")(
+                if (open) "keyboard_double_arrow_up" else "keyboard_double_arrow_down")),
+            span(className := "summary", toggle)(summary)),
+          Option.when(open)(div(className := "details")(text)))
+      }
+    }
   }
 }

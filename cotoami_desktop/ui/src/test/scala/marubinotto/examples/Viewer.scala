@@ -14,14 +14,16 @@ final class Viewer(q: Driver[String]) {
     previewUrl(id,source,enabled)
   }
 
-  def previewUrl(id: String, source: String, enabled: Boolean): VNode = {
-    def image = Tag("img")(attr("src") := source,attr("alt") := id)()
+  def previewUrl(id: String, source: String, enabled: Boolean,
+      label: Option[String] = None, imageClass: String = ""): VNode = {
+    val alt = label.getOrElse(id)
+    def image = Tag("img")(attr("src") := source,attr("alt") := alt)()
     expansion(false,q.local,Some(id)) { (open,set) =>
       group()(
         Option.when(enabled)(button(className := id,attr("aria-haspopup") := "dialog",
-          onClick := (e => { e.stopPropagation(); set(_ => true) }))(Tag("img")(attr("src") := source,attr("alt") := id,
-            style("width") := "80px")())),
-        Option.when(open)(Tag("dialog")(attr("aria-label") := id,
+          onClick := (e => { e.stopPropagation(); set(_ => true) }))(Tag("img")(attr("src") := source,attr("alt") := alt,
+            className := imageClass, style("width") := "80px")())),
+        Option.when(open)(Tag("dialog")(attr("aria-label") := alt,
           modal.bind(id)(_ => set(_ => false)))(
           button(className := "close",onClick := (_ => set(_ => false)))("Close"),
           div(key := source,gesture.bind(())(_ => ()),style("width") := "160px",

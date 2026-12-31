@@ -13,7 +13,16 @@ if [ "$entry" = TimelineStandalone ]; then
   done
   prepare='set Compile / sources := { val dir = target.value / "timeline-text"; (Compile / sources).value.map(f => if (f.getPath.contains("/cotoami/i18n/") && (dir / f.getName).exists) dir / f.getName else f) }'
 fi
-sbt "$prepare" "set Compile / sources ++= $sources" \
+profile='show scalaVersion'
+if [ "${TIMELINE_PROFILE:-}" = 1 ]; then
+  node src/test/js/timeline-profile.mjs
+  profile='set Compile / sources := { val dir = target.value / "timeline-profile"; (Compile / sources).value.map(f => if (Seq("/marubinotto/vdom/Root.scala","/cotoami/subparts/SectionTimeline.scala","/cotoami/subparts/TimelineSlice.scala").exists(f.getPath.endsWith)) dir / f.getName else f) }'
+fi
+sbt "$prepare" "set Compile / sources ++= $sources" "$profile" \
     "set Compile / mainClass := Some(\"cotoami.subparts.$entry\")" \
     'set Compile / fullLinkJS / scalaJSLinkerOutputDirectory := target.value / "timeline"' fullLinkJS
-node_modules/.bin/esbuild target/timeline/main.js --bundle --minify --outfile=target/$entry.js
+node_modules/.bin/esbuild target/timeline/main.js --bundle --minify --outfile=target/$entry.js --metafile=target/$entry.json
+if [ "$entry" = TimelineStandalone ]; then
+  ! grep -qE 'node_modules/(react|react-dom)/' "target/$entry.json" || exit 1
+fi
+if [ "${TIMELINE_PROFILE:-}" = 1 ]; then cp "target/$entry.js" target/TimelineProfile.js; fi

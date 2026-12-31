@@ -2,6 +2,7 @@
 # mode, row count, comma-separated lanes, warmups, trials
 set -eu
 entry=TimelineProbe
+case "$1" in profile*) entry=TimelineProfile ;; esac
 if [ "$3" = direct ]; then entry=TimelineStandalone; fi
 node_modules/.bin/sass --no-source-map assets/css/app/_coto-flow.scss target/flow.css
 {
