@@ -948,8 +948,9 @@ support this limited decision. The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React
 removal behind their separate checks. A stable dispatch destination
-materially reduced work, but the tested article predicate missed a changed
-repost payload. Preserve the single FIFO and current delivery policy.
+materially reduced work. The [article follow-up](scala-js-virtual-dom/article-followup.md)
+fixed the stale repost payload, graph state retention and FLIP origin in
+test implementations. Preserve the single FIFO and current delivery policy.
 
 #### React fixes after Step 9
 

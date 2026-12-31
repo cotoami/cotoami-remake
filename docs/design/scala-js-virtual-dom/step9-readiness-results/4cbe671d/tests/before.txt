@@ -1,0 +1,86 @@
+[info] - react: real repository delivery, focus, controls and content
+[info] - react: unresolved reposts, independent disclosure and dead visits
+[info] - host: real repository delivery, focus, controls and content
+[info] - host: unresolved reposts, independent disclosure and dead visits
+[info] - direct: real repository delivery, focus, controls and content
+[info] - direct: unresolved reposts, independent disclosure and dead visits
+[info] - host-row: real repository delivery, focus, controls and content
+[info] - host-row: unresolved reposts, independent disclosure and dead visits
+[info] - direct-row: real repository delivery, focus, controls and content
+[info] - direct-row: unresolved reposts, independent disclosure and dead visits
+[info] - host-body: real repository delivery, focus, controls and content
+[info] - host-body: unresolved reposts, independent disclosure and dead visits
+[info] - direct-body: real repository delivery, focus, controls and content
+[info] - direct-body: unresolved reposts, independent disclosure and dead visits
+[info] - react-project: real repository delivery, focus, controls and content
+[info] - react-project: unresolved reposts, independent disclosure and dead visits
+[info] - host-inner: real repository delivery, focus, controls and content
+[info] - host-inner: unresolved reposts, independent disclosure and dead visits
+[info] - direct-inner: real repository delivery, focus, controls and content
+[info] - direct-inner: unresolved reposts, independent disclosure and dead visits
+[info] - host-outer: real repository delivery, focus, controls and content
+[info] - host-outer: unresolved reposts, independent disclosure and dead visits
+[info] - direct-outer: real repository delivery, focus, controls and content
+[info] - direct-outer: unresolved reposts, independent disclosure and dead visits
+[info] - host-nested: real repository delivery, focus, controls and content
+[info] - host-nested: unresolved reposts, independent disclosure and dead visits
+[info] - direct-nested: real repository delivery, focus, controls and content
+[info] - direct-nested: unresolved reposts, independent disclosure and dead visits
+[info] - host-project: real repository delivery, focus, controls and content
+[info] - host-project: unresolved reposts, independent disclosure and dead visits
+[info] - direct-project: real repository delivery, focus, controls and content
+[info] - direct-project: unresolved reposts, independent disclosure and dead visits
+[info] - direct-explicit: real repository delivery, focus, controls and content *** FAILED ***
+[info]   Cotonoma(Id("room"), Id("n"), Id("root"), "Room", "2026-01-01T00:00:00", "2026-01-01T00:00:00") was not the same instance as Cotonoma(Id("room"), Id("n"), Id("root"), "Renamed here", "2026-01-01T00:00:00", "2026-01-01T00:00:00") (TimelineSliceSpec.scala:135)
+[info] - direct-explicit: unresolved reposts, independent disclosure and dead visits
+[info] - host-explicit: real repository delivery, focus, controls and content *** FAILED ***
+[info]   Cotonoma(Id("room"), Id("n"), Id("root"), "Room", "2026-01-01T00:00:00", "2026-01-01T00:00:00") was not the same instance as Cotonoma(Id("room"), Id("n"), Id("root"), "Renamed here", "2026-01-01T00:00:00", "2026-01-01T00:00:00") (TimelineSliceSpec.scala:135)
+[info] - host-explicit: unresolved reposts, independent disclosure and dead visits
+[info] - seed 701: independent roots agree after each repository and local delivery
+[info] - seed 811: independent roots agree after each repository and local delivery
+[info] - seed 997: independent roots agree after each repository and local delivery
+[info] - projection retains each independent invalidation and drops unrelated records
+[info] - queued and late diagrams across theme and visit, reuse=false
+[info] - queued and late diagrams across theme and visit, reuse=true
+[info] - inner distinct inputs under edit and unrelated churn
+[info]   + inner 1 model/map/sentinel Vector(20, 20, 20)
+[info]   + inner 2 model/map/sentinel Vector(20, 20, 20)
+[info]   + inner 3 model/map/sentinel Vector(20, 20, 20)
+[info] - outer distinct inputs under edit and unrelated churn
+[info]   + outer 1 model/map/sentinel Vector(1, 1, 1)
+[info]   + outer 2 model/map/sentinel Vector(1, 1, 1)
+[info]   + outer 3 model/map/sentinel Vector(1, 1, 1)
+[info] - nested distinct inputs under edit and unrelated churn
+[info]   + nested 1 model/map/sentinel Vector(20, 20, 20)
+[info]   + nested 2 model/map/sentinel Vector(20, 20, 20)
+[info]   + nested 3 model/map/sentinel Vector(20, 20, 20)
+[info] - project distinct inputs under edit and unrelated churn
+[info]   + project 1 model/map/sentinel Vector(0, 0, 0)
+[info]   + project 2 model/map/sentinel Vector(0, 0, 0)
+[info]   + project 3 model/map/sentinel Vector(0, 0, 0)
+[info] - explicit distinct inputs under edit and unrelated churn
+[info]   + explicit 1 model/map/sentinel Vector(0, 0, 0)
+[info]   + explicit 2 model/map/sentinel Vector(0, 0, 0)
+[info]   + explicit 3 model/map/sentinel Vector(0, 0, 0)
+[info] - 200 rows isolate the map identity miss from actual body changes
+[info] - counterexample: equal timestamps can hide a focused room in a deferred repost
+[info] - restoring a missing parent and changing the current root invalidate pin and parent inputs
+[info] - inner model generations after sequential edits and teardown
+[info]   + inner cycle 1: 20
+[info]   + inner cycle 2: 20
+[info]   + inner cycle 3: 20
+[info] - outer model generations after sequential edits and teardown
+[info]   + outer cycle 1: 1
+[info]   + outer cycle 2: 1
+[info]   + outer cycle 3: 1
+[info] - nested model generations after sequential edits and teardown
+[info]   + nested cycle 1: 20
+[info]   + nested cycle 2: 20
+[info]   + nested cycle 3: 20
+[info] - project model generations after sequential edits and teardown
+[info]   + project cycle 1: 0
+[info]   + project cycle 2: 0
+[info]   + project cycle 3: 0
+[info] Total number of tests run: 54
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 52, failed 2, canceled 0, ignored 0, pending 0

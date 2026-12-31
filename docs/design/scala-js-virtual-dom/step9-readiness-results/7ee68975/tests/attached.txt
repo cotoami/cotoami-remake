@@ -1,0 +1,8 @@
+WebKit 21624.5.1.11.3
+events={"top":350,"offset":10,"left":280,"submits":1,"viewport":100,"relative":40,"corrected":100}
+direct
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+bridge
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded

@@ -1,0 +1,13 @@
+[info] Total number of tests run: 271
+[info] Suites: completed 44, aborted 0
+[info] Tests: succeeded 271, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 32 s, completed 2026/12/31 19:30:11
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 450.663709
