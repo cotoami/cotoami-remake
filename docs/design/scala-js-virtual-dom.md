@@ -942,9 +942,15 @@ native input behavior from frame callbacks.
 
 [Steps 9J–9N](scala-js-virtual-dom/step9-readiness.md) recommend one
 reversible trial under React, the selectable path text in AppFooter.
-Keep the React fallback and a single owner per slot. No production
-subtree has moved. The attached footer comparison and release reference
-support this limited decision. The [React follow-up](#react-fixes-after-step-9)
+Keep the React fallback and a single owner per slot.
+[Step 10A](scala-js-virtual-dom/step10-results.md) now offers an opt-in
+production path via `COTOAMI_VDOM_PATH=1`. The existing flex child hosts
+one text root. The trial adds 11,148 bytes to the uncompressed main chunk
+and requires layout-effect cleanup and tests of both builds. Twelve
+WebKit layout pairs and release history checks matched. Keep React as
+the default pending clipboard and VoiceOver checks, shutdown verification,
+an unlocked interaction rerun and a complete replay after a draft sync timeout.
+The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React
 removal behind their separate checks. A stable dispatch destination

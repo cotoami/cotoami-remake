@@ -1,0 +1,60 @@
+final-full
+[info] Total number of tests run: 275
+[info] Suites: completed 44, aborted 0
+[info] Tests: succeeded 275, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 26 s, completed 2026/12/31 20:33:51
+candidate-full
+[info] Total number of tests run: 275
+[info] Suites: completed 44, aborted 0
+[info] Tests: succeeded 275, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 29 s, completed 2026/12/31 20:35:27
+step10-fallback
+[info] Total number of tests run: 7
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 7, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 8 s, completed 2026/12/31 20:35:37
+step10-articles2
+[info] Total number of tests run: 55
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 55, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 15 s, completed 2026/12/31 20:27:45
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 413.666959
+dom10
+events=csi resync=abcd stable=true/1/3 moved=true/1/3
+step10-widget-direct
+events=csi resync=abcd stable=true/1/3 moved=true/1/3 disclosure=ok races=ok focus=ok viewer=ok requests=ok drag=90 resize=ok final=91/17/91
+step10-widget-bridge
+bridge disclosure=ok races=ok focus=ok viewer=ok requests=ok drag=90 resize=ok final=91/17/91
+step10-widget-mermaid
+events=mermaid cache=ok failure=ok theme=ok preview=ok
+step10-direct
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+step10-bridge
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+final-direct
+timeout 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true
+keys1
+12 layout and selection pairs, both branches Tab, Enter, Space and teardown
+keys2
+footer keyboard step 4 failed
+keys3
+[null,[718.53125,41.796875,71.46875,18,800,600],"2"]
+keys4
+12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown
+serial-direct
+timeout 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true
+serial-bridge
+timeout 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true
+WebKit 21624.5.1.11.3
+12 layout and selection pairs, both branches Tab, Enter, Space, pointer, panel and teardown

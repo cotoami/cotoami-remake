@@ -1,0 +1,29 @@
+{
+  "batch": "check-103101",
+  "instrumented": false,
+  "results": {
+    "confirmed": {
+      "ok": true,
+      "value": [
+        "confirmed",
+        "confirmed",
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "footerPath": {
+      "ok": true,
+      "value": {
+        "history": true,
+        "overlay": true,
+        "selection": true
+      }
+    },
+    "restore": {
+      "error": "TypeError: null is not an object (evaluating 'e.scrollTop=350')"
+    },
+    "shortcuts": {
+      "ok": true
+    }
+  }
+}
