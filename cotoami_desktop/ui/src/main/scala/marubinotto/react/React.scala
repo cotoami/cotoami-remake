@@ -46,6 +46,10 @@ private[react] object ReactElement {
 private[react] object RawReact extends js.Object {
   def createElement(kind: js.Any, props: js.Any, children: js.Any*): js.Any =
     js.native
+  def memo(
+      component: js.Function1[js.Dynamic, js.Any],
+      equal: js.Function2[js.Dynamic, js.Dynamic, Boolean]
+  ): js.Object = js.native
   val Fragment: js.Any = js.native
   val StrictMode: js.Any = js.native
   def createContext(value: js.Any): js.Dynamic = js.native
@@ -118,9 +122,7 @@ final class ComponentElement private[react] (
     new ComponentElement(kind, copy, children)
   }
 }
-final class FunctionalComponent[P] private (render: P => ReactNode) {
-  private val component: js.Function1[js.Dynamic, js.Any] = props =>
-    render(props.__.asInstanceOf[P]).raw
+final class FunctionalComponent[P] private (component: js.Any) {
   def apply(props: P): ComponentElement = new ComponentElement(
     component,
     js.Dynamic.literal(__ = props.asInstanceOf[js.Any])
@@ -128,7 +130,17 @@ final class FunctionalComponent[P] private (render: P => ReactNode) {
 }
 object FunctionalComponent {
   def apply[P](render: P => ReactNode): FunctionalComponent[P] =
-    new FunctionalComponent(render)
+    new FunctionalComponent(React.component[js.Dynamic](p => render(p.__.asInstanceOf[P])))
+
+  /** Compare the Scala input before construction. Children supplied separately
+    * are outside P, so always refresh when either element has children.
+    */
+  def memo[P](equal: (P, P) => Boolean)(render: P => ReactNode): FunctionalComponent[P] =
+    new FunctionalComponent(RawReact.memo(
+      React.component[js.Dynamic](p => render(p.__.asInstanceOf[P])),
+      (a, b) => js.isUndefined(a.children) && js.isUndefined(b.children) &&
+        equal(a.__.asInstanceOf[P], b.__.asInstanceOf[P])
+    ))
 }
 abstract class ExternalComponent {
   type Props

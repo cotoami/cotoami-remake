@@ -1,21 +1,9 @@
 package marubinotto.react
 
 import org.scalajs.dom
-import scala.scalajs.js
-import scala.scalajs.js.annotation.JSImport
 import marubinotto.rendering.TimelineFixture.*
 import html.*
 
-@js.native
-@JSImport("react", "memo")
-private object MemoRow extends js.Object {
-  def apply(
-      component: js.Function1[js.Dynamic, js.Any],
-      equal: js.Function2[js.Dynamic, js.Dynamic, Boolean]
-  ): js.Object = js.native
-}
-
-// Test the row boundary before changing the shared facade or the app.
 class TimelineMemoSpec extends ReactMount {
   private case class Row(
       post: Post,
@@ -35,9 +23,7 @@ class TimelineMemoSpec extends ReactMount {
         var authors = Map("a" -> "Alice")
         var label = "Select"
 
-        def props(p: js.Dynamic): Row = p.__.asInstanceOf[Row]
-        val renderRow = React.component[js.Dynamic] { p =>
-          val row = props(p)
+        def renderRow(row: Row): ReactNode = {
           built :+= row.post.id
           article(data - "post" := row.post.id)(
             row.post.text,
@@ -47,8 +33,8 @@ class TimelineMemoSpec extends ReactMount {
           )
         }
         val kind =
-          if (memoized) MemoRow(renderRow, (a, b) => props(a) == props(b))
-          else renderRow
+          if (memoized) FunctionalComponent.memo[Row](_ == _)(renderRow)
+          else FunctionalComponent[Row](renderRow)
 
         def render(changed: String*): Unit = {
           built = Vector.empty
@@ -60,10 +46,7 @@ class TimelineMemoSpec extends ReactMount {
               label,
               dispatch
             )
-            React.createElement(
-              kind,
-              js.Dynamic.literal(key = post.id, __ = row.asInstanceOf[js.Any])
-            )
+            kind(row).withKey(post.id)
           }
           Flush(() => root.render(section()(rows*)))
           assert(built == (if (memoized) changed.toVector else model.posts.map(_.id)))
