@@ -35,7 +35,7 @@ export function installReplay(win, metrics, save) {
     check(["ok", "batched"].includes(metrics.last.status), action + ": " + metrics.last.status)
   }
 
-  async function run(short) {
+  async function run(short, sets = 3) {
     if (running || metrics.recording) return
     running = true
     cancelled = false
@@ -65,7 +65,7 @@ export function installReplay(win, metrics, save) {
         check(list.length === size && list.every((el, i) =>
           el.textContent.includes("Post " + String(1000 - i).padStart(4, "0"))), "Unexpected order")
         const button = (n, cls) => list[n].querySelector("button." + cls)
-        for (set = 1; set <= (short ? 1 : 3); set++) {
+        for (set = 1; set <= (short ? 1 : sets); set++) {
           for (phase of ["warmup", "measure"]) {
             const trials = phase === "warmup" ? (short ? 1 : 10) : count
             metrics.start()
@@ -123,4 +123,5 @@ export function installReplay(win, metrics, save) {
       else run(event.altKey)
     }
   }, true)
+  return run
 }

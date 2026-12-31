@@ -67,7 +67,7 @@ def summarize(rows):
     }
 
 
-def report(directory, run):
+def report(directory, run, sets=3):
     results = []
     seen = set()
     complete = False
@@ -103,7 +103,7 @@ def report(directory, run):
         raise ValueError("no samples for this run")
     expected = {(size, 0, "load") for size in (20, 200, 1000)}
     expected.update((size, index, phase) for size in (20, 200, 1000)
-                    for index in (1, 2, 3) for phase in ("measure", "measure-typing"))
+                    for index in range(1, sets + 1) for phase in ("measure", "measure-typing"))
     if not complete or seen != expected:
         print("Incomplete replay. Treat results as exploratory.", file=sys.stderr)
     return sorted(results, key=lambda r: (r["size"], r["trial_set"], r["action"]))
@@ -113,8 +113,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("run")
+    parser.add_argument("--sets", type=int, choices=(1, 3), default=3)
     args = parser.parse_args()
-    data = report(args.directory, args.run)
+    data = report(args.directory, args.run, args.sets)
     writer = csv.DictWriter(sys.stdout, fieldnames=data[0].keys(), lineterminator="\n")
     writer.writeheader()
     writer.writerows(data)

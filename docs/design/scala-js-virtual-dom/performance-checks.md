@@ -173,8 +173,10 @@ The [replay](../../../cotoami_desktop/ui/assets/js/metrics-replay.js)
 uses ordinary application pagination messages without scrolling the viewport.
 P2 therefore measures request to DOM growth plus two frame callbacks, which
 may cover offscreen content. P9 dispatches a successful AppWindowShown
-message, checks model identity and ends at render submission. It separately
-observes the later commit. Each size gets three consecutive sets within the
+message and checks model identity. On the original React build it ends
+at render submission and separately observes the later commit. With
+the identity guard enabled the endpoint is the skip decision. No commit
+latency exists for that update. Each size gets three consecutive sets within the
 same process, with separate warm-up blocks. These sets share caches.
 
 For each cycle the replay selects and deselects both posts, opens and
@@ -194,6 +196,37 @@ run ID. The script checks sample counts and sizes and flags incomplete runs.
 
 ```sh
 python3 replay-report.py "$HOME/Library/Logs/app.cotoami.webviewmetrics/render-metrics" "$RUN_ID"
+```
+
+### Single-set Desktop replay
+
+For a shorter comparison with the same warm-up and per-set counts, use
+the following from the repository root on macOS. It automatically opens
+a disposable database in a separate app identifier. It sends synthetic
+clicks and draft input. Keep the window foregrounded and awake. An existing
+inline draft stops the run. Use a fresh folder for every run.
+
+```sh
+(
+  set -e
+  fixture="$PWD/cotoami_node/target/desktop-webview-v1"
+  test ! -s "$fixture/baseline/cotoami.db-wal"
+  export VITE_REPLAY_FIXTURE="$fixture/replay-$(date +%s)"
+  mkdir "$VITE_REPLAY_FIXTURE"
+  cp "$fixture/baseline/cotoami.db" "$VITE_REPLAY_FIXTURE/"
+  export VITE_RENDER_METRICS=1
+  cd cotoami_desktop/ui
+  yarn run build --outDir target/metrics-dist
+  cd ../tauri
+  cargo tauri build --features render-metrics --bundles app --config '{"identifier":"app.cotoami.webviewreplay","productName":"Cotoami Replay","build":{"beforeBuildCommand":"","frontendDist":"../ui/target/metrics-dist"},"bundle":{"createUpdaterArtifacts":false}}'
+  open "target/release/bundle/macos/Cotoami Replay.app"
+)
+```
+
+After the completion record, run this from the documentation directory.
+
+```sh
+python3 replay-report.py "$HOME/Library/Logs/app.cotoami.webviewreplay/render-metrics" "$RUN_ID" --sets 1
 ```
 
 ## Collect and interpret measurements
