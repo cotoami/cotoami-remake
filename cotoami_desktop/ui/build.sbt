@@ -73,9 +73,11 @@ object RenderMetricsBuild {
 Compile / sourceGenerators += Def.task {
   val file = (Compile / sourceManaged).value / "FooterBuild.scala"
   val enabled = sys.env.getOrElse("COTOAMI_VDOM_PATH", "1") == "1"
+  val messages = enabled && sys.env.get("COTOAMI_VDOM_FOOTER").contains("1")
   IO.write(file, s"""package cotoami.subparts
 object FooterBuild {
   @inline def useVDom: Boolean = $enabled
+  @inline def messages: Boolean = $messages
 }
 """)
   Seq(file)

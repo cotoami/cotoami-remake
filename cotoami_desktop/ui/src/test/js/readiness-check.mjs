@@ -11,7 +11,7 @@ await build({
       const start=source.indexOf('    const tests = batch.startsWith')
       const end=source.indexOf('    for (const [name, test]',start)
       if(start<0||end<start)throw Error('check driver changed')
-      return (source.slice(0,start)+'    const tests = {footerPath, restore, confirmed, shortcuts}\n'+source.slice(end))
+      return (source.slice(0,start)+'    const tests = {footerMessages, footerPath, restore, confirmed, shortcuts}\n'+source.slice(end))
         .replace('    return\n  }\n  if (sessionStorage.fixtureRun',
           `    setTimeout(() => document.dispatchEvent(new KeyboardEvent("keydown",
         {code:"KeyY",ctrlKey:true,shiftKey:true})),2000)

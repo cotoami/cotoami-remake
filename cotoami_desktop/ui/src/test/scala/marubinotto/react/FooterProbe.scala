@@ -23,7 +23,7 @@ object FooterProbe {
 
     def measure(path: String, message: Boolean, candidate: Boolean) = {
       val entry = Option.when(message)(SystemMessages.Entry(SystemMessages.Info, "Ready"))
-      Commit(() => root.render(AppFooter.render(path, entry, candidate)(using
+      Commit(() => root.render(AppFooter.render(path, entry, candidate, candidate)(using
         _ => sys.error("unexpected message")
       )))
       val slot = app.querySelector("footer > div.browser-nav > div.path")
@@ -71,7 +71,7 @@ object FooterProbe {
           draw()
         }
         Commit(() => root.render(Fragment(
-          AppFooter.render("/test", panel.messages.lastEntry, candidate),
+          AppFooter.render("/test", panel.messages.lastEntry, candidate, candidate),
           ViewMessages(panel)
         )))
       }

@@ -9,7 +9,8 @@ import scala.concurrent.duration.*
 import scala.scalajs.js
 
 class FooterReadinessSpec extends ReactMount {
-  for (candidate <- Seq(false, true)) test(s"footer routes and message actions (VDOM=$candidate)") {
+  for ((pathVDom, messagesVDom) <- Seq((false, false), (true, false), (true, true)))
+    test(s"footer routes and actions (path=$pathVDom, messages=$messagesVDom)") {
     mounted { (root, host) =>
       import cotoami.models.SystemMessages
       import cotoami.subparts.{AppFooter, ViewMessages}
@@ -17,7 +18,7 @@ class FooterReadinessSpec extends ReactMount {
       var bubbles = 0
       def show(path: String, messages: SystemMessages, visit: Int): Unit =
         Flush(() => root.render(html.div(html.onClick := (_ => bubbles += 1))(
-          AppFooter.render(path, messages.lastEntry, candidate)(using msg => {
+          AppFooter.render(path, messages.lastEntry, pathVDom, messagesVDom)(using msg => {
             assert(msg.into == ViewMessages.Msg.Toggle.into)
             calls :+= visit
           })
@@ -51,6 +52,9 @@ class FooterReadinessSpec extends ReactMount {
       show("/b#again", info, 4)
       assert(button ne first)
       button.click()
+      val last = button
+      Flush(() => root.render(ReactNode.empty))
+      last.click()
       assert(calls == Vector(1, 2, 4) && bubbles == 4)
     }
   }

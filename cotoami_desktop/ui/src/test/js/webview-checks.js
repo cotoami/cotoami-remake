@@ -753,3 +753,18 @@ async function footerPath() {
     find(articles)?.textContent.includes("Post 1000"), "timeline after history")
   return { selection: true, history: true, overlay: true }
 }
+
+async function footerMessages() {
+  const button = find("footer .message-peek button.open-messages-view.default")
+  const panel = () => find("section.system-messages")
+  require(button && !panel(), "expected closed message panel")
+  for (let visit = 0; visit < 2; visit++) {
+    button.click()
+    await until(() => panel()?.querySelector(".entry .message"), "open messages")
+    require(button.isConnected, "message button replaced")
+    if (visit === 0) button.click()
+    else panel().querySelector("button.close").click()
+    await until(() => !panel(), "close messages")
+  }
+  return { visits: 2 }
+}
