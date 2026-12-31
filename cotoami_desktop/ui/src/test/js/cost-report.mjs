@@ -27,7 +27,7 @@ for(const size of [20,200]){
       assert(a.length===100&&b.length===100&&w.patch>0)
       const total=r=>r.commit-r.event
       const tail=a.toSorted((x,y)=>total(y)-total(x)).slice(0,5)
-      const ticks=rs=>rs.filter(r=>r.take-r.offer>=1).length
+      const ticks=rs=>rs.filter(r=>Math.round(r.take-r.offer)>=1).length
       const x=stats(a.map(total))[0], y=stats(b.map(total))[0]
       console.log([file,lane,op,a.length,0,x,y,y-x,ticks(a),ticks(tail),
         stats(tail.map(r=>r.built-r.view))[0],stats(tail.map(r=>r.commit-r.built))[0],
