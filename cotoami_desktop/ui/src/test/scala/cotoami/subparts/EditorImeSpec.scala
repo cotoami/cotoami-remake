@@ -20,7 +20,13 @@ class EditorImeSpec extends AsyncFunSuite {
   override implicit def executionContext: scala.concurrent.ExecutionContext =
     org.scalajs.macrotaskexecutor.MacrotaskExecutor
 
-  test("a pre-edit survives a parent render without publication and blur flushes the latest draft") {
+  for (modelOwned <- Seq(false, true)) {
+    test(s"pre-edit survives parent render and blur flushes latest draft (modelOwned=$modelOwned)") {
+      exercise(modelOwned)
+    }
+  }
+
+  private def exercise(modelOwned: Boolean) = {
     val globals = js.Dynamic.global.globalThis
     val oldWindow = globals.window
     val oldDocument = globals.document
@@ -34,15 +40,38 @@ class EditorImeSpec extends AsyncFunSuite {
     var model = Model()
     var published = Vector.empty[String]
     var submitted = 0
-    def render(): Unit = FlushSync(() => root.render(LocalDraftTextInputs(
-      model, "summary", "content", Some(() => submitted += 1), None, None, false,
-      {
-        case Msg.ContentInput(value) =>
-          published :+= value
-          model = model.copy(contentInput = value)
+    var draft = DraftExperiment.Draft("flow:1", model)
+    def change(next: DraftExperiment.Draft): Unit = {
+      draft = next
+      render()
+    }
+    def flush(): Unit = {
+      val ready = draft.composition(false)
+      val (next, message) = ready.publish(ready.token)
+      draft = next
+      message.foreach {
+        case Msg.ContentInput(value) => published :+= value
         case _ => ()
       }
-    )))
+    }
+    def render(): Unit = FlushSync(() => root.render(
+      if (modelOwned) marubinotto.components.MarkdownEditor(
+        value = draft.form.contentInput,
+        onChange = value => change(draft.input(value)),
+        onCompositionStart = () => change(draft.composition(true)),
+        onCompositionEnd = () => change(draft.composition(false)),
+        onBlur = () => flush()
+      )
+      else LocalDraftTextInputs(
+        model, "summary", "content", Some(() => submitted += 1), None, None, false,
+        {
+          case Msg.ContentInput(value) =>
+            published :+= value
+            model = model.copy(contentInput = value)
+          case _ => ()
+        }
+      )
+    ))
     def field = container.querySelector("textarea").asInstanceOf[dom.html.TextArea]
     def dispatch(event: js.Dynamic): Unit = FlushSync(() => {
       field.dispatchEvent(event.asInstanceOf[dom.Event])
@@ -87,6 +116,10 @@ class EditorImeSpec extends AsyncFunSuite {
         assert(original == field && dom.document.activeElement == original)
         assert(field.value == "AにほんごB" && field.selectionStart == 5)
         assert(container.querySelector(".measure-layer").textContent.contains("にほんご"))
+        if (modelOwned) {
+          assert(draft.composing && draft.form.contentInput == field.value)
+          assert(draft.schedule == marubinotto.fui.Cmd.none)
+        }
         assert(published.isEmpty)
         key(13, true)
         assert(submitted == 0 && published.isEmpty)
