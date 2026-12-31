@@ -17,6 +17,7 @@ final class Root(host: dom.Element) {
   }
 
   private final class Mounted(var node: VNode, val first: dom.Node, val last: dom.Node) {
+    var cell: Option[Local.Cell] = None
     var parts: Option[Controller.Parts] = None
     var live: Option[Controller.Live] = None
     var bindings = Map.empty[String, EventBinding]
@@ -26,6 +27,7 @@ final class Root(host: dom.Element) {
   host.textContent = ""
   private var current = Vector.empty[Mounted]
 
+  private var liveCount = 0
   private var hasControllers = false
   private var busy = false
   private def commit(work: => Unit): Unit = {
@@ -34,18 +36,19 @@ final class Root(host: dom.Element) {
     try work finally busy = false
   }
 
-  def render(node: VNode): Unit = commit {
-    def validate(items: Vector[VNode]): Unit = {
-      val seen = scala.collection.mutable.Set.empty[String]
-      items.foreach { item =>
-        item.key.foreach(k => require(seen.add(k), s"Duplicate sibling key: $k"))
-        item match {
-          case Element(_, _, children) if children.nonEmpty => validate(children)
-          case Group(_, children) => validate(children)
-          case _ => ()
-        }
+  private def validate(items: Vector[VNode]): Unit = {
+    val seen = scala.collection.mutable.Set.empty[String]
+    items.foreach { item =>
+      item.key.foreach(k => require(seen.add(k), s"Duplicate sibling key: $k"))
+      item match {
+        case Element(_, _, children) if children.nonEmpty => validate(children)
+        case Group(_, children) => validate(children)
+        case _ => ()
       }
     }
+  }
+
+  def render(node: VNode): Unit = commit {
     if (scala.scalajs.LinkingInfo.developmentMode) validate(Vector(node))
     // Eager reconciliation visits every incoming element, including retained ones.
     hasControllers = false
@@ -85,6 +88,10 @@ final class Root(host: dom.Element) {
 
   private def finish(m: Mounted): Unit = {
     m.children.foreach(finish)
+    notifyController(m)
+  }
+
+  private def notifyController(m: Mounted): Unit = {
     m.node match {
       case Element(_, fields, _) => fields.controller.foreach { binding =>
         m.live match {
@@ -92,6 +99,7 @@ final class Root(host: dom.Element) {
           case None =>
             val live = binding.start(m.first.asInstanceOf[dom.HTMLElement], m.parts.get)
             m.live = Some(live)
+            liveCount += 1
             live.mount(binding)
         }
       }
@@ -101,6 +109,7 @@ final class Root(host: dom.Element) {
 
   private def release(m: Mounted): Unit = m.live.foreach { live =>
     m.live = None
+    liveCount -= 1
     try live.dispose()
     finally {
       m.parts.foreach(_.clear())
@@ -109,6 +118,7 @@ final class Root(host: dom.Element) {
   }
 
   private def dispose(m: Mounted): Unit = {
+    m.cell.foreach(_.close())
     m.children.foreach(dispose)
     release(m)
     m.bindings.foreach { case (name, b) => m.first.removeEventListener(name, b.listener) }
@@ -122,6 +132,7 @@ final class Root(host: dom.Element) {
 
   private def compatible(old: VNode, next: VNode): Boolean = (old, next) match {
     case (Empty, Empty) | (_: Text, _: Text) | (_: Group, _: Group) => true
+    case (a: Local.Boundary[?], b: Local.Boundary[?]) => a.kind eq b.kind
     case (a: Element, b: Element) => a.tag == b.tag
     case _ => false
   }
@@ -178,8 +189,34 @@ final class Root(host: dom.Element) {
     }
   }
 
+  private def rebuild(m: Mounted, local: Local.Boundary[?]): Unit = {
+    val output = Vector(m.cell.get.build(local))
+    if (scala.scalajs.LinkingInfo.developmentMode) validate(output)
+    m.children = reconcile(m.first.parentNode, m.children, output, m.last)
+  }
+
+  private def step(target: Mounted, change: () => Boolean): Unit = commit {
+    if (change()) {
+      // New bindings are discovered during patch. Existing controllers
+      // outside this branch are represented by the root's live count.
+      hasControllers = false
+      rebuild(target, target.node.asInstanceOf[Local.Boundary[?]])
+      if (hasControllers || liveCount > 0) {
+        current.foreach(resolve(_, None))
+        def refresh(m: Mounted): Boolean = {
+          if (m eq target) finish(m)
+          else if (m.children.exists(refresh)) notifyController(m)
+          else return false
+          true
+        }
+        require(current.exists(refresh))
+      }
+    }
+  }
+
   private def patch(m: Mounted, node: VNode): Unit = {
     node match {
+      case local: Local.Boundary[?] => rebuild(m, local)
       case Empty => ()
       case Text(s) => if (m.node != node) m.first.nodeValue = s
       case Group(_, items) =>
@@ -201,13 +238,18 @@ final class Root(host: dom.Element) {
     node match {
       case Empty => single(doc.createComment(""))
       case Text(s) => single(doc.createTextNode(s))
-      case Group(_, items) =>
+      case _: Group | _: Local.Boundary[?] =>
         val start = doc.createComment("[")
         val end = doc.createComment("]")
         parent.insertBefore(start, before)
         parent.insertBefore(end, before)
         val m = Mounted(node, start, end)
-        m.children = items.map(mount(parent, _, end))
+        node match {
+          case local: Local.Boundary[?] =>
+            m.cell = Some(Local.start(local, change => step(m, change)))
+            rebuild(m, local)
+          case _ => m.children = node.asInstanceOf[Group].children.map(mount(parent, _, end))
+        }
         m
       case Element(tag, fields, items) =>
         val el = doc.createElement(tag)

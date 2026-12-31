@@ -78,3 +78,60 @@ object html {
   val option = Tag("option")
   def input(mods: Mod*): VNode = Element("input", fields(mods), Vector.empty)
 }
+
+/** Presentation only. The caller supplies an enqueue-only destination. */
+object Local {
+  type Submit[S] = (S => S) => Unit
+  final class Work private[Local] (val run: () => Unit)
+
+  final class Kind[S] {
+    def apply(initial: => S, enqueue: Work => Unit, key: Option[String] = None)(
+        view: (S, Submit[S]) => VNode
+    ): VNode = new Boundary(this, key, () => initial, enqueue, view)
+  }
+
+  private[vdom] final class Boundary[S] private[Local] (
+      val kind: Kind[S], val key: Option[String], val initial: () => S,
+      val enqueue: Work => Unit, val view: (S, Submit[S]) => VNode
+  ) extends VNode
+
+  // A retained submitter or queued work holds only this disconnected target
+  // after teardown. Never capture the mounted tree in the delivery closure.
+  private final class Target[S] {
+    var enqueue: Option[Work => Unit] = None
+    var deliver: Option[Submit[S]] = None
+    def submit(f: S => S): Unit =
+      enqueue.foreach(_(new Work(() => deliver.foreach(_(f)))))
+  }
+
+  private[vdom] trait Cell {
+    def build(next: Boundary[?]): VNode
+    def close(): Unit
+  }
+
+  private[vdom] def start[S](first: Boundary[S], commit: (() => Boolean) => Unit): Cell =
+    create(first.kind, first.initial(), commit)
+
+  private def create[S](kind: Kind[S], initial: S, commit: (() => Boolean) => Unit): Cell =
+    new Cell {
+      private val target = new Target[S]
+      private var state = initial
+      target.deliver = Some(f => commit(() => {
+        val next = f(state)
+        val changed = state != next
+        if (changed) state = next
+        changed
+      }))
+      def build(next: Boundary[?]): VNode = {
+        require(next.kind eq kind)
+        val current = next.asInstanceOf[Boundary[S]]
+        target.enqueue = Some(current.enqueue)
+        val destination = target
+        current.view(state, destination.submit)
+      }
+      def close(): Unit = {
+        target.enqueue = None
+        target.deliver = None
+      }
+    }
+}
