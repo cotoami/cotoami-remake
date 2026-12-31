@@ -792,7 +792,7 @@ experimental for independently mounted, conditional content. Prefer
 native disclosure for inexpensive descendants and model selection for
 shared decisions. Rebuild part maps across the root, then notify only the
 updated branch and its ancestors. The test FIFO establishes synchronous
-offer order. Step 9 must still check the real asynchronous dispatcher.
+offer order. The [Step 9 integration](scala-js-virtual-dom/step9.md) checks the real dispatcher.
 
 Start with CollapsibleContent. Compare native disclosure and an enclosing
 model with the proposed state node. Test independent occurrences, nested
@@ -908,22 +908,30 @@ application predicates and controller traversal unchanged. The remaining
 cost of deferred construction versus DOM work, actual JSC allocations,
 GC, physical IME, D4, FLIP and release performance remain open. The
 whole-model retention findings still rule out copying the measured
-nested inputs into production. Step 9 remains the next experiment.
+nested inputs into production.
 
 ### 9. Integrate the renderer with the local fui runtime
 
-Parameterize the view result and inject a renderer at the browser root.
-Preserve the existing React entry point during migration. Cover
-`Program` and `Runtime`, which currently
-reference `ReactNode`. If retaining `localState`, integrate its transitions
-into the runtime queue and replay the ordering tests from step 5 with
-the real dispatch path, including pending updates during shutdown.
+[Step 9](scala-js-virtual-dom/step9.md) and its
+[WebView evidence](scala-js-virtual-dom/step9-results/) integrate both
+root types with one Cats Effect loop. Existing React programs retain
+their entry points. Browser.mountWith takes a resource-owned renderer
+and a factory that receives a local enqueue function. The dispatcher
+preserves callback order. Direct effect producers share the same FIFO
+at admission. Each live local step updates its branch without running
+application update or subscription reconciliation.
 
-Test the synchronous order explicitly. Store the model, build the view,
-commit DOM and controllers, run commands, reconcile subscriptions, then
-process queued messages. Check runtime error handling and shutdown. React's
-render request can return before commit, so audit commands that read DOM
-and move those reads into controllers. Do not add frame batching in this step.
+The VDOM adapter commits DOM, parts and controllers synchronously before
+command scheduling. React still returns a render request. Neither path
+guarantees a suspended effect will see its originating tree. Put mounted
+reads in controllers, especially pin scrolling and traversal retries.
+Admission closes before teardown. A partially failed commit is fatal
+and a throwing controller disposer may prevent complete cleanup.
+
+Keep the application and Timeline on React. The measured reducer picks
+prebuilt inputs. Recheck real application costs and remove whole-model
+retention before considering production reuse. Do not infer paint or
+native input behavior from frame callbacks.
 
 ### 10. Migrate Cotoami incrementally and remove React
 
