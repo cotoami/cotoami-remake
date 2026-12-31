@@ -82,6 +82,11 @@ class EditorImeSpec extends AsyncFunSuite {
         bubbles = true, key = if (code == 13) "Enter" else "Process",
         keyCode = code, isComposing = composing
       )))
+    def shortcut(ctrl: Boolean, composing: Boolean, repeat: Boolean = false, code: Int = 13): Unit =
+      dispatch(js.Dynamic.newInstance(win.KeyboardEvent)("keydown", js.Dynamic.literal(
+        bubbles = true, key = "Enter", keyCode = code, ctrlKey = ctrl,
+        metaKey = !ctrl, isComposing = composing, repeat = repeat
+      )))
     def input(text: String): Unit = {
       val setter = js.Dynamic.global.Object.getOwnPropertyDescriptor(
         win.HTMLTextAreaElement.prototype, "value"
@@ -121,6 +126,10 @@ class EditorImeSpec extends AsyncFunSuite {
           assert(draft.schedule == marubinotto.fui.Cmd.none)
         }
         assert(published.isEmpty)
+        for (ctrl <- Seq(true, false); native <- Seq(true, false)) {
+          shortcut(ctrl, native)
+          assert(submitted == 0 && published.isEmpty)
+        }
         key(13, true)
         assert(submitted == 0 && published.isEmpty)
         input("A日本語B")
@@ -134,6 +143,18 @@ class EditorImeSpec extends AsyncFunSuite {
     } yield {
       assert(submitted == 0)
       assert(field.value == "A日本語B")
+      if (!modelOwned) {
+        FlushSync(() => field.focus())
+        shortcut(ctrl = true, composing = true)
+        shortcut(ctrl = false, composing = false, repeat = true)
+        assert(submitted == 0)
+        shortcut(ctrl = true, composing = false)
+        assert(submitted == 1)
+        shortcut(ctrl = false, composing = false)
+        assert(submitted == 2)
+        shortcut(ctrl = true, composing = false, code = 229)
+        assert(submitted == 2)
+      }
       assert(published == Vector("A日本語B"))
     }).guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
       win.close()

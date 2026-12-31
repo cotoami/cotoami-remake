@@ -28,6 +28,20 @@ import cotoami.backend.{CotoInput, CotonomaBackend, ErrorJson}
 import cotoami.subparts.SectionGeomap.{Model => Geomap}
 
 object EditorCoto {
+  // React state drives debouncing. The ref also sees composition boundaries
+  // synchronously when the shortcut arrives before the next render.
+  private def useDraftIme() = {
+    val (active, setActive) = useState(false)
+    val composing = useRef(false)
+    def change(value: Boolean): Unit = {
+      composing.current = value
+      setActive(value)
+    }
+    def submit(e: SyntheticKeyboardEvent[?]): Boolean =
+      !composing.current && detectCtrlEnter(e)
+    (active, change, submit)
+  }
+
   sealed trait Form {
     def hasContents: Boolean
     def hasValidContents: Boolean
@@ -398,7 +412,7 @@ object EditorCoto {
       val component = FunctionalComponent[Props] { props =>
         val (summaryDraft, setSummaryDraft) = useState(props.form.summaryInput)
         val (contentDraft, setContentDraft) = useState(props.form.contentInput)
-        val (imeActive, setImeActive) = useState(false)
+        val (imeActive, setImeActive, submitShortcut) = useDraftIme()
 
         val prevSummaryProp = useRef(props.form.summaryInput)
         val prevContentProp = useRef(props.form.contentInput)
@@ -503,6 +517,7 @@ object EditorCoto {
               onFocus := (_ => props.onFocus.foreach(_())),
               onChange := (e => setSummaryDraft(e.currentTarget.value)),
               onBlur := (_ => {
+                setImeActive(false)
                 flushDraft()
                 props.onBlur.foreach(_())
               }),
@@ -512,7 +527,7 @@ object EditorCoto {
                 flushDraft()
               }),
               onKeyDown := (e =>
-                if (localForm.hasValidContents && detectCtrlEnter(e)) {
+                if (localForm.hasValidContents && submitShortcut(e)) {
                   flushDraft()
                   props.onCtrlEnter.map(_())
                 }
@@ -525,6 +540,7 @@ object EditorCoto {
             onFocus = () => props.onFocus.foreach(_()),
             onChange = content => setContentDraft(content),
             onBlur = () => {
+              setImeActive(false)
               flushDraft()
               props.onBlur.foreach(_())
             },
@@ -534,7 +550,7 @@ object EditorCoto {
               flushDraft()
             },
             onKeyDown = e =>
-              if (localForm.hasValidContents && detectCtrlEnter(e)) {
+              if (localForm.hasValidContents && submitShortcut(e)) {
                 flushDraft()
                 props.onCtrlEnter.map(_())
               }
@@ -900,7 +916,7 @@ object EditorCoto {
 
       val component = FunctionalComponent[Props] { props =>
         val (nameDraft, setNameDraft) = useState(props.model.nameInput)
-        val (imeActive, setImeActive) = useState(false)
+        val (imeActive, setImeActive, submitShortcut) = useDraftIme()
 
         val prevNameProp = useRef(props.model.nameInput)
         val nameInModelRef = useRef(props.model.nameInput)
@@ -972,6 +988,7 @@ object EditorCoto {
           Validation.ariaInvalid(props.model.validation),
           marubinotto.react.html.onFocus := props.onFocus,
           marubinotto.react.html.onBlur := (_ => {
+            setImeActive(false)
             flushDraft()
             props.onBlur.map(_())
           }),
@@ -986,7 +1003,7 @@ object EditorCoto {
             props.onDraftCommitted(Msg.ImeCompositionEnd)
           }),
           onKeyDown := (e =>
-            if (localModel.hasValidContents && detectCtrlEnter(e)) {
+            if (localModel.hasValidContents && submitShortcut(e)) {
               flushDraft()
               props.onCtrlEnter.map(_())
             }

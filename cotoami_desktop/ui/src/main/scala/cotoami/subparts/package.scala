@@ -20,7 +20,8 @@ package object subparts {
   val EnterKey = "Enter"
 
   def detectCtrlEnter[T](e: SyntheticKeyboardEvent[T]): Boolean =
-    e.key == EnterKey && (e.ctrlKey || e.metaKey)
+    e.key == EnterKey && (e.ctrlKey || e.metaKey) &&
+      !e.repeat && !e.nativeEvent.isComposing && e.nativeEvent.keyCode != 229
 
   def sectionClientNodesCount(
       clientCount: Double,
