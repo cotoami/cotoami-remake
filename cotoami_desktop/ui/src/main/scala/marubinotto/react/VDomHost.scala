@@ -5,7 +5,7 @@ import org.scalajs.dom
 import Hooks.*
 import html.*
 
-/** React owns the div and its class. Only the nested root writes children. */
+/** React owns the host element. Only the nested root writes children. */
 object VDomHost {
   private case class Props(css: String, view: vdom.VNode)
 
@@ -13,7 +13,15 @@ object VDomHost {
     component(Props(css, view))
 
   private val component = FunctionalComponent[Props] { props =>
-    val host = useDomRef[dom.html.Div]()
+    div(className := props.css, ref := useHost[dom.html.Div](props.view))()
+  }
+
+  val footer = FunctionalComponent[vdom.VNode] { view =>
+    html.footer(ref := useHost[dom.html.Element](view))()
+  }
+
+  private def useHost[A <: dom.Element](view: vdom.VNode): DomRef[A] = {
+    val host = useDomRef[A]()
     val nested = useRef(Option.empty[vdom.Root])
     useLayoutEffect(() => {
       val root = vdom.Root(host.value.get)
@@ -23,7 +31,7 @@ object VDomHost {
         root.unmount()
       }
     }, Seq.empty)
-    useLayoutEffect(() => nested.current.get.render(props.view))
-    div(className := props.css, ref := host)()
+    useLayoutEffect(() => nested.current.get.render(view))
+    host
   }
 }
