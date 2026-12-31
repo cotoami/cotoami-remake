@@ -82,4 +82,59 @@ class TeardownSpec extends AnyFunSuite {
       assert(!late && host.childNodes.length == 0)
     }
   }
+
+  test("failed allocator loses its sender and parts without inventing a handle") {
+    Environment { (r, host) =>
+      var late = false
+      var saved: Unit => Unit = _ => ()
+      var scope = Option.empty[Parts]
+      val part = Part.input()
+      val kind = Kind[Unit,Unit] { (_,parts,send) =>
+        scope = Some(parts)
+        saved = send
+        sys.error("allocate")
+      }
+      val error = intercept[RuntimeException] {
+        r.render(div(kind.bind(())(_ => late = true))(input(part.bind)))
+      }
+      assert(error.getMessage == "allocate" && scope.get(part).nonEmpty)
+      saved(())
+      r.unmount()
+      saved(())
+      assert(!late && scope.get(part).isEmpty && host.firstChild == null)
+    }
+  }
+
+  test("a failed DOM removal cannot reactivate listeners or repeat cleanup") {
+    import scala.scalajs.js
+    Environment { (r, host) =>
+      var calls = 0
+      var late = false
+      r.render(group()(button(onClick := (_ => late = true))("saved"),span()("other")))
+      val saved = host.querySelector("button").asInstanceOf[dom.HTMLElement]
+      val el = saved.asInstanceOf[js.Dynamic]
+      val parent = host.asInstanceOf[js.Dynamic]
+      val original = parent.removeChild
+      el.removeEventListener = ((_: String, _: js.Any) => {
+        calls += 1
+        sys.error("listener")
+      }): js.Function2[String,js.Any,Unit]
+      parent.removeChild = ((child: dom.Node) => {
+        if (child eq saved) { calls += 1; sys.error("detach") }
+        original.call(parent,child)
+      }): js.Function1[dom.Node,js.Dynamic]
+      try {
+        val first = intercept[RuntimeException](r.unmount())
+        assert(first.getMessage == "listener")
+        assert(first.getSuppressed.map(_.getMessage).toList == List("detach"))
+        assert(host.childNodes.length == 1 && host.firstChild == saved)
+        r.unmount()
+        saved.click()
+        assert(calls == 2 && !late)
+      } finally {
+        parent.removeChild = original
+        if (host.contains(saved)) host.removeChild(saved)
+      }
+    }
+  }
 }
