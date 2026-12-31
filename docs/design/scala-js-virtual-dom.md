@@ -925,8 +925,15 @@ The VDOM adapter commits DOM, parts and controllers synchronously before
 command scheduling. React still returns a render request. Neither path
 guarantees a suspended effect will see its originating tree. Put mounted
 reads in controllers, especially pin scrolling and traversal retries.
-Admission closes before teardown. A partially failed commit is fatal
-and a throwing controller disposer may prevent complete cleanup.
+Admission closes before teardown. A partially failed commit is fatal.
+[Steps 9F–9I](scala-js-virtual-dom/step9-followup.md) continue connected
+cleanup after exceptions, journal unpublished acquisitions and separate
+the public handle from session state. External resources still depend
+on their own disposers. The [attached measurements](scala-js-virtual-dom/step9-followup-results/)
+show 3 ms median and 4 ms p95 to drain 50 lightweight events. At 200
+rows, eager construction alone took 11 ms median. Nested edit rebuilt
+one body but still constructed 200 rows inside reconciliation. Investigate
+row construction and retained inputs before changing scheduling.
 
 Keep the application and Timeline on React. The measured reducer picks
 prebuilt inputs. Recheck real application costs and remove whole-model

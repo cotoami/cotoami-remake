@@ -1,0 +1,35 @@
+[info]   + none cycle 1 live=0 held=0 late=0
+[info]   + none cycle 2 live=0 held=0 late=0
+[info]   + none cycle 3 live=0 held=0 late=0
+[info]   + view cycle 1 live=0 held=20 late=0
+[info]   + view cycle 2 live=0 held=20 late=0
+[info]   + view cycle 3 live=0 held=20 late=0
+[info]   + local cycle 1 live=0 held=20 late=0
+[info]   + local cycle 2 live=0 held=20 late=0
+[info]   + local cycle 3 live=0 held=20 late=0
+[info]   + node cycle 1 live=0 held=20 late=0
+[info]   + node cycle 2 live=0 held=20 late=0
+[info]   + node cycle 3 live=0 held=20 late=0
+[info]   + handle cycle 1 live=0 held=20 late=0
+[info]   + handle cycle 2 live=0 held=20 late=0
+[info]   + handle cycle 3 live=0 held=20 late=0
+[info]   + control cycle 1 live=0 held=20 late=0
+[info]   + control cycle 2 live=0 held=20 late=0
+[info]   + control cycle 3 live=0 held=20 late=0
+[info]   + inner cycle 1: 20
+[info]   + inner cycle 2: 20
+[info]   + inner cycle 3: 20
+[info]   + outer cycle 1: 1
+[info]   + outer cycle 2: 1
+[info]   + outer cycle 3: 1
+[info]   + nested cycle 1: 20
+[info]   + nested cycle 2: 20
+[info]   + nested cycle 3: 20
+[info]   + project cycle 1: 0
+[info]   + project cycle 2: 0
+[info]   + project cycle 3: 0
+[info] Run completed in 5 seconds, 510 milliseconds.
+[info] Total number of tests run: 161
+[info] Suites: completed 19, aborted 0
+[info] Tests: succeeded 161, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.

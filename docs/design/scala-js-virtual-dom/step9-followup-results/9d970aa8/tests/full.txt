@@ -1,0 +1,5 @@
+[info] Run completed in 8 seconds, 256 milliseconds.
+[info] Total number of tests run: 258
+[info] Suites: completed 40, aborted 0
+[info] Tests: succeeded 258, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
