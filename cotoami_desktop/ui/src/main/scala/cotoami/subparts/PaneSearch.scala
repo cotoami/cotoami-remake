@@ -5,7 +5,8 @@ import scala.concurrent.duration.DurationInt
 
 import scala.util.chaining._
 
-import marubinotto.react.ReactNode
+import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.vdom.html as v
 import marubinotto.react.html._
 import com.softwaremill.quicklens._
 
@@ -197,12 +198,20 @@ object PaneSearch {
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     section(className := "search header-and-body fill")(
-      header()(
-        span(className := "title")(
-          materialSymbol("search"),
-          span(className := "query")(model.executedQuery)
+      if (PanelBuild.searchHeader)
+        VDomHost.header(
+          v.span(v.className := "title")(
+            v.span(v.className := "material-symbols")("search"),
+            v.span(v.className := "query")(model.executedQuery.getOrElse(""))
+          )
         )
-      ),
+      else
+        header()(
+          span(className := "title")(
+            materialSymbol("search"),
+            span(className := "query")(model.executedQuery)
+          )
+        ),
       div(className := "coto-flow body")(
         ScrollArea(
           onScrollToBottom = Some(() => dispatch(Msg.FetchMore))
