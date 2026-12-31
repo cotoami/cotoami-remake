@@ -41,7 +41,7 @@ object DeliveryProbe {
       case "select" => Msg.Select(first.id)
       case "clear" => Msg.Deselect(first.id)
       case "edit" | "base" =>
-        val c = if (id.startsWith("edit")) first.copy(content = Some("Edited")) else first
+        val c = if (id.startsWith("edit")) first.copy(content = Some("Edited"), updatedAtUtcIso = date + ".1") else first
         Msg.CotoUpdated(Right(CotoDetails(js.Dynamic.literal(itos = js.Array[String]())
           .asInstanceOf[CotoDetailsJson],c,js.Array(),empty)))
       case "cmd" | "sub" =>

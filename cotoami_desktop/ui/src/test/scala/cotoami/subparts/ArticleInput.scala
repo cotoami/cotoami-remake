@@ -19,6 +19,14 @@ private[subparts] case class ArticleInput(
     details: Boolean, time: Time, language: I18n, day: java.time.LocalDate)
 
 private[subparts] object ArticleInput {
+  // Coto.equals ignores same-timestamp replacements, including changed text.
+  def sameBody(a: BodyInput,b: BodyInput): Boolean = (a.coto eq b.coto) && a == b
+  def same(a: ArticleInput,b: ArticleInput): Boolean =
+    sameBody(a.body,b.body) && a == b &&
+      a.parents.lazyZip(b.parents).forall((x,y) => (x._1 eq y._1) && (x._2 eq y._2)) &&
+      a.rooms.lazyZip(b.rooms).forall((x,y) => x eq y) &&
+      a.author.forall(x => b.author.exists(y => x eq y))
+
   def resolve(row: SectionTimeline.Row): ArticleInput = {
     val ctx = row.context
     val repo = ctx.repo

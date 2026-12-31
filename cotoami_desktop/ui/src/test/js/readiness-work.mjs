@@ -5,13 +5,13 @@ for(const [needle,key] of [
   ['frame.rows','resolve'],['ArticleInput.resolve(row)','input'],
   ['TimelineProjection.project(row)','project'],['_.sameContent(_)','bodyEqual'],
   ['_.reusable(_)','rowEqual'],['TimelineProjection.equal','projectEqual'],
-  ['_ == _','explicitEqual']
+  ['(ArticleInput.sameBody)','explicitBodyEqual'],['(ArticleInput.same)','explicitEqual']
 ]){
   if(!s.includes(needle)) throw Error(needle)
   const expr=key.endsWith('Equal')?'(a,b) => timed("'+key+'")('+
-    (needle==='TimelineProjection.equal'?needle+'(a,b)':needle==='_ == _'?'a == b':needle.replace('_','a').replace('_','b'))+')':
+    (needle.startsWith('(ArticleInput')?'('+needle+'(a,b))':needle==='TimelineProjection.equal'?needle+'(a,b)':needle==='_ == _'?'a == b':needle.replace('_','a').replace('_','b'))+')':
     'timed("'+key+'")('+needle+')'
-  s=s.replaceAll(needle,expr)
+  s=s.replaceAll(needle,needle.startsWith('(ArticleInput')?'('+expr+')':expr)
 }
 for(const [fn,key] of [['view','shell'],['shell','shell'],['body','body'],['compactBody','body']]){
   const start=s.indexOf('private def '+fn+'(')

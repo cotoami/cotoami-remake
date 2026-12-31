@@ -40,8 +40,8 @@ class GenerationSpec extends MountedContent {
         for (cycle <- 1 to 3) {
           posts.foreach { p =>
             val r = f.model.repo
-            val sentinel = post(99).copy(content = Some(history.size.toString))
-            val next = r.cotos.put(sentinel).put(p.copy(content = Some(s"edit $cycle")))
+            val sentinel = post(99).copy(content = Some(history.size.toString), updatedAtUtcIso = s"$date.${100+history.size}")
+            val next = r.cotos.put(sentinel).put(p.copy(content = Some(s"edit $cycle"), updatedAtUtcIso = s"$date.$cycle"))
             f = f.copy(model = f.model.copy(repo = r.copy(cotos = next)))
             history += Vector(f.model, next.map, sentinel)
             root.render(slice(f))
@@ -69,7 +69,7 @@ class GenerationSpec extends MountedContent {
       val m = model(posts)
       val f = Frame(m, posts.map(_.id), _ => ())
       val r = m.repo
-      val next = r.cotos.put(posts.head.copy(content = Some("Edited")))
+      val next = r.cotos.put(posts.head.copy(content = Some("Edited"), updatedAtUtcIso = date + ".1"))
       val before = f.rows.map(_._2.get)
       val after = f.copy(model = m.copy(repo = r.copy(cotos = next))).rows.map(_._2.get)
       val pairs = before.zip(after)

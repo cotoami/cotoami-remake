@@ -39,8 +39,8 @@ for(const [a,b] of Object.entries({
 view = view.replaceAll('ctx.time','row.time')
 let output = replace(slice,'case "inner" =>',`case "explicit" => compact(ArticleInput.resolve(row))
             case "inner" =>`).trimEnd().slice(0,-1) + `
-  private val compactContent = Memo.Kind[BodyInput](_ == _)(compactBody)
-  private val compact = Memo.Kind[ArticleInput](_ == _)(a => shell(a,compactContent(a.body)))
+  private val compactContent = Memo.Kind[BodyInput](ArticleInput.sameBody)(compactBody)
+  private val compact = Memo.Kind[ArticleInput](ArticleInput.same)(a => shell(a,compactContent(a.body)))
 ` + view
 writeFileSync(dir+'TimelineSlice.scala',output)
 let suite = replace(read('TimelineSliceSpec'),'"direct-project"', '"direct-project","direct-explicit","host-explicit"')
