@@ -704,8 +704,11 @@ model-owned EditorCoto drafts and debounce. Add regression tests for the
 SplitPane and ModelessDialogFrame callbacks identified in the audit.
 Keep these experiments small and measure each change separately.
 
-See the [Step 2 experiments](scala-js-virtual-dom/step2.md) for the
-first controlled comparison of keyed row construction.
+The [Step 2 record](scala-js-virtual-dom/step2.md) covers the optimized
+React baseline, including the difference between updating an article
+toolbar and reparsing its body. Selection can affect every toolbar.
+Use the same no-op and modal policies in renderer comparisons. Keep
+native IME checks open before changing editor ownership.
 
 Use optimized React as a second baseline alongside the original release.
 Record which improvements transfer to the new renderer and which depend
