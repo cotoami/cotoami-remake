@@ -135,3 +135,25 @@ object Local {
       }
     }
 }
+
+/** A stable view identity. Equality must cover every observable dependency,
+  * including callbacks. Live DOM properties needing repair on every render
+  * belong outside a skipped subtree.
+  */
+object Memo {
+  final class Kind[A](equal: (A, A) => Boolean)(view: A => VNode) {
+    def apply(input: A, key: Option[String] = None): VNode =
+      new Boundary(this, key, input)
+
+    private[Memo] def render(input: A): VNode = view(input)
+    private[Memo] def same(a: A, b: A): Boolean = equal(a, b)
+  }
+
+  private[vdom] final class Boundary[A] private[Memo] (
+      val kind: Kind[A], val key: Option[String], private val input: A
+  ) extends VNode {
+    def build(): VNode = kind.render(input)
+    def accepts(next: Boundary[?]): Boolean =
+      (kind eq next.kind) && kind.same(input, next.asInstanceOf[Boundary[A]].input)
+  }
+}

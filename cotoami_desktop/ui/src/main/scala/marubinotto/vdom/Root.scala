@@ -50,10 +50,9 @@ final class Root(host: dom.Element) {
 
   def render(node: VNode): Unit = commit {
     if (scala.scalajs.LinkingInfo.developmentMode) validate(Vector(node))
-    // Eager reconciliation visits every incoming element, including retained ones.
     hasControllers = false
     current = reconcile(host, current, Vector(node), null)
-    if (hasControllers) {
+    if (hasControllers || liveCount > 0) {
       current.foreach(resolve(_, None))
       current.foreach(finish)
     }
@@ -132,6 +131,7 @@ final class Root(host: dom.Element) {
 
   private def compatible(old: VNode, next: VNode): Boolean = (old, next) match {
     case (Empty, Empty) | (_: Text, _: Text) | (_: Group, _: Group) => true
+    case (a: Memo.Boundary[?], b: Memo.Boundary[?]) => a.kind eq b.kind
     case (a: Local.Boundary[?], b: Local.Boundary[?]) => a.kind eq b.kind
     case (a: Element, b: Element) => a.tag == b.tag
     case _ => false
@@ -217,8 +217,18 @@ final class Root(host: dom.Element) {
     }
   }
 
+  private def output(memo: Memo.Boundary[?]): Vector[VNode] = {
+    val nodes = Vector(memo.build())
+    if (scala.scalajs.LinkingInfo.developmentMode) validate(nodes)
+    nodes
+  }
+
   private def patch(m: Mounted, node: VNode): Unit = {
     node match {
+      case memo: Memo.Boundary[?] =>
+        // Compare with the input that actually built this occurrence.
+        if (m.node.asInstanceOf[Memo.Boundary[?]].accepts(memo)) return
+        m.children = reconcile(m.first.parentNode, m.children, output(memo), m.last)
       case local: Local.Boundary[?] => rebuild(m, local)
       case Empty => ()
       case Text(s) => if (m.node != node) m.first.nodeValue = s
@@ -248,6 +258,7 @@ final class Root(host: dom.Element) {
     node match {
       case Empty => single(doc.createComment(""))
       case Text(s) => single(doc.createTextNode(s))
+      case memo: Memo.Boundary[?] => insert(range(), output(memo))
       case Group(_, items) => insert(range(), items)
       case local: Local.Boundary[?] =>
         val m = range()
