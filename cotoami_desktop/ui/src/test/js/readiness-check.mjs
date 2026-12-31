@@ -12,7 +12,7 @@ await build({
       const end=source.indexOf('    for (const [name, test]',start)
       if(start<0||end<start)throw Error('check driver changed')
       const checks = process.env.COTOAMI_CHECK_PANELS === '1'
-        ? 'footerMessages, footerPath, restore, pinLayouts, repostVisits, interrupt, menu'
+        ? 'footerMessages, footerPath, restore, pinLayouts, interrupt, menu, repostVisits'
         : 'footerMessages, footerPath, restore, confirmed, shortcuts'
       return (source.slice(0,start)+'    const tests = {'+checks+'}\n'+source.slice(end))
         .replace('    return\n  }\n  if (sessionStorage.fixtureRun',

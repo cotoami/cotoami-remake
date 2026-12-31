@@ -773,20 +773,44 @@ async function footerMessages() {
 
 // No edits or draft publication. These endpoints measure DOM availability only.
 async function repostVisits() {
-  const samples = []
-  for (let i = 0; i < 10; i++) {
-    const start = performance.now()
-    find(articles + " .repost-coto").click()
-    await until(() => find("dialog.repost .already-posted-in li"), "posted rooms")
-    const opened = performance.now()
-    const close = find("dialog.repost button.close")
-    close.click()
-    await until(() => !find("dialog.repost"), "repost close")
-    samples.push([opened - start, performance.now() - opened])
-    close.click()
-    await frame()
+  const result = {}
+  const viewport = find(".timeline .scroll-viewport")
+  for (const size of [20, 200]) {
+    if (size === 200) {
+      for (let n = 40; n <= size; n += 20) {
+        viewport.scrollTop = viewport.scrollHeight
+        await until(() => document.querySelectorAll(articles).length === n, "page " + n)
+        await wait(300)
+      }
+      viewport.scrollTop = 0
+      await wait(1000)
+    }
+    const rows = [...document.querySelectorAll(articles)]
+    require(rows.length === size && rows[3].textContent.includes("Post 0997"), "target " + size)
+    const sets = result[size] = []
+    for (let set = 0; set < 3; set++) {
+      const samples = []
+      sets.push(samples)
+      await wait(500)
+      for (let i = 0; i < 110; i++) {
+        require(!document.hidden && rows[3].isConnected, "interrupted " + [size, set, i])
+        const trigger = rows[3].querySelector(".repost-coto")
+        const start = performance.now()
+        trigger.click()
+        await until(() => find("dialog.repost .already-posted-in li"), "posted rooms")
+        const opened = performance.now()
+        await until(() => document.activeElement === find("dialog.repost input[role=combobox]"), "focus")
+        const close = find("dialog.repost button.close")
+        const closing = performance.now()
+        close.click()
+        await until(() => !find("dialog.repost"), "repost close")
+        samples.push([opened - start, performance.now() - closing])
+        close.click()
+        await frame()
+      }
+    }
   }
-  return samples
+  return result
 }
 
 async function pinLayouts() {
