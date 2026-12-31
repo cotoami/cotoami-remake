@@ -15,7 +15,7 @@ object AppFooter {
   )(using dispatch: Into[AppMsg] => Unit): ReactNode =
     render(model.path, model.messages.lastEntry, FooterBuild.useVDom)
 
-  def render(
+  @inline def render(
       path: String,
       lastEntry: Option[SystemMessages.Entry],
       useVDom: Boolean
