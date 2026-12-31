@@ -1,0 +1,164 @@
+package cotoami.subparts
+
+import cotoami.{Into, Msg}
+import cotoami.models.*
+import cotoami.subparts.modeless.{ModelessEditCoto, ModelessSubcoto}
+import marubinotto.{react, vdom}
+import org.scalajs.dom
+
+class TimelineSliceSpec extends MountedContent {
+  import TimelineReplay.*
+
+  for (lane <- Seq("react", "host", "direct")) {
+    test(s"$lane: real repository delivery, focus, controls and content") {
+      mounted { (root, host, _) =>
+        val slice = TimelineSlice()
+        val direct = Option.when(lane == "direct")(vdom.Root(host))
+        val location = Geolocation(10, 20)
+        val a = post(1).copy(geolocation = Some(location))
+        val b = post(2)
+        val rich = post(3).copy(content = Some(
+          """<script>alert(1)</script>
+            |
+            |[bad](javascript:bad)
+            |
+            |- [x] task
+            |
+            || A | B |
+            ||---|---|
+            || a | b |
+            |
+            |~~~js
+            |const a = 1
+            |~~~""".stripMargin))
+        val posts = Vector(a, b, rich)
+        val m = model(posts)
+        val r = m.repo
+        var offered = Vector.empty[Msg]
+        val send: Into[Msg] => Unit = msg => offered :+= msg.into
+        val base = Frame(m, posts.map(_.id), send)
+        def show(f: Frame): Unit = direct match {
+          case Some(d) => d.render(slice(f))
+          case None => Sync(() => root.render(if (lane == "host") react.Bridge(slice(f)) else f.control))
+        }
+        def q(s: String) = host.querySelector(s).asInstanceOf[dom.HTMLElement]
+        def count(s: String) = host.querySelectorAll(s).length
+        def select(ids: Id[Coto]*) = show(base.copy(model = m.copy(
+          repo = r.copy(cotos = r.cotos.copy(selectedIds = ids)))))
+        try {
+          show(base)
+          assert(count(".posts > .post > article") == 3)
+          assert(q("script") == null && host.textContent.contains("<script>"))
+          assert(q("table td").textContent == "a" && q(".hljs-keyword") != null)
+          assert(q("input").asInstanceOf[dom.html.Input].checked && q("input[disabled]") != null)
+          assert(!q("[data-flip-id='3'] a").getAttribute("href").startsWith("javascript:"))
+          val first = q("article")
+          val button = q(".select-check-box")
+          button.focus()
+          show(base.copy(model = m.copy(hasOwnerPassword = true)))
+          assert(dom.document.activeElement == button)
+          button.click()
+          select(a.id)
+          assert(first.classList.contains("selected") && count(".new-ito") == 2)
+          q(".select-check-box").click()
+          assert(offered == Vector(Msg.Select(a.id), Msg.Deselect(a.id)))
+          select(a.id, b.id)
+          assert(count(".selected") == 2 && count(".new-ito") == 1)
+          select(b.id)
+          assert(!first.classList.contains("selected") && count(".new-ito") == 2)
+          select()
+          assert(count(".selected") == 0 && count(".new-ito") == 0)
+          show(base.copy(model = m.copy(repo = r.copy(nodes = r.nodes.copy(selfSettings = None)))))
+          assert(q(".edit-coto") == null)
+          show(base.copy(model = m.copy(repo = r.copy(
+            deleting = r.deleting + a.id, pinning = r.pinning + a.id),
+            geomap = m.geomap.copy(focusedLocation = Some(location)),
+            modeless = m.modeless.copy(editCoto = Some(ModelessEditCoto.Model(a)._1),
+              subcoto = Some(ModelessSubcoto.Model(a.id, Nil, None))))))
+          assert(q(".being-deleted .pin-coto:disabled") != null && q(".geolocation.focused") != null)
+          assert(q(".edit-coto:disabled") != null && q(".add-sub-coto:disabled") != null)
+          val edited = a.copy(content = Some("Revised"))
+          val updated = r.cotos.copy(map = (r.cotos.map - a.id).updated(a.id, edited))
+          show(base.copy(model = m.copy(repo = r.copy(cotos = updated))))
+          assert(first == q("article") && first.textContent.contains("Revised"))
+          q(".edit-coto").click()
+          offered.last match {
+            case Msg.ModelessEditCotoMsg(ModelessEditCoto.Msg.Open(value)) => assert(value eq edited)
+            case _ => fail("wrong edit")
+          }
+          val edge = Ito(Id("e"), a.nodeId, a.nodeId, a.id, b.id, None, None, 0, date, date)
+          val linked = r.copy(itos = r.itos.put(edge))
+          show(base.copy(model = m.copy(repo = linked)))
+          assert(q(".parent").textContent.contains("Post"))
+          show(base.copy(model = m.copy(repo = linked.copy(cotos = updated))))
+          assert(q(".parent").textContent.trim == "Revised")
+          q(".parent").click()
+          assert(offered.last == Msg.FocusCoto(a.id))
+          show(base.copy(model = m.copy(repo = linked), options = SectionTimeline.Options(false)))
+          assert(q(".parent") == null)
+          show(base.copy(model = m.copy(i18n = I18n.fromBcp47("ja"),
+            resourceDir = Some("fixture")), today = day.plusDays(1)))
+          assert(q(".select-check-box").getAttribute("data-tooltip") == "選択")
+          show(base)
+          val saved = offered
+          var latest = Vector.empty[Msg]
+          show(base.copy(send = msg => latest :+= msg.into))
+          q(".body a").click()
+          q(".select-check-box").click()
+          assert(saved == offered && latest == Vector(
+            Msg.PaneStockMsg(PaneStock.Msg.OpenBrowser("https://example.org/1")), Msg.Select(a.id)))
+        } finally {
+          direct.foreach(_.unmount())
+          slice.queue.stop()
+        }
+      }
+    }
+
+    test(s"$lane: unresolved reposts, independent disclosure and dead visits") {
+      mounted { (root, host, _) =>
+        val slice = TimelineSlice()
+        val direct = Option.when(lane == "direct")(vdom.Root(host))
+        val a = post(1).copy(summary = Some("Folded"))
+        val posts = Vector(post(2), post(3)).map(_.copy(repostOfId = Some(a.id)))
+        val unresolved = model(posts)
+        val ready = model(posts :+ a)
+        val frame = Frame(ready, posts.map(_.id), _ => ())
+        def show(f: Frame, key: String = "list"): Unit = direct match {
+          case Some(d) => d.render(slice(f))
+          case None => Sync(() => root.render(if (lane == "host") react.Bridge(slice(f)).withKey(key) else f.control))
+        }
+        def q(s: String) = host.querySelector(s).asInstanceOf[dom.HTMLElement]
+        def toggle(): Unit = Sync(() => q(".content-toggle").click())
+        try {
+          show(frame.copy(model = unresolved))
+          val first = q(".post")
+          assert(first != null && q("article") == null)
+          show(frame)
+          assert(q(".post") == first && q("strong") == null)
+          toggle()
+          slice.queue.drain()
+          assert(first.querySelector("strong") != null && host.querySelectorAll("strong").length == 1)
+          show(frame.copy(ids = frame.ids.reverse :+ a.id))
+          assert(host.querySelectorAll(".post")(1) == first && first.querySelector("strong") != null)
+          show(frame.copy(ids = Vector.empty))
+          show(frame)
+          assert(q("strong") == null && q(".post") != first)
+          toggle()
+          show(frame.copy(ids = Vector.empty))
+          show(frame)
+          slice.queue.drain()
+          show(frame)
+          assert(q("strong") == null)
+          if (lane == "host") {
+            val old = q(".post")
+            show(frame, "other")
+            assert(old != q(".post"))
+          }
+        } finally {
+          direct.foreach(_.unmount())
+          slice.queue.stop()
+        }
+      }
+    }
+  }
+}

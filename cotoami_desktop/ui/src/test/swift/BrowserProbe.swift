@@ -28,12 +28,18 @@ final class Probe: NSObject, WKNavigationDelegate {
     }
 }
 
+let timeline = CommandLine.arguments.last == "timeline"
 let app = NSApplication.shared
 let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
-let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: timeline ? 900 : 800, height: timeline ? 800 : 600),
                       styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-if CommandLine.arguments.last == "attached" {
+if timeline || CommandLine.arguments.last == "attached" {
     window.contentView = view
+    if timeline {
+        app.setActivationPolicy(.regular)
+        app.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
     window.orderFrontRegardless()
     print("WebKit", Bundle(for: WKWebView.self).infoDictionary?["CFBundleVersion"] ?? "?")
 }
@@ -41,6 +47,6 @@ let probe = Probe()
 view.navigationDelegate = probe
 let path = CommandLine.arguments.dropFirst().first ?? "target/vdom-probe/main.js"
 let script = try String(contentsOfFile: path, encoding: .utf8)
-view.loadHTMLString("<body><script>window.onerror=m=>document.body.setAttribute('result',m+' '+document.querySelector('[data-stage]')?.getAttribute('data-stage'))</script><script>\(script)\n</script>", baseURL: nil)
-DispatchQueue.main.asyncAfter(deadline: .now() + 15) { exit(2) }
+view.loadHTMLString("<body><script>window.onerror=m=>document.body.setAttribute('result',m+' '+document.querySelector('[data-stage]')?.getAttribute('data-stage'))</script><script>\(script)\n</script>", baseURL: timeline ? URL(string: "https://app.cotoami.local/") : nil)
+DispatchQueue.main.asyncAfter(deadline: .now() + (timeline ? 240 : 15)) { exit(2) }
 app.run()

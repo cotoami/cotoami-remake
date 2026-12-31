@@ -5,7 +5,7 @@ import org.scalajs.dom
 import Hooks.*
 import html.*
 
-private[react] object Bridge {
+object Bridge {
   def apply(view: vdom.VNode) = component(view)
 
   private val component = FunctionalComponent[vdom.VNode] { view =>
