@@ -1,6 +1,6 @@
 package cotoami.subparts.modals
 
-import marubinotto.react.{Fragment, ReactNode, VDomHost}
+import marubinotto.react.{ReactNode, VDomHost}
 import marubinotto.vdom.html as v
 import marubinotto.react.html._
 
@@ -26,7 +26,7 @@ object ModalNewPassword {
       dialogClasses = "new-password",
       closeButton = Some((modalType, dispatch))
     )(
-      Fragment(
+      h1()(
         Modal.spanTitleIcon("key"),
         model.title
       )
