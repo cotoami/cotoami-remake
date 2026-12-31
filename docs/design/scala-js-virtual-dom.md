@@ -940,6 +940,10 @@ prebuilt inputs. Recheck real application costs and remove whole-model
 retention before considering production reuse. Do not infer paint or
 native input behavior from frame callbacks.
 
+Before starting Step 10, follow the [9J–9N readiness plan](scala-js-virtual-dom/step9-readiness-plan.md).
+Decide whether one reversible leaf can proceed independently of the
+Timeline, editor and application root. Record blockers for each surface.
+
 ### 10. Migrate Cotoami incrementally and remove React
 
 Expand the migrated subtree from leaves toward the root, keeping [BrowserShell][shell] and the
