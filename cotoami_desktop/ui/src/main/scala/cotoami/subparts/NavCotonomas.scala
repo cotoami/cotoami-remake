@@ -2,7 +2,8 @@ package cotoami.subparts
 
 import scala.util.chaining._
 
-import marubinotto.react.ReactNode
+import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.vdom.{VNode, html as v}
 import marubinotto.react.html._
 
 import marubinotto.optionalClasses
@@ -139,7 +140,8 @@ object NavCotonomas {
     val repo = context.repo
     val recentCotonomas = context.repo.recentCotonomas
     nav(className := "cotonomas header-and-body fill")(
-      header()(
+      if (PanelBuild.navigation) VDomHost.header(heading(currentNode, nodeTools))
+      else header()(
         if (repo.cotonomas.focused.isEmpty) {
           div(className := "cotonoma home focused")(
             materialSymbol("home"),
@@ -161,7 +163,11 @@ object NavCotonomas {
         repo.nodes.focused.map(SectionNodeTools(_, nodeTools))
       ),
       section(className := "cotonomas body")(
-        ScrollArea(
+        if (PanelBuild.navigation)
+          PanelNodes.scroll(PanelNodes.Scroll(
+            lists(model, recentCotonomas), Some(() => dispatch(Msg.FetchMoreRecent))
+          ))
+        else ScrollArea(
           onScrollToBottom = Some(() => dispatch(Msg.FetchMoreRecent))
         )(
           repo.cotonomas.focused.map(sectionCurrent(_, model)),
@@ -262,4 +268,81 @@ object NavCotonomas {
         )
       }
     )
+  private def heading(node: Node, tools: SectionNodeTools.Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): VNode = {
+    val home = v.group()(PanelNodes.icon("home"), node.name)
+    v.group()(
+      if (context.repo.cotonomas.focused.isEmpty)
+        v.div(v.className := "cotonoma home focused")(home)
+      else
+        v.Tag("a")(
+          v.className := "cotonoma home",
+          v.attr("title") := s"${node.name} home",
+          v.onClick := (e => {
+            e.preventDefault()
+            dispatch(AppMsg.UnfocusCotonoma)
+          })
+        )(home),
+      context.repo.nodes.focused.map(SectionNodeTools.view(_, tools))
+    )
+  }
+
+  private def lists(model: Model, recent: Seq[Cotonoma])(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): VNode = {
+    val repo = context.repo
+    val rooms = repo.cotonomas
+    val li = v.Tag("li")
+    val ul = v.Tag("ul")
+    val h2 = v.Tag("h2")
+    def item(room: Cotonoma) = {
+      val focused = rooms.isFocusing(room.id)
+      val css = optionalClasses(Seq(
+        ("focused", focused), ("being-deleted", repo.beingDeleted(room.cotoId))
+      ))
+      li(v.key := room.id.uuid, v.className := css)(
+        if (focused) v.span(v.className := "cotonoma")(PanelNodes.label(room))
+        else PanelNodes.link(room)
+      )
+    }
+    v.group()(
+      rooms.focused.map { room =>
+        v.section(v.className := "current")(
+          h2()(context.i18n.text.NavCotonomas_current),
+          ul(v.className := (if (repo.superCotonomas.nonEmpty) "has-super-cotonomas" else ""))(
+            li(v.key := "super")(
+              ul(v.className := "super-cotonomas")(repo.superCotonomas.map(item))
+            ),
+            li(v.key := "current", v.className := "current-cotonoma cotonoma focused")(
+              PanelNodes.label(room)
+            ),
+            li(v.key := "sub")(
+              ul(v.className := "sub-cotonomas")(
+                rooms.subs.map(item),
+                Option.when(rooms.subIds.nextPageIndex.isDefined)(
+                  li(v.key := "more-button")(
+                    v.button(
+                      v.className := "more-sub-cotonomas default",
+                      v.onClick := (_ => dispatch(Msg.FetchMoreSubs))
+                    )(PanelNodes.icon("more_horiz"))
+                  )
+                ),
+                Option.when(model.loadingSubs)(
+                  li(v.key := "more-loading", v.className := "more", v.attr("aria-busy") := "true")()
+                )
+              )
+            )
+          )
+        )
+      },
+      Option.when(recent.nonEmpty)(
+        v.section(v.className := "recent")(
+          h2()(context.i18n.text.NavCotonomas_recent),
+          ul()(recent.map(item))
+        )
+      ),
+      v.div(v.className := "more", v.attr("aria-busy") := model.loadingRecent.toString)()
+    )
+  }
 }

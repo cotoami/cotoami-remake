@@ -3,6 +3,8 @@ package cotoami.subparts
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
+import marubinotto.vdom.{VNode, html as v}
+import marubinotto.react.{FunctionalComponent, VDomHost}
 import marubinotto.optionalClasses
 import marubinotto.components.{materialSymbol, materialSymbolFilled, toolButton}
 
@@ -18,20 +20,15 @@ object NavNodes {
       uiState: UiState
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val nodes = model.repo.nodes
-    nav(
-      className := optionalClasses(
-        Seq(
-          ("nodes", true),
-          ("pane", true),
-          ("folded", !uiState.paneOpened(PaneName))
-        )
-      ),
+    val folded = !uiState.paneOpened(PaneName)
+    val css = optionalClasses(Seq(("nodes pane", true), ("folded", folded)))
+    def expand(): Unit = if (folded) dispatch(AppMsg.SetPaneOpen(PaneName, true))
+    if (PanelBuild.navigation)
+      host(Props(css, () => expand(), contents(nodes)))
+    else nav(
+      className := css,
       aria - "label" := "Nodes",
-      onClick := (_ =>
-        if (!uiState.paneOpened(PaneName)) {
-          dispatch(AppMsg.SetPaneOpen(PaneName, true))
-        }
-      )
+      onClick := (_ => expand())
     )(
       paneToggle(PaneName),
       buttonSwitchBack(nodes),
@@ -153,6 +150,91 @@ object NavNodes {
       ),
       Option.when(anyUnreadPosts)(
         materialSymbolFilled("brightness_1", "unread-mark")
+      )
+    )
+  }
+  private case class Props(css: String, expand: () => Unit, view: VNode)
+
+  private lazy val host = FunctionalComponent[Props] { props =>
+    nav(
+      ref := VDomHost.useHost[org.scalajs.dom.HTMLElement](props.view),
+      className := props.css,
+      aria - "label" := "Nodes",
+      onClick := (_ => props.expand())
+    )()
+  }
+
+  private def contents(nodes: Nodes)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): VNode = {
+    import PanelNodes.{icon, image}
+    def toggle(css: String, label: String, arrow: String, open: Boolean) =
+      v.button(
+        v.className := s"$css default",
+        v.attr("title") := label,
+        v.onClick := (_ => dispatch(AppMsg.SetPaneOpen(PaneName, open)))
+      )(icon(arrow))
+
+    def focusButton(css: String, tip: String, focused: Boolean, unread: Boolean)(
+        action: => AppMsg
+    )(children: v.Child*) = {
+      val suffix = if (focused) " focused" else ""
+      v.div(v.className := s"button-$css read-trackable$suffix")(
+        v.button(
+          v.className := s"$css default focusable$suffix",
+          v.disabled := focused,
+          v.attr("data-tooltip") := tip,
+          v.attr("data-placement") := "right",
+          v.onClick := (_ => if (!focused) dispatch(action))
+        )(children*),
+        Option.when(unread)(
+          v.span(v.className := "material-symbols font-fill unread-mark")("brightness_1")
+        )
+      )
+    }
+
+    def row(node: Node, css: String, unread: Boolean) = {
+      val status = nodes.parentStatus(node.id).flatMap(ViewConnectionStatus(_).onlyIfNotConnected)
+      val tip = status.fold(node.name)(s => s"${node.name} (${s.title})")
+      v.Tag("li")(v.key := node.id.uuid, v.className := css)(
+        focusButton("node", tip, nodes.isFocusing(node.id), unread)(AppMsg.FocusNode(node.id))(
+          image(node),
+          status.map(s => v.span(v.className := s"status ${s.className}")(PartsNode.statusIcon(s)))
+        )
+      )
+    }
+
+    val back = for {
+      self <- nodes.self if nodes.isSelfRemote
+      local <- nodes.local
+    } yield v.group()(
+      v.button(
+        v.className := "node default switch-back",
+        v.attr("data-tooltip") := s"Back to ${local.name}",
+        v.attr("data-placement") := "right",
+        v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.SwitchNode(self, local))))
+      )(image(local, "local"), image(self, "self")),
+      v.div(v.className := "separator")()
+    )
+    v.group()(
+      v.div(v.className := "pane-toggle")(
+        toggle("fold", "Fold", "arrow_left", false),
+        toggle("unfold", "Unfold", "arrow_right", true)
+      ),
+      back,
+      focusButton("all", context.i18n.text.NavNodes_allNodes, nodes.focused.isEmpty,
+        nodes.anyUnreadPosts)(AppMsg.UnfocusNode)(icon("stacks")),
+      v.div(v.className := "separator")(),
+      v.button(
+        v.className := "default tool add",
+        v.attr("data-tooltip") := context.i18n.text.NavNodes_addNode,
+        v.attr("data-placement") := "right",
+        v.onMouseOver := (_.stopPropagation()),
+        v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.Incorporate())))
+      )(icon("add")),
+      v.Tag("ul")(v.className := "nodes")(
+        nodes.self.map(row(_, "self", nodes.anyUnreadPostsInSelf)),
+        nodes.parentNodes.map(n => row(n, "parent", nodes.parents.anyUnreadPostsIn(n.id)))
       )
     )
   }

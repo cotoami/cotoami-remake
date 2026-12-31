@@ -102,4 +102,38 @@ object SectionNodeTools {
       )
     )
   }
+  private[subparts] def view(node: Node, model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    val nodes = context.repo.nodes
+    val status = nodes.parentStatus(node.id)
+    val text = context.i18n.text
+    v.section(v.className := "node-tools")(
+      status.map(s => PartsNode.statusView(ViewConnectionStatus(s))),
+      v.div(v.className := "tools")(
+        status.map { s =>
+          val tip = if (s.disabled) text.SectionNodeTools_enableSync else text.SectionNodeTools_disableSync
+          v.group()(
+            v.span(
+              v.className := "sync-switch",
+              v.attr("data-tooltip") := tip,
+              v.attr("data-placement") := "bottom"
+            )(PanelNodes.switch(!s.disabled, model.togglingSync)(
+              dispatch(Msg.SetSyncDisabled(node.id, !s.disabled))
+            )),
+            v.span(v.className := "separator")()
+          )
+        },
+        PanelNodes.tool("settings", "settings", text.Node_settings)(
+          dispatch(ModelessNodeProfile.Msg.Open(node.id))
+        ),
+        nodes.self.filter(_ => !nodes.isSelfRemote && nodes.isOwnerOf(node.id)).map { self =>
+          PanelNodes.tool("switch-node", Node.SwitchIconName, text.ModalSwitchNode_title)(
+            dispatch(Modal.Msg.OpenModal(Modal.SwitchNode(self, node)))
+          )
+        }
+      )
+    )
+  }
 }

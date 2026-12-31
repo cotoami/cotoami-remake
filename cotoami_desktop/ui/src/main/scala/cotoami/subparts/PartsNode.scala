@@ -53,15 +53,23 @@ object PartsNode {
       )
     )
 
-  private lazy val statusDetails = FunctionalComponent[ViewConnectionStatus] { status =>
-    val icon = status.symbol match {
-      case Some(name) => v.span(v.className := "material-symbols")(name)
+  private[subparts] def statusIcon(status: ViewConnectionStatus) =
+    status.symbol match {
+      case Some(name) => PanelNodes.icon(name)
       case None => v.span(v.className := "busy", v.attr("aria-busy") := "true")()
     }
-    val children = v.group()(
-      v.Tag("summary")()(icon, v.span(v.className := "name")(status.title)),
+
+  private[subparts] def statusView(status: ViewConnectionStatus) =
+    v.Tag("details")(v.className := statusClasses(status))(statusContent(status))
+
+  private def statusContent(status: ViewConnectionStatus) =
+    v.group()(
+      v.Tag("summary")()(statusIcon(status), v.span(v.className := "name")(status.title)),
       status.message.map(text => v.Tag("p")(v.className := "message")(text))
     )
+
+  private lazy val statusDetails = FunctionalComponent[ViewConnectionStatus] { status =>
+    val children = statusContent(status)
     details(
       className := statusClasses(status),
       ref := VDomHost.useHost[org.scalajs.dom.HTMLElement](children)

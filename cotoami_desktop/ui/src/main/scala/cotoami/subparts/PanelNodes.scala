@@ -40,4 +40,38 @@ private[subparts] object PanelNodes {
         dispatch(Msg.FocusCotonoma(room))
       })
     )(label(room))
+
+  case class Scroll(view: VNode, fetch: Option[() => Unit] = None)
+  val scroll = FunctionalComponent[Scroll] { props =>
+    import marubinotto.components.ScrollArea
+    val content = VDomHost.useHost[dom.html.Div](props.view)
+    ScrollArea.component(ScrollArea.Props(
+      contentRef = Some(content), onScrollToBottom = props.fetch
+    )())
+  }
+
+  def tool(css: String, symbol: String, tip: String, disabled: Boolean = false)(
+      action: => Unit
+  ): VNode =
+    v.button(
+      v.className := s"default tool $css",
+      v.attr("data-tooltip") := tip,
+      v.attr("data-placement") := "bottom",
+      v.disabled := disabled,
+      v.onMouseOver := (_.stopPropagation()),
+      v.onClick := (_ => if (!disabled) action)
+    )(icon(symbol))
+
+  // The repository owns the committed value until the command succeeds.
+  def switch(checked: Boolean, disabled: Boolean)(action: => Unit): VNode =
+    v.input(
+      v.attr("type") := "checkbox",
+      v.attr("role") := "switch",
+      v.checked := checked,
+      v.disabled := disabled,
+      v.onChange := (event => {
+        event.target.asInstanceOf[dom.html.Input].checked = checked
+        if (!disabled) action
+      })
+    )
 }
