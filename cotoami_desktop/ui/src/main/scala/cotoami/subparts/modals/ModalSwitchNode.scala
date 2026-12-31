@@ -14,6 +14,9 @@ import cotoami.models.Node
 import cotoami.backend.{ErrorJson, InitialDataset}
 import cotoami.subparts.{Modal, PartsNode}
 
+import cotoami.subparts.{PanelBuild, PanelNodes}
+import marubinotto.vdom.html as v
+
 object ModalSwitchNode {
 
   /////////////////////////////////////////////////////////////////////////////
@@ -91,34 +94,67 @@ object ModalSwitchNode {
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val modalType = classOf[Modal.SwitchNode]
-    Modal.view(
+    Modal.shell(
       dialogClasses = "switch-node",
       closeButton = Some((modalType, dispatch)),
       error = model.switchingError
     )(
-      Modal.spanTitleIcon(Node.SwitchIconName),
-      context.i18n.text.ModalSwitchNode_title
+      h1()(Modal.spanTitleIcon(Node.SwitchIconName), context.i18n.text.ModalSwitchNode_title)
     )(
-      section(className := "preview")(
-        p(context.i18n.text.ModalSwitchNode_message),
-        sectionNode(model.current, "current"),
-        div(className := "arrow")(materialSymbol("arrow_downward", "arrow")),
-        sectionNode(model.switchingTo, "switching-to")
-      ),
-      div(className := "buttons")(
-        button(
-          `type` := "button",
-          className := "cancel contrast outline",
-          onClick := (_ => dispatch(Modal.Msg.CloseModal(modalType)))
-        )(context.i18n.text.Cancel),
-        button(
-          `type` := "button",
-          disabled := !model.readyToSwitch,
-          aria - "busy" := model.switching.toString(),
-          onClick := (_ => dispatch(Msg.Switch))
-        )(context.i18n.text.ModalSwitchNode_switch)
+      if (PanelBuild.dialogs) candidate(model)
+      else div(className := "dialog-body")(
+        section(className := "preview")(
+          p(context.i18n.text.ModalSwitchNode_message),
+          sectionNode(model.current, "current"),
+          div(className := "arrow")(materialSymbol("arrow_downward", "arrow")),
+          sectionNode(model.switchingTo, "switching-to")
+        ),
+        div(className := "buttons")(
+          button(
+            `type` := "button",
+            className := "cancel contrast outline",
+            onClick := (_ => dispatch(Modal.Msg.CloseModal(modalType)))
+          )(context.i18n.text.Cancel),
+          button(
+            `type` := "button",
+            disabled := !model.readyToSwitch,
+            aria - "busy" := model.switching.toString(),
+            onClick := (_ => dispatch(Msg.Switch))
+          )(context.i18n.text.ModalSwitchNode_switch)
+        )
       )
     )
+  }
+
+  private def candidate(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+    def preview(node: Node, css: String) =
+      v.section(v.className := css)(
+        PanelNodes.profile(node),
+        Option.when(context.repo.nodes.isLocal(node.id))(v.span(v.className := "is-local")("(local)"))
+      )
+    marubinotto.react.VDomHost("dialog-body", v.group()(
+      v.section(v.className := "preview")(
+        v.Tag("p")()(context.i18n.text.ModalSwitchNode_message),
+        preview(model.current, "current"),
+        v.div(v.className := "arrow")(
+          v.span(v.className := "material-symbols arrow")("arrow_downward")
+        ),
+        preview(model.switchingTo, "switching-to")
+      ),
+      v.div(v.className := "buttons")(
+        v.button(
+          v.attr("type") := "button",
+          v.className := "cancel contrast outline",
+          v.onClick := (_ => dispatch(Modal.Msg.CloseModal(classOf[Modal.SwitchNode])))
+        )(context.i18n.text.Cancel),
+        v.button(
+          v.attr("type") := "button",
+          v.disabled := !model.readyToSwitch,
+          v.attr("aria-busy") := model.switching.toString,
+          v.onClick := (_ => if (model.readyToSwitch) dispatch(Msg.Switch))
+        )(context.i18n.text.ModalSwitchNode_switch)
+      )
+    ))
   }
 
   private def sectionNode(node: Node, elementClasses: String)(using

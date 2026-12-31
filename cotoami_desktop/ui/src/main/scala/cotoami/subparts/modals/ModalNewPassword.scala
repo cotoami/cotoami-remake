@@ -6,8 +6,7 @@ import marubinotto.react.html._
 
 import cotoami.{Into, Msg => AppMsg}
 import cotoami.models.Node
-import cotoami.subparts.{Modal, PanelBuild, PartsNode}
-import cotoami.subparts.modeless.ModelessNodeProfile
+import cotoami.subparts.{Modal, PanelBuild, PanelNodes, PartsNode}
 
 object ModalNewPassword {
 
@@ -63,17 +62,7 @@ object ModalNewPassword {
     VDomHost("dialog-body", v.group()(
       model.principalNode.map { node =>
         v.section(v.className := "principal-node")(
-          v.span(
-            v.className := "node",
-            v.onClick := (_ => dispatch(ModelessNodeProfile.Msg.Open(node.id)))
-          )(
-            v.Tag("img")(
-              v.className := "node-icon",
-              v.attr("alt") := node.name,
-              v.attr("src") := node.iconUrl
-            )(),
-            v.span(v.className := "name")(node.name)
-          )
+          PanelNodes.profile(node)
         )
       },
       v.section(v.className := "password")(

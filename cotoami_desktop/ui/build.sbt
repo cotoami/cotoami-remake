@@ -74,6 +74,7 @@ Compile / sourceGenerators += Def.task {
   val file = (Compile / sourceManaged).value / "FooterBuild.scala"
   val enabled = sys.env.getOrElse("COTOAMI_VDOM_PATH", "1") == "1"
   val fullFooter = enabled && sys.env.get("COTOAMI_VDOM_FOOTER").contains("1")
+  val dialogs = enabled && sys.env.get("COTOAMI_VDOM_DIALOGS").contains("1")
   val navigation = enabled && sys.env.get("COTOAMI_VDOM_NAVIGATION").contains("1")
   val messages = enabled && sys.env.get("COTOAMI_VDOM_MESSAGES").contains("1")
   val flowHeader = enabled && sys.env.get("COTOAMI_VDOM_FLOW_HEADER").contains("1")
@@ -89,6 +90,7 @@ object FooterBuild {
 object PanelBuild {
   @inline def flowHeader: Boolean = $flowHeader
   @inline def searchHeader: Boolean = $searchHeader
+  @inline def dialogs: Boolean = $dialogs
   @inline def navigation: Boolean = $navigation
   @inline def messages: Boolean = $messages
   @inline def selection: Boolean = $selection

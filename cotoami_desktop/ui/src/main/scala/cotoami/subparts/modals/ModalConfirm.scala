@@ -8,6 +8,9 @@ import marubinotto.fui.{Browser, Cmd}
 import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.subparts.Modal
 
+import cotoami.subparts.PanelBuild
+import marubinotto.vdom.html as v
+
 object ModalConfirm {
 
   /////////////////////////////////////////////////////////////////////////////
@@ -62,7 +65,19 @@ object ModalConfirm {
       )
     )(
       section(className := "confirmation-message")(model.message),
-      div(className := "buttons")(
+      if (PanelBuild.dialogs)
+        marubinotto.react.VDomHost("buttons", v.group()(
+          v.button(
+            v.attr("type") := "button",
+            v.className := "cancel contrast outline",
+            v.onClick := (_ => dispatch(Modal.Msg.CloseModal(modalType)))
+          )(context.i18n.text.Cancel),
+          v.button(
+            v.attr("type") := "button",
+            v.onClick := (_ => dispatch(Msg.Confirm))
+          )(context.i18n.text.OK)
+        ))
+      else div(className := "buttons")(
         button(
           `type` := "button",
           className := "cancel contrast outline",

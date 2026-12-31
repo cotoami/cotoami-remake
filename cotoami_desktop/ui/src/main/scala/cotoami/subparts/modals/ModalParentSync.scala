@@ -13,6 +13,9 @@ import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.{Id, Node, ParentSync}
 import cotoami.subparts.{Modal, PartsNode}
 
+import cotoami.subparts.{PanelBuild, PanelNodes}
+import marubinotto.vdom.html as v
+
 object ModalParentSync {
 
   /////////////////////////////////////////////////////////////////////////////
@@ -54,19 +57,66 @@ object ModalParentSync {
       @unused _model: Model,
       parentSync: ParentSync
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    Modal.view(
-      dialogClasses = "parent-sync"
+    Modal.shell[Modal.ParentSync]("parent-sync", None)(
+      h1()(Modal.spanTitleIcon("sync"), "Syncing with Remote Nodes")
     )(
-      Modal.spanTitleIcon("sync"),
-      "Syncing with Remote Nodes"
-    )(
-      Option.when(!parentSync.syncing.isEmpty) {
-        sectionSyncing(parentSync)
-      },
-      Option.when(!parentSync.synced.isEmpty) {
-        sectionSynced(parentSync)
-      }
+      if (PanelBuild.dialogs) candidate(parentSync)
+      else div(className := "dialog-body")(
+        Option.when(parentSync.syncing.nonEmpty)(sectionSyncing(parentSync)),
+        Option.when(parentSync.synced.nonEmpty)(sectionSynced(parentSync))
+      )
     )
+
+  private def candidate(sync: ParentSync)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+    def node(id: Id[Node]) = context.repo.nodes.get(id).map(PanelNodes.profile).getOrElse(
+      v.span(v.className := "node not-found")(s"Node not found: $id")
+    )
+    val busy = sync.syncing.nonEmpty
+    marubinotto.react.VDomHost("dialog-body", v.group()(
+      Option.when(busy)(
+        v.section(v.className := "syncing")(
+          v.Tag("h2")()("Syncing"),
+          v.Tag("ul")()(sync.syncing.map { item =>
+            val current = item.progress.toString
+            val total = item.total.toString
+            v.Tag("li")(v.key := item.nodeId.uuid)(
+              v.section(v.className := "parent-node")(
+                node(item.nodeId), v.span(v.className := "progress")(s"$current/$total")
+              ),
+              v.div(v.className := "progress-bar")(
+                v.Tag("progress")(v.attr("value") := current, v.attr("max") := total)()
+              )
+            )
+          })
+        )
+      ),
+      Option.when(sync.synced.nonEmpty)(
+        v.section(v.className := "synced")(
+          v.Tag("h2")()("Synced"),
+          v.Tag("ul")()(sync.synced.map { done =>
+            v.Tag("li")(v.key := done.nodeId.uuid)(
+              v.section(v.className := "parent-node")(
+                node(done.nodeId),
+                done.range.map { case (start, end) =>
+                  v.span(v.className := "result")(
+                    v.span(v.className := "range")(s"$start to $end"),
+                    v.span(v.className := "changes")(s"(${end - start + 1} changes)")
+                  )
+                },
+                done.error.map(error => v.span(v.className := "error")(error))
+              )
+            )
+          }),
+          v.div(v.className := "buttons")(
+            v.button(
+              v.attr("type") := "button", v.disabled := busy,
+              v.onClick := (_ => if (!busy) dispatch(Msg.Close))
+            )("OK")
+          )
+        )
+      )
+    ))
+  }
 
   private def sectionSyncing(
       parentSync: ParentSync
