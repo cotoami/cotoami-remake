@@ -770,3 +770,37 @@ async function footerMessages() {
   }
   return { visits: 2 }
 }
+
+// No edits or draft publication. These endpoints measure DOM availability only.
+async function repostVisits() {
+  const samples = []
+  for (let i = 0; i < 10; i++) {
+    const start = performance.now()
+    find(articles + " .repost-coto").click()
+    await until(() => find("dialog.repost .already-posted-in li"), "posted rooms")
+    const opened = performance.now()
+    const close = find("dialog.repost button.close")
+    close.click()
+    await until(() => !find("dialog.repost"), "repost close")
+    samples.push([opened - start, performance.now() - opened])
+    close.click()
+    await frame()
+  }
+  return samples
+}
+
+async function pinLayouts() {
+  const selector = ".pins .layout-switch"
+  const group = find(selector)
+  require(group, "layout switch")
+  const names = ["columns", "masonry", "document"]
+  for (const name of names) {
+    const button = group.querySelector(".layout-" + name)
+    button.click()
+    await until(() => button.disabled && button.classList.contains("selected") &&
+      find("#pins-body." + name + "-layout"), name)
+    require(find(selector) === group && group.querySelectorAll(":disabled").length === 1,
+      "layout identity")
+  }
+  return names
+}
