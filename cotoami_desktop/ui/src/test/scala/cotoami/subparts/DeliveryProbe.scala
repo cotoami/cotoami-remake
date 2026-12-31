@@ -51,6 +51,7 @@ object DeliveryProbe {
       case _ => SectionFlowInput.Msg.CotoFormMsg(EditorCoto.CotoForm.Msg.ContentInput(id)).into
     }
     val slice = TimelineSlice(lane)
+    val destination: cotoami.Into[Msg] => Unit = _ => ()
     var last = initial
     def mount[V](renderer: Renderer[V], draw: Frame => V) = {
       val measured: Renderer[V] = el => renderer(el).map { render =>
@@ -61,7 +62,7 @@ object DeliveryProbe {
           _ => (initial,cmd),
           (s,_) => {
             mark("view")
-            val result = draw(Frame(s,s.timeline.cotoIds.order.toVector,_ => ()))
+            val result = draw(Frame(s,s.timeline.cotoIds.order.toVector,destination))
             mark("built")
             result
           },
