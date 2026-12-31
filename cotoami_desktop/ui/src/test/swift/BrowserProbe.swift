@@ -16,6 +16,27 @@ final class Probe: NSObject, WKNavigationDelegate {
                 print(error?.localizedDescription ?? "Probe failed")
                 exit(1)
             }
+            if value == "readonly-ready" && footer {
+                for type in [NSEvent.EventType.keyDown, .keyUp] {
+                    let event = NSEvent.keyEvent(with: type, location: .zero,
+                        modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                        charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
+                    window.sendEvent(event)
+                }
+                window.setContentSize(NSSize(width: 640, height: 480))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    view.evaluateJavaScript("finishReadOnlyDialog(); true") { ok, error in
+                        guard ok as? Bool == true else {
+                            print((error as NSError?)?.userInfo ?? [:])
+                            exit(1)
+                        }
+                        print("Read-only dialog entry, selection, Escape, resize, outside, three closes")
+                        exit(0)
+                    }
+                }
+                return
+            }
             if value == "footer-keys" && footer {
                 self.checkKeys(view, 0)
                 return

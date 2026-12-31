@@ -1,8 +1,10 @@
 #!/bin/sh
-# Run from Desktop UI on macOS. Only this test link includes FooterProbe.
+# Run from Desktop UI on macOS. Pass dialog to run the read-only modal fixture.
 set -eu
-sbt 'set Compile / sources += (Test / scalaSource).value / "marubinotto/react/FooterProbe.scala"' \
-  'set Compile / mainClass := Some("marubinotto.react.FooterProbe")' \
+entry=FooterProbe
+if [ "${1:-}" = dialog ]; then entry=ReadOnlyDialogProbe; fi
+sbt 'set Compile / sources += (Test / scalaSource).value / "marubinotto/react/'"${entry}"'.scala"' \
+  'set Compile / mainClass := Some("marubinotto.react.'"${entry}"'")' \
   'set Compile / fullLinkJS / scalaJSLinkerOutputDirectory := target.value / "footer-probe"' fullLinkJS
 node_modules/.bin/sass --quiet --no-source-map assets/css/style.scss target/footer.css
 cat >target/footer-entry.js <<'JS'
