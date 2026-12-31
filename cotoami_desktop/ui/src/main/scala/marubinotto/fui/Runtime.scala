@@ -32,7 +32,7 @@ private final class Inbox[A](
   val enqueue: Local.Work => Unit = work => submit(Right(work))
 }
 
-class RuntimeOf[Model, Msg, View] private[fui] (
+final class RuntimeOf[Model, Msg, View] private (
     render: View => Unit,
     val program: ProgramOf[Model, Msg, View],
     inbox: Inbox[Msg],
@@ -69,7 +69,7 @@ class RuntimeOf[Model, Msg, View] private[fui] (
       )).handleErrorWith(_ => IO.unit)
     }
 
-  private[fui] def messageLoop: IO[Unit] =
+  private def messageLoop: IO[Unit] =
     processNextMessage.foreverM.void.handleErrorWith { error =>
       IO.uncancelable(_ => stopAccepting *> failure.complete(error).void)
     }
@@ -78,15 +78,17 @@ class RuntimeOf[Model, Msg, View] private[fui] (
 
   private def offer(msg: Msg): IO[Unit] = inbox.offer(Left(msg))
 
-  private[fui] def apply(change: (Model, Cmd[Msg])): IO[Unit] = {
+  private def commit(change: (Model, Cmd[Msg])): IO[Unit] = IO.defer {
     val (model, cmd) = change
-    IO {
+    if (!active) IO.unit
+    else {
       state = model
       render(program.view(model, inbox.dispatch))
-    } *> run(cmd) *> updateSubs(model)
+      run(cmd) *> updateSubs(model)
+    }
   }
 
-  private[fui] def run(cmd: Cmd[Msg]): IO[Unit] = IO.defer {
+  private def run(cmd: Cmd[Msg]): IO[Unit] = IO.defer {
     if (!active) IO.unit
     else
       cmd match {
@@ -160,28 +162,30 @@ class RuntimeOf[Model, Msg, View] private[fui] (
       IO.defer {
         if (!active) IO.unit
         else item match {
-          case Right(work) => IO(work.run())
+          case Right(work) =>
+            work.run()
+            IO.unit
           case Left(msg) =>
             val change = program.update(msg, state)
             if (program.skipUnchanged &&
                 (change._1.asInstanceOf[AnyRef] eq state.asInstanceOf[AnyRef]) &&
                 change._2 == Cmd.none)
               updateSubs(state)
-            else apply(change)
+            else commit(change)
         }
       } *> IO.cede
     }
 
-  private[fui] def stopAccepting: IO[Unit] = IO(inbox.close())
+  private def stopAccepting: IO[Unit] = IO(inbox.close())
 
-  private[fui] def clearTimers: IO[Unit] =
+  private def clearTimers: IO[Unit] =
     debounceLock.lock.surround(IO {
       val pending = debounceTimers.values.toList
       debounceTimers.clear()
       pending
     }).flatMap(_.traverse_(_._2.cancel))
 
-  private[fui] def urlListener: Resource[IO, Unit] = program.onUrlChange match {
+  private def urlListener: Resource[IO, Unit] = program.onUrlChange match {
     case None => Resource.unit[IO]
     case Some(_) =>
       Resource.make(IO {
@@ -201,8 +205,10 @@ object Runtime {
       program: Program[Model, Msg],
       onError: RuntimeError => IO[Unit] = RuntimeError.log
   ): Resource[IO, Runtime[Model, Msg]] =
-    acquire(container, Renderer.react, _ => program, onError)
+    RuntimeOf.acquire(container, Renderer.react, _ => program, onError)
+}
 
+object RuntimeOf {
   private[fui] def acquire[Model, Msg, View](
       container: Element,
       renderer: Renderer[View],
@@ -241,7 +247,7 @@ object Runtime {
       _ <- Resource.onFinalize(runtime.clearTimers)
       _ <- runtime.urlListener
       _ <- Resource.onFinalize(runtime.stopAccepting)
-      _ <- Resource.eval(runtime.apply((init._1, Cmd.none)))
+      _ <- Resource.eval(runtime.commit((init._1, Cmd.none)))
       _ <- Resource.eval(IO.uncancelable { _ =>
         runtime.messageLoop.start.flatMap(fiber => loop.set(Some(fiber)))
       })

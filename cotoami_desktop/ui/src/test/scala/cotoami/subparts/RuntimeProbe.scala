@@ -1,7 +1,6 @@
 package cotoami.subparts
 
 import cats.effect.IO
-import org.scalajs.macrotaskexecutor.MacrotaskExecutor.Implicits.{global as execution}
 import cats.effect.unsafe.implicits.global
 import marubinotto.fui.*
 import marubinotto.vdom.*
@@ -11,6 +10,8 @@ import scala.scalajs.js.JSConverters.*
 import TimelineReplay.*
 
 object RuntimeProbe {
+  private given scala.concurrent.ExecutionContext =
+    org.scalajs.macrotaskexecutor.MacrotaskExecutor
   private def mark(stage: String): Unit = js.Dynamic.global.runtimeMark(stage)
 
   def main(args: Array[String]): Unit = {
@@ -49,7 +50,7 @@ object RuntimeProbe {
         close = (() => (release *> IO {
           slice.reset()
           slice.queue.stop()
-          require(slice.markdown.viewer.live == 0)
+          require(slice.markdown.viewer.live == 0 && messages.isEmpty)
         }).unsafeToFuture().toJSPromise): js.Function0[js.Promise[Unit]]
       )
     if (lane.startsWith("direct")) IO {

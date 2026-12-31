@@ -81,7 +81,7 @@ object Browser {
       renderer: Renderer[V],
       onError: RuntimeError => IO[Unit] = RuntimeError.log
   )(create: (Local.Work => Unit) => ProgramOf[M, A, V]): Resource[IO, RuntimeOf[M, A, V]] =
-    Runtime.acquire(container, renderer, create, onError).flatMap { runtime =>
+    RuntimeOf.acquire(container, renderer, create, onError).flatMap { runtime =>
       Resource.make(IO {
         val listener: URL => Unit = runtime.onPushUrl
         listenersOnPushUrl = listener :: listenersOnPushUrl

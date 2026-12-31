@@ -895,4 +895,373 @@ class RuntimeSpec extends AsyncFunSuite {
     }.timeout(3.seconds).unsafeToFuture()
   }
 
+
+  import marubinotto.vdom.{Controller, Local, Memo, VNode, html}
+
+  test("recording root serializes mount, immediate stream and initial effect") {
+    environment.use { _ =>
+      val events = scala.collection.mutable.ArrayBuffer.empty[String]
+      val host = dom.document.getElementById("app")
+      val recorder: Renderer[String] = _ => Resource.make(IO {
+        events += "acquire"
+        (s: String) => { events += s"render$s"; () }
+      })(_ => IO { events += "release"; () })
+      for {
+        done <- Deferred[IO, Unit]
+        program = ViewProgram[Int, String, String](
+          _ => { events += "init"; (0, IO { events += "effect"; "cmd" }.toCmd) },
+          (n, send) => {
+            events += s"view$n"
+            if (n == 0) send("mount")
+            n.toString
+          },
+          (msg, n) => {
+            events += msg
+            (n + 1, if (n == 2) Cmd.exec(done.complete(())) else Cmd.none)
+          },
+          n => {
+            events += s"sub$n"
+            Sub.Impl("start", fs2.Stream.emit("stream"))
+          }
+        )
+        _ <- Browser.mountWith(host, recorder)(_ => program).use { _ =>
+          Browser.mountWith(host, recorder)(_ => program).use(_ => IO.unit).attempt
+            .flatMap(result => IO(assert(result.isLeft))) *> done.get
+        }
+      } yield {
+        assert(events.take(5).toList == List("acquire","init","view0","render0","sub0"))
+        assert(events.indexOf("effect") < events.indexOf("cmd"))
+        assert(events.filter(Set("mount","cmd","stream")).sorted.toList == List("cmd","mount","stream"))
+        assert(events.filterNot(Set("effect","mount","cmd","stream")).drop(5).toList ==
+          List("view1","render1","sub1","view2","render2","sub2","view3","render3","sub3","release"))
+      }
+    }.timeout(3.seconds).unsafeToFuture()
+  }
+
+  test("layout effects observe React commit independently of render return") {
+    environment.use { _ =>
+      val host = dom.document.getElementById("app")
+      val trace = scala.collection.mutable.ArrayBuffer.empty[String]
+      for {
+        done <- Deferred[IO, Unit]
+        marker = marubinotto.react.FunctionalComponent[Int] { n =>
+          marubinotto.react.Hooks.useLayoutEffect(() => {
+            trace += host.textContent
+            done.complete(()).unsafeRunAndForget()
+          })
+          div(n.toString)
+        }
+        program = Program[Int, Unit](_ => (7, Cmd.none), (n, _) => marker(n),
+          (_, n) => (n, Cmd.none), _ => { trace += "returned"; Sub.Empty })
+        _ <- Browser.mount(host, program).use(_ => done.get)
+      } yield assert(trace.toList == List("returned", "7"))
+    }.timeout(3.seconds).unsafeToFuture()
+  }
+
+  test("controller and handler offers preserve app/local FIFO and current scoped parts") {
+    environment.use { _ =>
+      val host = dom.document.getElementById("app")
+      val trace = scala.collection.mutable.ArrayBuffer.empty[String]
+      val part = Controller.Part.div()
+      val local = Local.Kind[Int]()
+      var submit: Local.Submit[Int] = _ => ()
+      val controller = Controller.Kind[Int, Int] { (el, parts, send) =>
+        new Controller.Instance[Int] {
+          def record(): Unit = {
+            require(host.contains(el))
+            trace += parts(part).get.textContent
+          }
+          def mount(n: Int): Unit = { record(); send(1) }
+          def update(n: Int): Unit = {
+            record()
+            if (n == 1) send(2)
+          }
+          def dispose(): Unit = { trace += "dispose"; send(99) }
+        }
+      }
+      for {
+        ready <- Deferred[IO, Unit]
+        done <- Deferred[IO, Unit]
+        _ <- Browser.mountWith(host, Renderer.vdom) { enqueue =>
+          ViewProgram[Int, Int, VNode](
+            _ => (0, Cmd.none),
+            (n, send) => {
+              trace += s"v$n"
+              html.button(controller.bind(n)(send), html.onClick := { _ =>
+                submit(_ + 1); send(3); submit(_ + 1); submit(identity); send(4)
+              })(local(0, enqueue) { (s, next) =>
+                submit = next
+                html.div(part.bind)(s"$n/$s")
+              })
+            },
+            (msg, _) => (msg, msg match {
+              case 2 => Cmd.exec(ready.complete(()))
+              case 4 => Cmd.exec(done.complete(()))
+              case _ => Cmd.none
+            }),
+            n => { trace += s"s$n"; Sub.Empty }
+          )
+        }.use { _ =>
+          ready.get *> IO(host.querySelector("button").asInstanceOf[dom.html.Button].click()) *>
+            done.get *> IO(assert(host.textContent == "4/2"))
+        }
+        _ <- IO(submit(_ + 10))
+      } yield {
+        assert(host.childNodes.length == 0)
+        assert(trace.toList == List("v0","0/0","s0","v1","1/0","s1","v2","2/0","s2",
+          "2/1","v3","3/1","s3","3/2","v4","4/2","s4","dispose"))
+      }
+    }.timeout(3.seconds).unsafeToFuture()
+  }
+
+  test("moves, skipped parents, removal and reopen isolate retained submitters across roots") {
+    environment.use { _ =>
+      val host = dom.document.getElementById("app")
+      val other = dom.document.createElement("aside")
+      dom.document.body.appendChild(other)
+      val kind = Local.Kind[Int]()
+      val sends = scala.collection.mutable.Map.empty[(dom.Element,String),Local.Submit[Int]]
+      def mount(el: dom.Element, complete: IO[Unit]) =
+        Browser.mountWith(el, Renderer.vdom) { enqueue =>
+          val memo = Memo.Kind[String](_ == _) { id =>
+            kind(0, enqueue) { (n, send) =>
+              sends((el,id)) = send
+              html.span()(s"$id$n")
+            }
+          }
+          ViewProgram[String, String, VNode](
+            _ => ("ab", Cmd.none),
+            (order, _) => html.div()(order.toList.map { c =>
+              memo(c.toString, Some(c.toString))
+            }),
+            (msg, order) => if (msg == "!") (order, Cmd.exec(complete)) else (msg, Cmd.none)
+          )
+        }
+      for {
+        moved <- Deferred[IO, Unit]
+        reopened <- Deferred[IO, Unit]
+        alive <- Deferred[IO, Unit]
+        _ <- mount(other, alive.complete(()).void).use { second =>
+          mount(host, moved.complete(()).flatMap(first =>
+            if (first) IO.unit else reopened.complete(()).void)).use { first =>
+            val old = sends(host -> "a")
+            val span = host.querySelector("span")
+            IO {
+              first.dispatch("ba"); old(_ + 1); first.dispatch("!")
+            } *> moved.get *> IO {
+              assert(host.textContent == "b0a1")
+              assert(host.querySelectorAll("span")(1) eq span)
+              first.dispatch("b"); first.dispatch("ab"); old(_ + 9); first.dispatch("!")
+            } *> reopened.get *> IO {
+              assert(host.textContent == "a0b0")
+              assert(!(host.querySelector("span") eq span))
+            }
+          } *> IO {
+            sends(host -> "a")(_ + 1)
+            sends(other -> "b")(_ + 2)
+            second.dispatch("!")
+          } *> alive.get *> IO(assert(other.textContent == "a0b2"))
+        }
+      } yield assert(host.textContent == "" && other.textContent == "")
+    }.timeout(3.seconds).unsafeToFuture()
+  }
+
+  for (phase <- List("acquire","init","view","render","mount","update","patch",
+      "local","subscriptions","dispose","release")) {
+    test(s"VDOM failure at $phase closes the correct scope without retry") {
+      environment.use { _ =>
+        val host = dom.document.getElementById("app")
+        val error = new Exception(phase)
+        var acquired = 0
+        var released = 0
+        var disposed = 0
+        var updates = 0
+        var reports = List.empty[RuntimeError]
+        def fail(at: String): Unit = if (phase == at) throw error
+        val renderer: Renderer[VNode] = el =>
+          Resource.make(IO { fail("acquire"); acquired += 1 })(_ =>
+            IO { released += 1; fail("release") }
+          ).flatMap(_ => Renderer.vdom(el)).map { render =>
+            node => { fail("render"); render(node) }
+          }
+        var retained: Local.Submit[Int] = _ => ()
+        val kind = Local.Kind[Int]()
+        val controller = Controller.Kind[Int,Unit] { (_, _, send) =>
+          new Controller.Instance[Int] {
+            def mount(n: Int): Unit = {
+              fail("mount")
+              if (phase == "local") retained(_ => throw error) else send(())
+            }
+            def update(n: Int): Unit = fail("patch")
+            def dispose(): Unit = { disposed += 1; fail("dispose") }
+          }
+        }
+        def program(enqueue: Local.Work => Unit) = ViewProgram[Int,Unit,VNode](
+          _ => { fail("init"); (0, Cmd.none) },
+          (n, send) => {
+            fail("view")
+            html.div(controller.bind(n)(send))(kind(0,enqueue) { (x, submit) =>
+              retained = submit
+              html.span()(x)
+            })
+          },
+          (_, n) => { updates += 1; fail("update"); (n+1,Cmd.none) },
+          n => { if (n > 0) fail("subscriptions"); Sub.Empty }
+        )
+        val fatal = Set("local","update","patch","subscriptions")(phase)
+        val run = if (fatal) Browser.runWith(host,renderer,e => IO { reports ::= e })(program)
+          else Browser.mountWith(host,renderer)(program).use(_ => IO.unit)
+        for {
+          result <- run.attempt
+          _ <- IO {
+            assert(result == Left(error))
+            assert(acquired == released)
+            assert(released == (if (phase == "acquire") 0 else 1))
+            assert(reports == (if (fatal) List(RuntimeError.UpdateLoop(error)) else Nil))
+            assert(updates <= 1)
+            if (fatal || phase == "mount" || phase == "dispose") assert(disposed == 1)
+            retained(_ => sys.error("stale"))
+          }
+          _ <- Browser.mountWith(host,Renderer.vdom)(_ =>
+            ViewProgram[Int,Unit,VNode](_ => (0,Cmd.none), (_,_) => html.div()("ok"),
+              (_,n) => (n,Cmd.none))
+          ).use(_ => IO(assert(host.textContent == "ok")))
+        } yield assert(host.childNodes.length == 0)
+      }.timeout(3.seconds).unsafeToFuture()
+    }
+  }
+
+  test("closing the scope gates callback work and waits for producers before unmount") {
+    environment.use { _ =>
+      val host = dom.document.getElementById("app")
+      val trace = scala.collection.mutable.ArrayBuffer.empty[String]
+      var send: Int => Unit = _ => ()
+      var submit: Local.Submit[Int] = _ => ()
+      val kind = Local.Kind[Int]()
+      val renderer: Renderer[VNode] = el =>
+        Resource.onFinalize(IO { trace += "closed"; () }).flatMap(_ => Renderer.vdom(el))
+      for {
+        started <- Deferred[IO, Unit]
+        streaming <- Deferred[IO, Unit]
+        closing <- Deferred[IO, Unit]
+        finish <- Deferred[IO, Unit]
+        allocated <- Browser.mountWith(host,renderer) { enqueue =>
+          ViewProgram[Int,Int,VNode](
+            _ => (0, Cmd.Batch(
+              Cmd.exec((started.complete(()) *> IO.never[Unit]).onCancel(
+                closing.complete(()) *> finish.get *> IO { trace += "command"; () })),
+              Cmd.One.pure(9).debounce("timer",1.hour))),
+            (_, dispatch) => {
+              send = dispatch
+              kind(0, enqueue) { (n, next) =>
+                submit = next
+                html.span()(n)
+              }
+            },
+            (msg,n) => { trace += s"update$msg"; (n,Cmd.none) },
+            _ => Sub.Impl("active",fs2.Stream.eval(streaming.complete(())) >>
+              fs2.Stream.never[IO].onFinalize(IO { trace += "stream"; () }))
+          )
+        }.allocated
+        _ <- started.get *> streaming.get
+        fiber <- allocated._2.start
+        _ <- closing.get
+        _ <- IO {
+          send(1)
+          submit(n => { trace += "local"; n+1 })
+          assert(host.textContent == "0")
+        }
+        _ <- finish.complete(()) *> fiber.joinWithNever
+        _ <- IO { send(2); submit(_ + 1) }
+      } yield {
+        assert(trace.last == "closed")
+        assert(trace.sorted.toList == List("closed","command","stream"))
+        assert(host.childNodes.length == 0)
+      }
+    }.timeout(3.seconds).unsafeToFuture()
+  }
+
+  test("FIFO starts at admission and delayed dispatcher submissions recheck closure") {
+    import cats.effect.std.{Dispatcher, Queue}
+    Dispatcher.sequential[IO].use { dispatcher =>
+      for {
+        queue <- Queue.unbounded[IO, Either[Int,Local.Work]]
+        inbox = new Inbox[Int](Some((dispatcher, queue)))
+        gate <- Deferred[IO, Unit]
+        drained <- Deferred[IO, Unit]
+        _ <- IO {
+          dispatcher.unsafeRunAndForget(gate.get)
+          inbox.dispatch(1)
+        }
+        _ <- inbox.offer(Left(2))
+        first <- queue.take
+        _ <- gate.complete(())
+        second <- queue.take
+        delay <- Deferred[IO, Unit]
+        _ <- IO {
+          dispatcher.unsafeRunAndForget(delay.get)
+          inbox.dispatch(3)
+          dispatcher.unsafeRunAndForget(drained.complete(()).void)
+          inbox.close()
+        }
+        _ <- delay.complete(()) *> drained.get
+        late <- queue.tryTake
+      } yield {
+        assert(first == Left(2) && second == Left(1))
+        assert(late.isEmpty)
+      }
+    }.timeout(3.seconds).unsafeToFuture()
+  }
+
+  test("shutdown drops queued application and local work behind subscription cleanup") {
+    environment.use { env =>
+      val host = dom.document.getElementById("app")
+      val kind = Local.Kind[Int]()
+      var submit: Local.Submit[Int] = _ => ()
+      val trace = scala.collection.mutable.ArrayBuffer.empty[String]
+      for {
+        active <- Deferred[IO, Unit]
+        removing <- Deferred[IO, Unit]
+        finish <- Deferred[IO, Unit]
+        closing <- Deferred[IO, Unit]
+        mounted <- Browser.mountWith(host,Renderer.vdom) { enqueue =>
+          ViewProgram[Int,Int,VNode](
+            _ => (0, Cmd.none),
+            (n, _) => kind(0,enqueue) { (x,next) =>
+              submit = next
+              html.span()(s"$n/$x")
+            },
+            (msg,_) => { trace += s"app$msg"; (msg,Cmd.none) },
+            n => if (n != 0) Sub.Empty else Sub.Impl("block",
+              fs2.Stream.bracket(active.complete(()))(_ =>
+                removing.complete(()) *> finish.get).flatMap(_ => fs2.Stream.never[IO])),
+            onUrlChange = Some(_ => 3)
+          )
+        }.allocated
+        (runtime,release) = mounted
+        _ <- active.get *> IO {
+          runtime.dispatch(1)
+          submit(n => { trace += "local"; n+1 })
+          runtime.dispatch(2)
+        }
+        _ <- removing.get
+        _ <- IO(assert(host.textContent == "1/0"))
+        // popstate removal follows admission closure and precedes loop cancellation.
+        original <- IO(env._1.window.removeEventListener)
+        _ <- IO {
+          env._1.window.removeEventListener = ((name: String, listener: js.Any) => {
+            original.call(env._1.window,name,listener)
+            if (name == "popstate") closing.complete(()).unsafeRunAndForget()
+          }): js.Function2[String,js.Any,Unit]
+        }
+        fiber <- release.guarantee(IO {
+          env._1.window.removeEventListener = original
+        }).start
+        _ <- closing.get *> finish.complete(()) *> fiber.joinWithNever
+      } yield {
+        assert(trace.toList == List("app1"))
+        assert(host.textContent == "")
+      }
+    }.timeout(3.seconds).unsafeToFuture()
+  }
 }
