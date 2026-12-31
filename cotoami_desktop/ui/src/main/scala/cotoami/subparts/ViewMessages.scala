@@ -7,6 +7,7 @@ import marubinotto.react.ReactNode
 import marubinotto.react.Hooks._
 import marubinotto.react.html._
 
+import marubinotto.vdom.html as v
 import marubinotto.fui.Cmd
 import marubinotto.components.{materialSymbol, ScrollArea}
 
@@ -67,7 +68,43 @@ object ViewMessages {
     )
 
     def apply(entries: Seq[SystemMessages.Entry]) =
-      component(Props(entries))
+      if (PanelBuild.messages) candidate(Props(entries))
+      else component(Props(entries))
+
+    // Multiple notifications can share a millisecond. Keep distinct timestamps
+    // stable when the bounded queue drops its oldest entry.
+    private def keyed(entries: Seq[SystemMessages.Entry]) = {
+      val counts = scala.collection.mutable.Map.empty[String, Int]
+      entries.map { entry =>
+        val time = entry.timestamp.getTime().toString
+        val index = counts.getOrElse(time, 0)
+        counts(time) = index + 1
+        (s"$time-$index", entry)
+      }
+    }
+
+    private lazy val candidate = FunctionalComponent[Props] { props =>
+      val rows = keyed(props.entries).map { (id, entry) =>
+        v.section(v.key := id, v.className := s"entry ${entry.category.name}")(
+          v.section(v.className := "category")(
+            v.span(v.className := "material-symbols")(entry.category.icon)
+          ),
+          v.div(v.className := "content")(
+            v.section(v.className := "message")(entry.message),
+            v.section(v.className := "details")(entry.details.getOrElse(""))
+          )
+        )
+      }
+      val content = VDomHost.useHost[html.Div](
+        v.group()(rows, v.div(v.key := "bottom")())
+      )
+      useEffect(() => {
+        content.value.foreach(_.lastElementChild.scrollIntoView(false))
+      })
+      section(className := "entries")(
+        ScrollArea.component(ScrollArea.Props(contentRef = Some(content))())
+      )
+    }
 
     val component = FunctionalComponent[Props] { props =>
       val bottomRef = useDomRef[html.Div]()
@@ -79,10 +116,10 @@ object ViewMessages {
       section(className := "entries")(
         ScrollArea()(
           (
-            props.entries.map(entry =>
+            keyed(props.entries).map((id, entry) =>
               section(
                 className := s"entry ${entry.category.name}",
-                key := entry.timestamp.getTime().toString()
+                key := id
               )(
                 section(className := "category")(
                   materialSymbol(entry.category.icon)

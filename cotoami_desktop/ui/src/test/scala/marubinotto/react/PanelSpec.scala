@@ -30,7 +30,9 @@ class PanelSpec extends ReactMount {
         .asInstanceOf[dom.HTMLButtonElement]
       def viewport = host.querySelector(".entries > .scroll-area > .scroll-viewport")
       val empty = SystemMessages(maxSize = 2)
-      val messages = empty.info("<first>").error("失敗", Some("<img>"))
+      val time = new js.Date(1)
+      val messages = empty.add(SystemMessages.Entry(SystemMessages.Info, "<first>", None, time))
+        .add(SystemMessages.Entry(SystemMessages.Error, "失敗", Some("<img>"), time))
       try {
         show(false, empty, 0)
         assert(close == null && scrolls == 0)
@@ -42,12 +44,15 @@ class PanelSpec extends ReactMount {
         assert((viewport eq area) && (dom.document.activeElement eq first))
         assert(host.querySelector(".error .details").textContent == "<img>")
         assert(host.querySelector("img") == null && scrolls == 2)
+        show(true, messages.info("last"), 2)
+        assert(host.querySelectorAll(".entry").length == 2)
+        assert(host.querySelector(".entry .message").textContent == "失敗")
         first.click()
         show(false, messages, 3)
         first.click()
         assert(close == null && visits == Vector(2))
         show(true, messages, 4)
-        assert((close ne first) && (viewport ne area) && scrolls == 3)
+        assert((close ne first) && (viewport ne area) && scrolls == 4)
         close.click()
         assert(visits == Vector(2, 4))
       } finally {
