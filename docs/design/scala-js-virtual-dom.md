@@ -667,9 +667,9 @@ entries, selection, permissions and language. Preserve references where
 possible, or compare individual fields when constructing a fresh input
 record. Use stable view identifiers and dispatch functions. A fresh closure
 can defeat reuse, and a cached callback that captured an old model can act
-on stale state. Include child state
-and instance identity in the inputs. A child message
-must invalidate every enclosing boundary whose output it changes.
+on stale state. A local transition can update a mounted child independently
+of its parent. Preserve its current state across an equal parent render.
+If the parent also displays that state, lift it into explicit shared inputs.
 
 ## Implementation sequence
 
@@ -725,7 +725,7 @@ Add `marubinotto.vdom` alongside `marubinotto.fui` under
 `cotoami_desktop/ui/src/main/scala`, with matching tests under
 `cotoami_desktop/ui/src/test/scala`. Keep Cotoami fixtures and React
 compatibility adapters separate from the renderer. Start with eager views.
-Keep production `Program` and `Runtime` unchanged through step 7.
+Keep production `Program` and `Runtime` unchanged through step 8.
 
 1. Define immutable empty, text, element and group nodes. Retain the familiar
    [HTML DSL][html] syntax where practical. Separate attributes, properties,
@@ -788,7 +788,7 @@ experimental for independently mounted, conditional content. Prefer
 native disclosure for inexpensive descendants and model selection for
 shared decisions. Rebuild part maps across the root, then notify only the
 updated branch and its ancestors. The test FIFO establishes synchronous
-offer order. Step 8 must still check the real asynchronous dispatcher.
+offer order. Step 9 must still check the real asynchronous dispatcher.
 
 Start with CollapsibleContent. Compare native disclosure and an enclosing
 model with the proposed state node. Test independent occurrences, nested
@@ -805,7 +805,7 @@ Try ImageViewer and MermaidDiagram in the WebView. Check focus restoration,
 source changes and late completions after removal. Give imperative diagram
 writers exclusive ownership of their host's descendants. Record whether
 the examples justify retaining `localState` and which ordering guarantees
-need verification against the real runtime in step 8.
+need verification against the real runtime in step 9.
 
 ### 6. Test browser behavior with focused examples
 
@@ -854,7 +854,27 @@ renderer eager pending a bounded retention design, matched interaction
 coverage and release measurements. The test-only caches must not cross
 speculative renders or migrate into the runtime.
 
-### 8. Integrate the renderer with the local fui runtime
+### 8. Optimize rendering before runtime integration
+
+Follow the [Step 8 work order](scala-js-virtual-dom/step8-plan.md).
+Step 7 saved view construction but still patched 10,201 nodes on an
+unchanged 200-row submission. Test whether skipping reconciliation can
+close the gap with optimized React without retaining old models.
+
+1. **Skip unchanged subtrees.** Start with the body and article separately,
+   then nest them using the existing React predicates. Reuse belongs to a
+   mounted occurrence. Preserve local updates, moves and controller lifetimes.
+2. **Measure controller traversal.** Time reference resolution, ancestor
+   discovery and final notifications. Limit walks only where the savings
+   justify the extra bookkeeping.
+3. **Test finer inputs.** Use structural sharing to limit repository
+   invalidation. Apply equivalent selectors to React and include their cost.
+4. **Decide whether to proceed.** Compare correctness, performance, retained
+   memory and maintenance cost. Keep eager rendering available. Record the
+   evidence for retaining or rejecting each optimization before considering
+   runtime integration.
+
+### 9. Integrate the renderer with the local fui runtime
 
 Parameterize the view result and inject a renderer at the browser root.
 Preserve the existing React entry point during migration. Cover
@@ -869,7 +889,7 @@ process queued messages. Check runtime error handling and shutdown. React's
 render request can return before commit, so audit commands that read DOM
 and move those reads into controllers. Do not add frame batching in this step.
 
-### 9. Migrate Cotoami incrementally and remove React
+### 10. Migrate Cotoami incrementally and remove React
 
 Expand the migrated subtree from leaves toward the root, keeping [BrowserShell][shell] and the
 editor until focus, caret, Japanese IME and repeated teardown checks pass.
