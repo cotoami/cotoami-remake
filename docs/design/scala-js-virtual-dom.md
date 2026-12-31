@@ -860,7 +860,7 @@ speculative renders or migrate into the runtime.
 
 ### 8. Optimize rendering before runtime integration
 
-Follow the [Step 8 work order](scala-js-virtual-dom/step8-plan.md).
+The [original Step 8 work order](scala-js-virtual-dom/step8-plan.md) covers 8A–8D.
 Step 7 saved view construction but still patched 10,201 nodes on an
 unchanged 200-row submission. Test whether skipping reconciliation can
 close the gap with optimized React without retaining old models.
@@ -878,7 +878,7 @@ close the gap with optimized React without retaining old models.
    evidence for retaining or rejecting each optimization before considering
    runtime integration.
 
-**Step 8 decision — continue to runtime integration.** The
+**8A–8D decision — retain mounted reuse and continue migration.** The
 [measurements and retention audit](scala-js-virtual-dom/step8.md)
 support opt-in mounted reuse for explicit inputs. Keep eager callers
 and the existing controller traversal. At 200 rows nested reuse cut
@@ -889,6 +889,26 @@ but increased selection costs. Keep whole-model reuse out of the runtime.
 Use Step 9 to verify real delivery and commit ordering. Keep the production
 Timeline on React until its input lifetimes, native interactions and
 latency budgets have been verified.
+
+#### 8E–8H. Reduce renderer overhead before Step 9
+
+Follow the [Step 8 follow-up work order](scala-js-virtual-dom/step8-followup-plan.md).
+Keep application inputs and reuse boundaries fixed to isolate renderer costs.
+
+- **8E.** Profile CPU time, allocation and GC. Separate deferred view
+  construction from reconciliation and browser work.
+- **8F.** Test simpler reconciliation for single children, positional
+  lists and stable key order. Preserve the general fallback.
+- **8G.** Reduce intermediate Fields allocations while preserving the
+  Scala DSL, modifier order and immutable snapshots.
+- **8H.** Where profiling justifies it, compare private Scala.js array
+  and dictionary storage with existing collections, including conversion
+  costs and retention.
+
+Measure small improvements against clock resolution and baseline noise.
+Check tail latency, correctness and maintenance cost before retaining
+each change. Proceed to Step 9 after the review even if no optimization
+qualifies or React remains faster.
 
 ### 9. Integrate the renderer with the local fui runtime
 
