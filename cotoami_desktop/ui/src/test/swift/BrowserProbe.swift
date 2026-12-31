@@ -17,7 +17,7 @@ final class Probe: NSObject, WKNavigationDelegate {
                 exit(1)
             }
             print(value)
-            guard value.hasPrefix("events=") || value.hasPrefix("bridge ") else { exit(1) }
+            guard value.hasPrefix("events=") || value.hasPrefix("bridge ") || value.hasPrefix("interactions ") else { exit(1) }
             exit(0)
         }
     }
@@ -25,6 +25,13 @@ final class Probe: NSObject, WKNavigationDelegate {
 
 let app = NSApplication.shared
 let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
+let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+                      styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+if CommandLine.arguments.last == "attached" {
+    window.contentView = view
+    window.orderFrontRegardless()
+    print("WebKit", Bundle(for: WKWebView.self).infoDictionary?["CFBundleVersion"] ?? "?")
+}
 let probe = Probe()
 view.navigationDelegate = probe
 let path = CommandLine.arguments.dropFirst().first ?? "target/vdom-probe/main.js"
