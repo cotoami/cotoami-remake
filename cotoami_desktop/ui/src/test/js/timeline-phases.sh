@@ -18,6 +18,9 @@ sed 's/useLayoutEffect(() => nested.current.get.render(view))/useLayoutEffect(()
       scala.scalajs.js.Dynamic.global.phase("leave")\
       ()\
     })/' src/test/scala/marubinotto/react/Bridge.scala > "$dir/Bridge.scala"
+for hook in TimelineReplay:rows TimelineProbe:submitted Bridge:enter Bridge:leave; do
+  test "$(grep -Fc "global.phase(\"${hook#*:}\")" "$dir/${hook%:*}.scala")" = 1 || exit 1
+done
 sbt 'set Compile / sources ++= { val tests = (Test / scalaSource).value; val dir = target.value / "timeline-phases"; ((tests / "cotoami/subparts" ** "Timeline*.scala").get.filterNot(_.getName.endsWith("Spec.scala")) ++ Seq("examples/Viewer.scala","examples/Driver.scala","react/Bridge.scala").map(p => tests / "marubinotto" / p)).map(f => if ((dir / f.getName).exists) dir / f.getName else f) }' \
  'set Compile / mainClass := Some("cotoami.subparts.TimelineProbe")' \
  'set Compile / fullLinkJS / scalaJSLinkerOutputDirectory := target.value / "phase-link"' fullLinkJS

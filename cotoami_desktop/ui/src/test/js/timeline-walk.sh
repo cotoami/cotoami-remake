@@ -11,6 +11,9 @@ sed -e '/^      current.foreach(resolve/i\
         js.Dynamic.global.walkMark("search")
 ' -e 's/if (m eq target) finish(m)/if (m eq target) { js.Dynamic.global.walkMark("notify"); finish(m) }/' \
  src/main/scala/marubinotto/vdom/Root.scala > target/walk/Root.scala
+for hook in resolve:2 finish:1 search:1 notify:1; do
+  test "$(grep -Fc "global.walkMark(\"${hook%:*}\")" target/walk/Root.scala)" = "${hook#*:}" || exit 1
+done
 sbt 'set Compile / sources := ((Compile / scalaSource).value / "marubinotto/vdom" ** "*.scala").get.filterNot(_.getName == "Root.scala") ++ Seq(target.value / "walk/Root.scala", (Test / scalaSource).value / "marubinotto/vdom/WalkProbe.scala")' \
  'set Compile / mainClass := Some("marubinotto.vdom.WalkProbe")' \
  'set Compile / fullLinkJS / scalaJSLinkerOutputDirectory := target.value / "walk-link"' fullLinkJS

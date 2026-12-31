@@ -2,9 +2,10 @@
 # Run from Desktop UI. Keep builds, observer passes and warm samples separate.
 set -eu
 unset VITE_RENDER_METRICS TIMELINE_PROFILE SKIP_LINK
-dir=target/step8
+dir=${STEP8_DIR:-target/step8}
 mkdir -p "$dir"
 run() {
+  test ! -e "$dir/$1-$2-$3.log" || exit 1
   sh src/test/js/timeline-run.sh "$@" > "$dir/$1-$2-$3.log"
 }
 a=react,host,direct

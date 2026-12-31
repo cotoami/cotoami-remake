@@ -16,7 +16,7 @@ fi
 profile='show scalaVersion'
 if [ "${TIMELINE_PROFILE:-}" = 1 ]; then
   node src/test/js/timeline-profile.mjs
-  profile='set Compile / sources := { val dir = target.value / "timeline-profile"; (Compile / sources).value.map(f => if (Seq("/marubinotto/vdom/Root.scala","/cotoami/subparts/SectionTimeline.scala","/cotoami/subparts/TimelineSlice.scala").exists(f.getPath.endsWith)) dir / f.getName else f) }'
+  profile='set Compile / sources := { val dir = target.value / "timeline-profile"; (Compile / sources).value.map(f => if (Seq("/marubinotto/vdom/VNode.scala","/marubinotto/vdom/Root.scala","/cotoami/subparts/SectionTimeline.scala","/cotoami/subparts/TimelineSlice.scala").exists(f.getPath.endsWith)) dir / f.getName else f) }'
 fi
 sbt "$prepare" "set Compile / sources ++= $sources" "$profile" \
     "set Compile / mainClass := Some(\"cotoami.subparts.$entry\")" \
