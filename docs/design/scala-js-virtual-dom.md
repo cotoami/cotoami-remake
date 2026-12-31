@@ -5,7 +5,13 @@ have been replaced. The replacements passed automated tests. The [React baseline
 is recorded, with native Japanese IME and other WebView checks outstanding.
 React and React DOM remain direct dependencies in the [UI package][packages].
 
-The goal is to replace React with a Scala.js virtual DOM in scalafui.
+**Repository scope** — Make all migration changes and commits in
+`cotoami-remake`. Develop and test the React facade, fui runtime and
+virtual DOM directly in `cotoami_desktop/ui`. The migration must build
+and run without a sibling checkout. Porting changes to `scalafui` is a
+separate follow-up.
+
+The goal is to replace React in Cotoami Desktop with a Scala.js virtual DOM.
 Design a synchronous renderer around the existing model, message queue
 and explicit effects. Test whether it can outperform optimized React
 on real interactions. A win on every metric is unnecessary. Evaluate
@@ -692,7 +698,7 @@ into regression testing for the affected views. Verify interaction parity before
 ### 2. Test improvements under React
 
 Use the release measurements to choose expensive views. Try opt-in
-memoization in the upstream React facade with explicit inputs, including
+memoization in the local React facade with explicit inputs, including
 repository entries and labels passed through `using`. In Cotoami, prototype
 model-owned EditorCoto drafts and debounce. Add regression tests for the
 SplitPane and ModelessDialogFrame callbacks identified in the audit.
@@ -706,12 +712,12 @@ Record which improvements transfer to the new renderer and which depend
 on React. Continue to the standalone renderer even if React meets every
 budget and the experiments resolve the identified maintenance issues.
 
-### 3. Build a minimal standalone renderer in scalafui
+### 3. Build a minimal standalone renderer
 
-The [UI source policy][ui] keeps `fui`, `router`, `react` and their tests
-synchronized with upstream scalafui. Develop reusable code and tests upstream
-in a sibling `marubinotto.vdom` package. Keep the fixture and compatibility
-adapters in Cotoami outside the vendored packages. Start with eager views.
+Add `marubinotto.vdom` alongside `marubinotto.fui` under
+`cotoami_desktop/ui/src/main/scala`, with matching tests under
+`cotoami_desktop/ui/src/test/scala`. Keep Cotoami fixtures and React
+compatibility adapters separate from the renderer. Start with eager views.
 Keep production `Program` and `Runtime` unchanged through step 7.
 
 1. Define immutable empty, text, element and group nodes. Retain the familiar
@@ -734,7 +740,7 @@ Keep production `Program` and `Runtime` unchanged through step 7.
    Use `EventBinding` to replace callbacks without accumulating listeners.
    Verify bubbling, cancellation and delivery to the latest model.
 
-Use scalafui's serial jsdom tests for DOM operations. Verify focus and
+Use the UI project's serial jsdom tests for DOM operations. Verify focus and
 selection after moves, IME, layout and animation in the desktop WebView.
 
 ### 4. Add controllers and typed DOM references
@@ -766,7 +772,7 @@ model with the proposed state node. Test independent occurrences, nested
 state, keyed moves, incompatible state types and updates after disposal.
 Refresh the parent-supplied view closure while retaining local state.
 
-Use a shared test queue in scalafui to serialize application messages and
+Use a shared test queue in the UI tests to serialize application messages and
 local transitions. Exercise both orders from one handler, two rapid toggles
 and a parent replacing the target before delivery. Verify that a local
 commit updates affected controllers and typed references without running
@@ -807,11 +813,11 @@ Use the [decision criteria](#experiments-and-decision-criteria) to
 identify fixes needed before switching the subtree. Keep the React path
 available for comparison during integration.
 
-### 8. Integrate the renderer with the upstream fui runtime
+### 8. Integrate the renderer with the local fui runtime
 
-Parameterize the view result and
-inject a renderer at the browser root upstream. Preserve the existing React
-entry point during migration. Cover `Program` and `Runtime`, which currently
+Parameterize the view result and inject a renderer at the browser root.
+Preserve the existing React entry point during migration. Cover
+`Program` and `Runtime`, which currently
 reference `ReactNode`. If retaining `localState`, integrate its transitions
 into the runtime queue and replay the ordering tests from step 5 with
 the real dispatch path, including pending updates during shutdown.
@@ -824,8 +830,7 @@ and move those reads into controllers. Do not add frame batching in this step.
 
 ### 9. Migrate Cotoami incrementally and remove React
 
-Synchronize the upstream packages and tests together. Expand the migrated
-subtree from leaves toward the root, keeping [BrowserShell][shell] and the
+Expand the migrated subtree from leaves toward the root, keeping [BrowserShell][shell] and the
 editor until focus, caret, Japanese IME and repeated teardown checks pass.
 When reopening an editor for the same Coto, use a fresh visit ID as its
 key to reset DOM resources. Check the visit ID in the application update
@@ -882,5 +887,4 @@ predefined interaction budgets to assess user-visible performance.
 [packages]: ../../cotoami_desktop/ui/package.json
 [editor]: ../../cotoami_desktop/ui/src/main/scala/cotoami/subparts/EditorCoto.scala
 [shell]: ../../cotoami_desktop/ui/src/main/scala/cotoami/browser/BrowserShell.scala
-[ui]: ../../cotoami_desktop/ui/README.md#scalafui-sources-and-tests
 [scroll-area]: ../../cotoami_desktop/ui/src/main/scala/marubinotto/components/ScrollArea.scala
