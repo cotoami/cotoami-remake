@@ -1115,6 +1115,7 @@ class RuntimeSpec extends AsyncFunSuite {
           result <- run.attempt
           _ <- IO {
             assert(result == Left(error))
+            assert(host.childNodes.length == 0)
             assert(acquired == released)
             assert(released == (if (phase == "acquire") 0 else 1))
             assert(reports == (if (fatal) List(RuntimeError.UpdateLoop(error)) else Nil))
@@ -1261,6 +1262,31 @@ class RuntimeSpec extends AsyncFunSuite {
       } yield {
         assert(trace.toList == List("app1"))
         assert(host.textContent == "")
+      }
+    }.timeout(3.seconds).unsafeToFuture()
+  }
+
+  test("fatal update survives throwing reporter and failing renderer cleanup") {
+    environment.use { _ =>
+      val host = dom.document.getElementById("app")
+      val first = new Exception("update")
+      val second = new Exception("cleanup")
+      var reports = 0
+      val kind = Controller.Kind[Unit,Unit] { (_,_,send) =>
+        new Controller.Instance[Unit] {
+          def mount(u: Unit) = send(())
+          def update(u: Unit) = ()
+          def dispose() = throw second
+        }
+      }
+      Browser.runWith(host,Renderer.vdom,_ => { reports += 1; sys.error("report") }) { _ =>
+        ViewProgram[Int,Unit,VNode](_ => (0,Cmd.none),
+          (_,send) => html.div(kind.bind(())(send))(),
+          (_,_) => throw first)
+      }.attempt.map { result =>
+        assert(result == Left(first) && reports == 1)
+        assert(first.getSuppressed.toList == List(second))
+        assert(host.childNodes.length == 0)
       }
     }.timeout(3.seconds).unsafeToFuture()
   }

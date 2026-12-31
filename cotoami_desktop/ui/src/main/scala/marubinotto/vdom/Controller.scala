@@ -33,6 +33,11 @@ object Controller {
       nodes.get(part).map(_.asInstanceOf[A])
   }
 
+  private final class Receiver[E](var send: E => Unit) {
+    def forward(event: E): Unit = send(event)
+    def close(): Unit = send = _ => ()
+  }
+
   final class Kind[I, E](create: (dom.HTMLElement, Parts, E => Unit) => Instance[I]) {
     def bind(input: I)(receive: E => Unit): html.Mod = fields => {
       require(fields.controller.isEmpty)
@@ -41,8 +46,14 @@ object Controller {
 
     private[vdom] def start(host: dom.HTMLElement, parts: Parts, initial: E => Unit): Live =
       new Live {
-        private var receive = initial
-        private val instance = create(host, parts, e => receive(e))
+        private val receiver = new Receiver(initial)
+        private val instance =
+          try create(host, parts, receiver.forward)
+          catch {
+            case error: Throwable =>
+              receiver.close()
+              throw error
+          }
         def mount(next: Binding[?,?]): Unit = instance.mount(checked(next).input)
         private def checked(next: Binding[?,?]): Binding[I,E] = {
           require(next.kind eq Kind.this)
@@ -51,12 +62,12 @@ object Controller {
         def update(next: Binding[?,?]): Unit = {
           // Only this exact kind can construct descriptions for this instance.
           val current = checked(next)
-          receive = current.receive
+          receiver.send = current.receive
           instance.update(current.input)
         }
         def dispose(): Unit =
           try instance.dispose()
-          finally receive = _ => ()
+          finally receiver.close()
       }
   }
 

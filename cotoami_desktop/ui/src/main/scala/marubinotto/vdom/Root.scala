@@ -17,6 +17,9 @@ final class Root(host: dom.Element) {
   }
 
   private final class Mounted(var node: VNode, val first: dom.Node, val last: dom.Node) {
+    acquired += this
+    var disposed = false
+    var detached = false
     var cell: Option[Local.Cell] = None
     var parts: Option[Controller.Parts] = None
     var live: Option[Controller.Live] = None
@@ -29,11 +32,22 @@ final class Root(host: dom.Element) {
 
   private var liveCount = 0
   private var hasControllers = false
+  // Only new occurrences can be missing from the published tree on failure.
+  private val acquired = scala.collection.mutable.ArrayBuffer.empty[Mounted]
+  private var failed: Option[Throwable] = None
   private var busy = false
   private def commit(work: => Unit): Unit = {
     require(!busy, "Recursive root commit")
+    require(failed.isEmpty, "Unmount failed tree before reuse")
     busy = true
-    try work finally busy = false
+    try {
+      work
+      acquired.clear()
+    } catch {
+      case error: Throwable =>
+        failed = Some(error)
+        throw error
+    } finally busy = false
   }
 
   private def validate(items: Vector[VNode]): Unit = {
@@ -58,14 +72,41 @@ final class Root(host: dom.Element) {
     }
   }
 
-  def unmount(): Unit = commit {
-    current.foreach(remove)
-    current = Vector.empty
+  private final class Cleanup(var primary: Option[Throwable]) {
+    def attempt(action: => Unit): Unit =
+      try action
+      catch {
+        case error: Throwable => primary match {
+          case None => primary = Some(error)
+          case Some(first) if first ne error => first.addSuppressed(error)
+          case _ => ()
+        }
+      }
+  }
+
+  def unmount(): Unit = {
+    require(!busy, "Recursive root commit")
+    busy = true
+    val cleanup = new Cleanup(failed)
+    try {
+      current.foreach(dispose(_, cleanup))
+      acquired.foreach(dispose(_, cleanup))
+      current.foreach(detach(_, cleanup))
+      acquired.foreach(detach(_, cleanup))
+      if (failed.isEmpty) cleanup.primary.foreach(throw _)
+    } finally {
+      current = Vector.empty
+      acquired.clear()
+      failed = None
+      busy = false
+    }
   }
 
   private def remove(m: Mounted): Unit = {
-    dispose(m)
-    detach(m)
+    val cleanup = new Cleanup(None)
+    dispose(m, cleanup)
+    detach(m, cleanup)
+    cleanup.primary.foreach(throw _)
   }
 
   private def resolve(m: Mounted, outer: Option[Controller.Parts]): Unit = {
@@ -116,17 +157,29 @@ final class Root(host: dom.Element) {
     }
   }
 
-  private def dispose(m: Mounted): Unit = {
+  private def dispose(m: Mounted, cleanup: Cleanup): Unit = if (!m.disposed) {
+    m.disposed = true
     m.cell.foreach(_.close())
-    m.children.foreach(dispose)
-    release(m)
-    m.bindings.foreach { case (name, b) => m.first.removeEventListener(name, b.listener) }
+    m.cell = None
+    m.children.foreach(dispose(_, cleanup))
+    cleanup.attempt(release(m))
+    m.parts.foreach(_.clear())
+    m.parts = None
+    m.bindings.foreach { case (name, b) =>
+      b.callback = _ => ()
+      cleanup.attempt(m.first.removeEventListener(name, b.listener))
+    }
+    m.bindings = Map.empty
   }
 
-  private def detach(m: Mounted): Unit = {
-    if (m.first ne m.last) m.children.foreach(detach)
-    m.first.parentNode.removeChild(m.first)
-    if (m.last ne m.first) m.last.parentNode.removeChild(m.last)
+  private def detach(m: Mounted, cleanup: Cleanup): Unit = if (!m.detached) {
+    m.detached = true
+    def drop(n: dom.Node): Unit = cleanup.attempt {
+      if (n.parentNode != null) n.parentNode.removeChild(n)
+    }
+    if (m.first ne m.last) m.children.foreach(detach(_, cleanup))
+    drop(m.first)
+    if (m.last ne m.first) drop(m.last)
   }
 
   private def compatible(old: VNode, next: VNode): Boolean = (old, next) match {
@@ -315,8 +368,9 @@ final class Root(host: dom.Element) {
 
     m.bindings.foreach { case (name, b) =>
       if (!next.events.contains(name)) {
-        el.removeEventListener(name, b.listener)
+        b.callback = _ => ()
         m.bindings -= name
+        el.removeEventListener(name, b.listener)
       }
     }
     next.events.foreach { case (name, callback) =>
@@ -324,8 +378,8 @@ final class Root(host: dom.Element) {
         case Some(b) => b.callback = callback
         case None =>
           val b = EventBinding(callback)
-          el.addEventListener(name, b.listener)
           m.bindings += name -> b
+          el.addEventListener(name, b.listener)
       }
     }
 

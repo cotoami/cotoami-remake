@@ -32,9 +32,15 @@ object Renderer {
     ).map(root => node => root.render(node))
 
   def vdom: Renderer[VNode] = host =>
-    Resource.make(IO(new Root(host)))(root =>
-      IO(root.unmount())
-    ).map(root => node => root.render(node))
+    Resource.makeCase(IO(new Root(host))) { (root, exit) =>
+      IO(root.unmount()).handleErrorWith { cleanup =>
+        exit match {
+          case Resource.ExitCase.Errored(first) if first ne cleanup =>
+            IO(first.addSuppressed(cleanup))
+          case _ => IO.raiseError(cleanup)
+        }
+      }
+    }.map(root => node => root.render(node))
 }
 
 object Browser {

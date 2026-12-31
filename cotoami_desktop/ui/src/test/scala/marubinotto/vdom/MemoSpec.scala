@@ -45,9 +45,15 @@ class MemoSpec extends AnyFunSuite {
       show(2)
       val saved = host.querySelector("button")
       val discarded = kind(3, k)
-      for (n <- Seq(-1, -1, -2)) intercept[IllegalArgumentException](show(n))
+      for (n <- Seq(-1, -1, -2)) {
+        val trial = Root(dom.document.createElement("aside"))
+        trial.render(kind(2, k))
+        intercept[IllegalArgumentException](trial.render(kind(n, k)))
+        intercept[IllegalArgumentException](trial.render(kind(2, k)))
+        trial.unmount()
+      }
       show(2)
-      assert(calls == 5 && host.querySelector("button") == saved)
+      assert(calls == 8 && host.querySelector("button") == saved)
       root.render(group()(kind(2, k), span()("x")))
       assert(host.firstChild != null && host.querySelector("button") == saved)
       root.render(group()(discarded, span()("x")))
@@ -57,7 +63,7 @@ class MemoSpec extends AnyFunSuite {
       other.unmount()
       root.render(group()(make()(3, k)))
       root.render(group()(kind(3, Some("new"))))
-      assert(calls == 9)
+      assert(calls == 12)
     }
   }
 
