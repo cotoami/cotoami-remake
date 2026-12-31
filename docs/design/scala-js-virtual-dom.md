@@ -874,6 +874,17 @@ close the gap with optimized React without retaining old models.
    evidence for retaining or rejecting each optimization before considering
    runtime integration.
 
+**Step 8 decision — pause before integration.** The
+[measurements and retention audit](scala-js-virtual-dom/step8.md)
+support opt-in mounted reuse for explicit inputs. Keep eager callers
+and the existing controller traversal. At 200 rows nested reuse cut
+first selection to 5 ms from 15–17 ms, against 4 ms for React.
+Broad body inputs retained 20 model generations in a 20-row edit
+cycle. Projecting dependencies improved single edits in both renderers
+but increased selection costs. Revisit the application input contract,
+native interaction evidence and resource retention before proceeding.
+Keep the production Timeline on React.
+
 ### 9. Integrate the renderer with the local fui runtime
 
 Parameterize the view result and inject a renderer at the browser root.
