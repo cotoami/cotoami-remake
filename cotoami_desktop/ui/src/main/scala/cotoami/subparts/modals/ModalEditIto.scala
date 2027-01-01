@@ -148,7 +148,13 @@ object ModalEditIto {
       section(className := "source-coto")(
         context.repo.cotos.get(model.original.sourceCotoId).map(articleCoto)
       ),
-      sectionIto(model),
+      if (cotoami.subparts.PanelBuild.dialogs)
+        PartsIto.sectionDescription(
+          model.descriptionInput,
+          model.validate,
+          value => dispatch(Msg.DescriptionInput(value))
+        )
+      else sectionIto(model),
       section(className := "target-coto")(
         context.repo.cotos.get(model.original.targetCotoId).map(articleCoto)
       ),

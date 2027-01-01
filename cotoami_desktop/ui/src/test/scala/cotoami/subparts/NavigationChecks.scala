@@ -264,6 +264,14 @@ object NavigationChecks {
       require(el(".edit-ito h1").textContent.contains(base.i18n.text.Ito))
       require(field == el(".ito input.description") && field.value == "edited")
       require(field.getAttribute("aria-invalid") == "false" && el(".ito .validation-error") == null)
+      if (PanelBuild.dialogs) {
+        import scala.scalajs.js
+        field.value = "説明"
+        field.dispatchEvent(js.Dynamic.newInstance(js.Dynamic.global.globalThis.window.Event)(
+          "input", js.Dynamic.literal(bubbles = true)).asInstanceOf[dom.Event])
+        require(calls.last == (4 -> ModalEditIto.Msg.DescriptionInput("説明").into))
+        calls = calls.init
+      }
       save.click()
       editEdge(true)
       require(save.disabled && button(".disconnect").disabled)

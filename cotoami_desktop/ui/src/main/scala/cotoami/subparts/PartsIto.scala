@@ -104,6 +104,33 @@ object PartsIto {
     )
   }
 
+  def sectionDescription(
+      description: String,
+      validation: Validation.Result,
+      onChange: String => Unit,
+      showInput: Boolean = true
+  )(using context: Context): ReactNode = {
+    import marubinotto.vdom.html as v
+    PanelNodes.sectionHost(("ito", v.group()(
+      v.div(v.className := "ito-icon")(PanelNodes.icon("arrow_downward")),
+      Option.when(showInput) {
+        v.div(v.className := "description")(
+          v.input(
+            v.className := "description",
+            v.`type` := "text",
+            v.placeholder := context.i18n.text.Ito_description_placeholder,
+            v.value := description,
+            v.ariaInvalid := (if (validation.notYetValidated) "" else validation.failed.toString),
+            v.onInput := (e => onChange(e.currentTarget.asInstanceOf[org.scalajs.dom.html.Input].value))
+          ),
+          validation.firstError.map(e =>
+            v.section(v.className := "validation-error")(e.defaultMessage)
+          )
+        )
+      }
+    )))
+  }
+
   def inputDescription(
       description: String,
       validation: Validation.Result,
