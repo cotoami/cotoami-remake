@@ -1,13 +1,17 @@
 """Extract only P5 timings and shallow snapshot sizes from a local Web Inspector export."""
+import argparse
 import json
-import sys
 
 
-def summarize(recording):
+def summarize(recording, *, no_snapshots=False):
     markers = [m for m in recording["markers"] if m.get("details") in ("P5 begin", "P5 end")]
     if [m["details"] for m in markers] != ["P5 begin", "P5 end"] or recording["discontinuities"]:
         raise ValueError("expected a single uninterrupted P5 recording")
     start, end = (m["time"] for m in markers)
+    if end <= start:
+        raise ValueError("reversed P5 markers")
+    if no_snapshots and "timeline-record-type-heap-allocations" in recording["instrumentTypes"]:
+        raise ValueError("disable JavaScript Allocations for this comparison")
     events, samples, heaps = [], [], []
     previous = set()
     for row in recording["records"]:
@@ -35,17 +39,35 @@ def summarize(recording):
                         if nodes[i] not in previous) if previous else None
             heaps.append([row["timestamp"] - start, len(ids), sum(nodes[1::4]), added])
             previous = ids
-    if not events or not samples or len(heaps) < 2:
+    if no_snapshots:
+        if heaps or not events or len(samples) < 2:
+            raise ValueError("expected GC and memory samples without snapshots")
+    elif not events or not samples or len(heaps) < 2:
         raise ValueError("enable JavaScript & Events, Memory and JavaScript Allocations")
     # A collection interval can overlap JS execution. Never sum it as a pause.
     frames = [r["startTime"] - start for r in recording["records"]
               if r.get("eventType") == "animation-frame-fired"]
     overlaps = sum(any(t < frame < t + ms / 1000 for frame in frames)
                    for t, _, ms in events)
-    return dict(seconds=end-start, gc=events, gcWithAnimationFrame=overlaps,
-                js=samples, snapshots=heaps)
+    result = dict(seconds=end-start, gc=events, gcWithAnimationFrame=overlaps,
+                  js=samples, snapshots=heaps)
+    if no_snapshots:
+        # Bounding rAF callbacks describe scheduling gaps, not GC pauses.
+        frames = sorted(f for f in frames if 0 <= f <= end - start)
+        if len(frames) < 440:
+            raise ValueError("missing P5 frame callbacks")
+        result["frameGaps"] = [
+            [a, (b - a) * 1000, any(t < b and t + ms / 1000 > a for t, _, ms in events)]
+            for a, b in zip(frames, frames[1:])
+        ]
+    return result
 
 
 if __name__ == "__main__":
-    with open(sys.argv[1]) as source:
-        print(json.dumps(summarize(json.load(source)["recording"]), indent=2))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("file")
+    parser.add_argument("--no-snapshots", action="store_true")
+    args = parser.parse_args()
+    with open(args.file) as source:
+        print(json.dumps(summarize(json.load(source)["recording"],
+                                   no_snapshots=args.no_snapshots), indent=2))
