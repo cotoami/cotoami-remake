@@ -2935,3 +2935,20 @@ d7bf2c5b で NavigationChecks を補強。既存 DIALOGS=1 本文と PanelNodes.
 DIALOGS=1 + EDITOR=1 の sbt test 315件、JS 23件成功。本番変更なし、
 リリース再生成なし。実切替・データセット更新・Desktop 実表示と物理操作・P8 未確認。
 Rust 変更なし。次は6e InputFile（ModalNodeIcon と EditorCoto が利用）。識別子110751から。
+
+### 6e — InputFile
+
+90efb2c4 で InputFile.view(VNode, dom.Blob => Unit) を追加。EDITOR=1 の
+EditorCoto は既存 div.input-image をホストに使用し Msg.FileInput に渡す。
+単一画像の判定と document の dragover / drop 抑止は React と共用。
+Controller が drag-active とリスナーの寿命を管理。ModalNodeIcon は
+ModalNodeIcon_inputImage が ReactNode のため次回訳文と一緒に接続する。
+
+ReactSpec の両経路で合成 change / drop、複数・空・非画像除外、
+再描画中の input 同一性・訳文・強調・通知先更新、対象外のファイルのみ
+既定動作抑止、破棄後の解除と無通知を確認。EDITOR=1 + DIALOGS=1 で
+sbt test 316件成功。テストを個別名に整理後、同設定 + PATH=0 で
+ReactSpec / PaneHeaderSpec 20件、既定復元で全316件、JS 23件成功。
+実機 A1/A2（同一ファイル再選択を含む）、プレビュー、P8 未確認。
+リリース再生成・Rust 変更なし。次は6e ModalNodeIcon の訳文、
+FixedAspectCrop、URL 解放。識別子110751から。
