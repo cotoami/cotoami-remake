@@ -2983,3 +2983,17 @@ OwnerPasswordSpec で self 以外の非表示、編集・取消・保存通知�
 sbt test 各319件、DIALOGS=1 + PATH=0 で同 Spec 15件、JS 23件成功。
 保存結果は合成。Desktop 実保存・共通エラー表示・物理操作・P8 は未確認。
 リリース再生成・Rust 変更なし。次は6e SectionAsChild。識別子110751から。
+
+### 6e — SectionAsChild
+
+6720210e から開始。3b9944b2 で DIALOGS=1 の権限欄を VDomHost に接続。
+ModalNewClient と PartsNode.childPrivilegeInputs を共有。見出し、読込中表示、
+外枠は React。両経路で保存中の入力と再送を抑止し、失敗時は編集を維持。
+取消で元の権限に戻し、再送・取消でエラーを消す。
+
+OwnerPasswordSpec で非表示・読込中・local の編集不可、固定の投稿権限、
+3項目の変更、処理中、失敗、取消、再試行と成功を確認。DIALOGS=1 と既定復元で
+sbt test 各320件、DIALOGS=1 + PATH=0 で OwnerPasswordSpec / PaneHeaderSpec
+20件、JS 23件成功。結果は合成。Desktop 実権限の保存・再取得、物理操作、
+P8 は未確認。リリース再生成・Rust 変更なし。次は6e SectionAsClient。
+隔離識別子は110751から。
