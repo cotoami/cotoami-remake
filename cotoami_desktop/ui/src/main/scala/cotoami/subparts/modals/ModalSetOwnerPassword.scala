@@ -6,7 +6,10 @@ import marubinotto.react.ReactNode
 import marubinotto.react.html._
 import cotoami.{Context, Into, Model => AppModel, Msg => AppMsg}
 import cotoami.backend.{DatabaseInfo, ErrorJson}
-import cotoami.subparts.Modal
+import cotoami.subparts.{Modal, PanelBuild, PanelNodes}
+import marubinotto.react.VDomHost
+import marubinotto.vdom.html as v
+import org.scalajs.dom
 
 object ModalSetOwnerPassword {
   case class Model(
@@ -72,6 +75,19 @@ object ModalSetOwnerPassword {
   }
 
   def apply(m: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+    val t = context.i18n.text
+    if (PanelBuild.dialogs)
+      Modal.shell[Modal.SetOwnerPassword](
+        if (m.warning) "input-password" else "input-password set-owner-password",
+        Option.when(!m.busy)((kind, dispatch)),
+        if (m.warning) None else m.error
+      )(
+        h1()(if (m.warning) t.FieldOwnerPassword else if (m.changing) t.Owner_changeTitle else t.Owner_title)
+      )(VDomHost("dialog-body", candidate(m)))
+    else reactDialog(m)
+  }
+
+  private def reactDialog(m: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val t = context.i18n.text
     def passwordField(name: String, confirm: Boolean, visible: Boolean, content: String) = {
       val fieldId = if (confirm) "owner-password-confirm" else "owner-password"
@@ -147,6 +163,84 @@ object ModalSetOwnerPassword {
             `type` := "submit",
             disabled := !m.valid,
             aria - "busy" := m.saving.toString
+          )(if (m.changing) t.Owner_change else t.Owner_continue)
+        )
+      )
+    )
+  }
+
+  private def candidate(m: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode = {
+    val t = context.i18n.text
+    def passwordField(name: String, confirm: Boolean, visible: Boolean, content: String) = {
+      val fieldId = if (confirm) "owner-password-confirm" else "owner-password"
+      val action = if (visible) t.Owner_hide else t.Owner_show
+      v.div()(
+        v.label(v.htmlFor := fieldId)(name),
+        v.div(v.className := "password-row")(
+          v.input(
+            v.id := fieldId,
+            v.`type` := (if (visible) "text" else "password"),
+            v.disabled := m.saving,
+            v.value := content,
+            v.onInput := (e =>
+              dispatch(Msg.Input(confirm, e.currentTarget.asInstanceOf[dom.html.Input].value))
+            )
+          ),
+          v.button(
+            v.`type` := "button",
+            v.className := "default toggle-password",
+            v.title := action,
+            v.ariaLabel := s"$name $action",
+            v.disabled := m.saving,
+            v.onClick := (_ => dispatch(Msg.Toggle(confirm)))
+          )(PanelNodes.icon(if (visible) "visibility_off" else "visibility"))
+        )
+      )
+    }
+
+    if (m.warning)
+      v.group()(
+        v.p()(t.Owner_warning),
+        v.p()(t.Owner_reminder),
+        v.div(v.className := "buttons")(
+          v.button(v.onClick := (_ => dispatch(Msg.Acknowledge)))(t.OK)
+        )
+      )
+    else v.group()(
+      Option.when(!m.changing)(v.p()(t.Owner_reason)),
+      Option.when(!m.changing)(v.p()(t.Owner_copy)),
+      v.form(
+        v.onSubmit := (e => {
+          e.preventDefault()
+          if (m.valid) dispatch(Msg.Submit)
+        })
+      )(
+        passwordField(
+          if (m.changing) t.Owner_newPassword else t.FieldOwnerPassword,
+          false,
+          m.show,
+          m.password
+        ),
+        passwordField(
+          if (m.changing) t.Owner_confirmNewPassword else t.Owner_confirm,
+          true,
+          m.showConfirmation,
+          m.confirmation
+        ),
+        Option.when(m.confirmation.nonEmpty && m.password != m.confirmation)(
+          v.section(v.className := "error")(t.Owner_mismatch)
+        ),
+        v.div(v.className := "buttons")(
+          v.button(
+            v.`type` := "button",
+            v.className := "cancel contrast outline",
+            v.disabled := m.saving,
+            v.onClick := (_ => dispatch(Modal.Msg.CloseModal(kind)))
+          )(t.Cancel),
+          v.button(
+            v.`type` := "submit",
+            v.disabled := !m.valid,
+            v.ariaBusy := m.saving.toString
           )(if (m.changing) t.Owner_change else t.Owner_continue)
         )
       )
