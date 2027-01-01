@@ -1,6 +1,6 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
-export async function exercise({folder, articles, find, wait, until, input, require}, profile, repeat = false, census = false) {
+export async function exercise({folder, articles, find, wait, until, input, require}, profile, repeat = false, census = false, retain = false) {
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
   const first = () => find(articles)
@@ -129,6 +129,17 @@ export async function exercise({folder, articles, find, wait, until, input, requ
   }
   async function leave() {
     const old = viewport()
+    if (retain) {
+      // An outgoing property edge identifies the owner without rooting it.
+      const visit = refs.viewport?.length ?? 0
+      old["timelineProbeViewport" + visit] = {}
+      first()["timelineProbeArticle" + visit] = {}
+      // Unrelated detached positive control, with a known retaining path.
+      if (!visit) {
+        globalThis.timelinePositive = document.createElement("section")
+        globalThis.timelinePositive.timelineProbeControl = {}
+      }
+    }
     if (profile) {
       watch("viewport", old)
       watch("list", find(".timeline .posts"))
@@ -181,7 +192,18 @@ export async function exercise({folder, articles, find, wait, until, input, requ
         // End both measurement windows before the retention controls.
         delete globalThis.timelineTrace
         result.indices = {natural: living()}
-        await wait(5000)
+        if (retain) {
+          // Attach after the workload so Inspector does not hold inspected rows.
+          const start = document.body.appendChild(document.createElement("button"))
+          start.style.cssText = "position:fixed;top:50px;left:24px;z-index:2147483647"
+          start.textContent = "Inspect retention"
+          await new Promise(resolve => start.addEventListener("click", resolve, {once:true}))
+          start.disabled = true
+          start.id = "timeline-sampling"
+          start.textContent = "Sampling"
+          console.timeStamp?.("Timeline detached")
+        }
+        await wait(retain ? 12500 : 5000)
         result.indices.idle = living()
         size = 20
         await back()
@@ -195,11 +217,18 @@ export async function exercise({folder, articles, find, wait, until, input, requ
         require(batch.length === 90000, "allocation")
       }
       result.pressure = sample()
+      if (retain) {
+        console.timeStamp?.("Timeline pressure")
+        await wait(12500)
+        document.getElementById("timeline-sampling").textContent = "Retention complete"
+        delete globalThis.timelinePositive
+      }
       if (census) result.indices.pressure = living()
       else result.total = record()
       if (!census) require(count > 0 && allocations.Article > 0 && allocations.Model > 0, "missing instrumentation")
     }
   } finally {
+    if (retain) delete globalThis.timelinePositive
     if (profile) delete globalThis.timelineTrace
   }
   return result

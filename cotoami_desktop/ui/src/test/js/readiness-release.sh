@@ -37,9 +37,9 @@ fi
 cd ../tauri
 config=$(printf '{"identifier":"%s","productName":"%s","build":{"beforeBuildCommand":"","frontendDist":"../ui/%s"},"bundle":{"createUpdaterArtifacts":false}}' "$identifier" "$app" "$out")
 features=render-metrics
-if [ "$2" = check ] && [ "${COTOAMI_CHECK_TIMELINE:-}" = inspect ]; then
-  features=render-metrics,tauri/devtools
-fi
+case "$2/${COTOAMI_CHECK_TIMELINE:-}" in
+  check/inspect|check/retain) features=render-metrics,tauri/devtools ;;
+esac
 cargo tauri build --features "$features" --bundles app --config "$config"
 if [ "$2" = check ] && [ "${COTOAMI_CHECK_TIMELINE:-}" = display ]; then
   echo "Launch with sh src/test/js/timeline-display.sh $id"
