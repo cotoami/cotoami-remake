@@ -107,6 +107,68 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     assert(cancelled.nodeSession.isEmpty && onCancel == Cmd.none)
   }
 
+  test("image size edits validate, retry and commit only for self") {
+    import org.scalajs.dom
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      var events = List.empty[Msg]
+      import modeless.FieldImageMaxSize as Size
+      given Model = app()
+      def render(m: Size.Model): Unit =
+        FlushSync(() => root.render(Size(m)(using summon[Model], msg => events = msg.into :: events)))
+      def button(css: String) = container.querySelector("button." + css).asInstanceOf[dom.html.Button]
+      render(Size.Model(parent))
+      assert(container.firstChild == null)
+      val original = Size.Model(local)
+      render(original)
+      val field = container.querySelector(".image-max-size input").asInstanceOf[dom.html.Input]
+      assert(field.readOnly)
+      button("edit").click()
+      assert(events == List(Size.Msg.Edit.into))
+      val editing = Size.update(Size.Msg.Edit, original)._1
+      render(editing)
+      assert(!field.readOnly && button("save").disabled)
+      PasswordInputTest.edit(win, field, "x")
+      assert(events.head == Size.Msg.Input("x").into)
+      val invalid = Size.update(Size.Msg.Input("x"), editing)._1
+      render(invalid)
+      assert(field.getAttribute("aria-invalid") == "true" && button("save").disabled)
+      assert(Size.update(Size.Msg.Save, invalid)._3 == Cmd.none)
+      button("cancel").click()
+      assert(events.head == Size.Msg.CancelEditing.into)
+      assert(Size.update(Size.Msg.CancelEditing, invalid)._1 == original)
+      val ready = editing.copy(input = "640")
+      render(ready)
+      assert(field.value == "640" && !button("save").disabled)
+      button("save").click()
+      assert(events.head == Size.Msg.Save.into)
+      val busy = Size.update(Size.Msg.Save, ready)._1
+      render(busy)
+      assert(field.readOnly && container.querySelector(".processing[aria-busy=true]") != null)
+      assert(Size.update(Size.Msg.Save, busy)._3 == Cmd.none)
+      val retry = Size.update(Size.Msg.Saved(Left(failure("failed"))), busy)._1
+      render(retry)
+      assert(retry == ready && !button("save").disabled)
+      val saved = LocalNode(local, Some(640), false, None)
+      val (done, nodes, _) = Size.update(Size.Msg.Saved(Right(saved)), busy)
+      render(done)
+      assert(nodes.selfSettings.contains(saved) && !done.changed && field.readOnly)
+      assert(done.copy(input = "").value == Right(None))
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
+  }
+
   test("only a configured local profile offers Change") {
     import org.scalajs.dom
     import scala.concurrent.duration.DurationInt

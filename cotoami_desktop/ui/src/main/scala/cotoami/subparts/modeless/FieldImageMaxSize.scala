@@ -3,7 +3,9 @@ package cotoami.subparts.modeless
 import marubinotto.fui.toCmd
 import scala.util.chaining._
 import com.softwaremill.quicklens._
-import marubinotto.react.ReactNode
+import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.vdom.{VNode, html as v}
+import cotoami.subparts.{PanelBuild, PanelNodes}
 import marubinotto.react.html._
 
 import marubinotto.fui.Cmd
@@ -105,6 +107,9 @@ object FieldImageMaxSize {
   ): (Model, Nodes, Cmd[AppMsg]) = {
     val default = (model, context.repo.nodes, Cmd.none)
     msg match {
+      case Msg.Edit | Msg.CancelEditing | Msg.Input(_) if model.saving => default
+      case Msg.Save if !model.editing || model.saving || !model.readyToSave => default
+
       case Msg.Edit => default.copy(_1 = model.edit)
 
       case Msg.CancelEditing => default.copy(_1 = model.cancelEditing)
@@ -123,7 +128,7 @@ object FieldImageMaxSize {
         )
 
       case Msg.Saved(Left(e)) =>
-        default.copy(_3 = cotoami.error("Couldn't save image max size.", e))
+        default.copy(_1 = model.copy(saving = false), _3 = cotoami.error("Couldn't save image max size.", e))
     }
   }
 
@@ -136,8 +141,39 @@ object FieldImageMaxSize {
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
     Option.when(model.isSelf) {
-      fieldImageMaxSize(model)
+      if (PanelBuild.dialogs) VDomHost("field image-max-size", view(model))
+      else fieldImageMaxSize(model)
     }
+
+  private def view(model: Model)(using
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ): VNode = {
+    val text = context.i18n.text
+    v.group()(
+      v.section(v.className := "field-name")(text.FieldImageMaxSize),
+      v.section(v.className := (if (model.editing) "field-content editing" else "field-content"))(
+        v.div(v.className := "content")(
+          v.input(
+            v.`type` := "text",
+            v.readOnly := (!model.editing || model.saving),
+            v.placeholder := text.FieldImageMaxSize_placeholder,
+            v.value := model.input,
+            v.ariaInvalid := (if (model.changed) model.value.isLeft.toString else ""),
+            v.onInput := (e => dispatch(Msg.Input(e.currentTarget.asInstanceOf[org.scalajs.dom.html.Input].value)))
+          )
+        ),
+        v.div(v.className := "edit")(
+          if (model.saving) v.span(v.className := "processing", v.ariaBusy := "true")()
+          else if (model.editing) v.group()(
+            PanelNodes.tool("save", "database_upload", text.Save, !model.readyToSave)(dispatch(Msg.Save)),
+            PanelNodes.tool("cancel", "close", text.Cancel)(dispatch(Msg.CancelEditing))
+          )
+          else PanelNodes.tool("edit", "edit", text.Edit)(dispatch(Msg.Edit))
+        )
+      )
+    )
+  }
 
   private def fieldImageMaxSize(model: Model)(using
       context: Context,
@@ -158,7 +194,7 @@ object FieldImageMaxSize {
     )(
       input(
         `type` := "text",
-        readOnly := !model.editing,
+        readOnly := (!model.editing || model.saving),
         placeholder := context.i18n.text.FieldImageMaxSize_placeholder,
         value := model.input,
         aria - "invalid" :=
