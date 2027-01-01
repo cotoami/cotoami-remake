@@ -1055,10 +1055,16 @@ found more dirty and less reclaimable WebKit malloc memory in the high
 run despite fewer outstanding bytes. The first post-GC JS snapshots
 differed by only 1,817 shallow bytes. Sharing immutable tool fields and
 icons reduced median constructor calls on save by 13% at 200 rows.
-Keep row actions and localized labels current. Two low runs after this
-change do not establish a fix for the high state. Keep Timeline opt-in
-and defer Search pending matched memory conditions, cleanup, allocation
-and GC pause evidence and P7.
+Keep row actions and localized labels current. The
+[paired Desktop runs](scala-js-virtual-dom/step10-results.md#10d--paired-pressure-and-terminal-host-cleanup)
+reproduced high footprint with both lists. Compare system compression
+and WebKit reclaimability before attributing a difference to rendering.
+MotionList now closes its root permanently on disposal to cut the path
+from cleanup closures through Root to the detached host. Reusable
+unmount still supports rendering again. All three marked old hosts
+cleared in the follow-up heap recording. Keep Timeline opt-in and
+defer Search pending P7, matched high-state evidence after cleanup
+and better allocation and GC pause attribution.
 Browser still requires its own dispatch, visibility and navigation tests.
 
 The [React follow-up](#react-fixes-after-step-9)

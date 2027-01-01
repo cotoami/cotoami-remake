@@ -1,0 +1,5 @@
+batch,size,action,n,median,p95,max,over50
+check-114014,20,select,600,5.0,7.0,11,0
+check-114014,20,deselect,600,4.0,6,11.0,0
+check-114014,200,select,600,9.0,12,15,0
+check-114014,200,deselect,600,8.0,12,13,0
