@@ -999,7 +999,15 @@ navigation rows without nested hosts. The cost is maintaining both view
 descriptions until the remaining article, input and overlay dependencies
 are ready. Native disclosure and repository-controlled switches need no
 new local queue. Keep these trials opt-in pending release evidence.
-The independent 10D article and list work can proceed.
+The [first 10D list](scala-js-virtual-dom/step10-results.md#10d--first-main-window-timeline)
+is opt-in with `COTOAMI_VDOM_TIMELINE=1`. Main uses the existing runtime
+for local work and keeps the React scroll owner. One keyed list replaces
+all posts inside it. The trial adds 51,741 uncompressed main-chunk bytes
+over the path-only build. A 200-row release edit built one Markdown body
+versus 200, although closing the editor still rebuilt 200 shells. Prepend
+showed no timing gain in the smoke run. Keep the React fallback and test
+the duplicate article, Markdown and media views together until paint,
+native interactions and WebKit retention support a broader switch.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

@@ -1,0 +1,20 @@
+generated
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 55, failed 0, canceled 0, ignored 0, pending 0
+regenerated
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 57, failed 0, canceled 0, ignored 0, pending 0
+default-tests
+[info] Suites: completed 49, aborted 0
+[info] Tests: succeeded 289, failed 0, canceled 0, ignored 0, pending 0
+combined-tests
+[info] Suites: completed 49, aborted 0
+[info] Tests: succeeded 289, failed 0, canceled 0, ignored 0, pending 0
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 466.792958

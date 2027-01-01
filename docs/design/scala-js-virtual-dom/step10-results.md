@@ -862,3 +862,153 @@ open with its disposable database for manual keyboard and focus checks.
 保留を継続する。共通の配送・解放機構の失敗は確認していない。
 10D の記事比較と最初の Timeline の試験には着手できる。親の統合は
 各リストの同一性、動き、復元、解放とリリース検証を通した後に行う。
+
+## 10D — first main-window Timeline
+
+**Decision.** Keep the path-only default. Build with
+`COTOAMI_VDOM_TIMELINE=1` for the main window's complete `.posts` list.
+Omit it to switch that list back together. `COTOAMI_VDOM_PATH=0` overrides
+all candidates. The 10B footer was off throughout. No draft investigation,
+scheduler change, editor change or change to the eight 10C defaults.
+
+Reference `85e5fea2`, content `b30be346`, production list `8b6b78e6`,
+release driver `7b17edec`, probes `c2c593c7`. macOS 26.7.1 arm64, WebKit
+21624.5.1.11.3, Node 22.23.4. [Run records](step10-results/8b6b78e6/10D/).
+The release checks use disposable offline copies of the same Timeline
+1000 database under desktop-webview-v1. No personal database was opened.
+
+### Ownership and invalidation
+
+- Main creates one TimelineView in Browser.runWith using Renderer.react.
+  Its stable kinds and the existing dispatch destination travel through
+  AppDispatch. Disclosure, diagram and image work enters the same runtime
+  FIFO. BrowserApp and call sites without this dispatch use React.
+- React keeps the room-keyed ScrollArea, filter, pagination callbacks and
+  jump controls. MotionList owns one Root on the existing posts div, with
+  separate keys for pending and persisted IDs. A repost keeps its slot
+  while the original is unavailable. The original ID keys the article.
+  Explicit inputs include hidden repost destinations and reference checks
+  on replaced entities. The article and its Markdown body invalidate
+  independently. No article stores the application model for callbacks.
+- Before React changes siblings, the host snapshots a connected viewport
+  on order changes. It measures surviving elements in the same viewport
+  after patching, accounts for scrolling and cancels interrupted animation.
+  Same-order local expansion and image decode feed the next measurement.
+  The original Flipper keeps its list-relative coordinates.
+- Markdown shares the parser, allowed tags and safe URLs. The two render
+  paths still duplicate attribute projection, toolbar, diagram and dialog
+  markup. Revisit these together on UI changes. The dialog shares zoom
+  math with React. Controllers disconnect observers, remove listeners
+  and release capture. Late Mermaid results check the request generation
+  again on delivery. Export and clipboard still depend on native APIs.
+
+### Automated evidence
+
+Repeated [the generated experiments](article-followup.md#reproduction)
+before integration. All 55 tests passed, then 57 with the two production
+cases included. [Three repeated sets](step10-results/8b6b78e6/10D/generated/sets/report.csv)
+at 200 rows gave explicit edit DOM p95 of 1–2 ms versus 6 ms React,
+selection 6–7 versus 7–8 ms. These are isolated lanes. The real app also
+pays for input resolution across all rows and the React host.
+
+The production suite covers focus, selection, permissions, language,
+same-timestamp replacement, hidden room changes, current action payloads,
+pending posts, filtering, delayed originals, prepend, reorder, removal,
+ID reuse, stale work and keyed visits. With 200 stable rows one isolated
+replacement built one shell and one body. Selection built zero bodies.
+A viewer replacement test counted 1 → 3 → 1 → 3 → 0 observed elements
+and delivered an old close action after replacement.
+
+**Heap.** Run `sh src/test/js/timeline-heap.sh`. V8 WeakRefs and forced GC
+across event-loop turns cover three visits of 20 edits at 200 posts through
+the production React host. Each mounted visit retained the current and
+alternate edit and one watched host and row. All watched model, repository,
+unrelated entity and graph generations were gone. After unmount every
+watched reference cleared even with one Local.Work queued, and stayed
+clear after drain. The view and queue remained live. The first development
+bundle retained 3 model generations while mounted and 1 after unmount.
+A local V8 snapshot traced this to React debug stacks. Production React
+cleared the models. jsdom's selector cache still held the test host and
+row until the probe switched from querySelector to class lookup. No
+production workaround. This measures the host with a controlled queue,
+not the WebKit heap, native resources or a live application runtime.
+
+**Attached WebKit.** Both interactions.sh variants passed. The existing
+readiness-interactions fixture restored 350 px, horizontal 280 px and
+anchor offset 10 after delayed content, retained focus and rejected a
+cancelled visit. That horizontal experiment is separate from the vertical
+app list. `sh src/test/js/timeline-motion.sh` exercised the actual MotionList
+with local expansion and a decoded 50 px image, 60 px preceding sibling
+plus 40 px prepend, interruption, deletion, reuse, reorder and unmount.
+The measured transform compensated all 100 px. Desktop motion observed
+250 ms and no animation under reduced motion.
+
+### Desktop and build comparison
+
+From cotoami_desktop/ui, use a fresh numeric ID per run and wait for its
+export before starting another. The scripts build signed local Tauri
+release apps with dedicated identifiers. No notarization was requested.
+
+```sh
+sh src/test/js/readiness-release.sh "$id" prepare
+COTOAMI_CHECK_TIMELINE=1 sh src/test/js/readiness-release.sh "$id" check
+# Separate fresh ID for each four-process latency smoke
+COTOAMI_CHECK_TIMELINE=1 sh src/test/js/readiness-writes.sh "$write_id"
+```
+
+[DOM and frame observations](step10-results/8b6b78e6/10D/desktop/observations.csv)
+exclude ten warm-ups per direction and set. 104001 used the reference
+list, 104002 the candidate. Both passed 9 checks including D4 (350 → 350,
+other room 0), track seek 0.5, selection interruption, menu keyboard
+handling, edit/fold/theme redraw, Mermaid viewer actual size and close.
+P5 click through a frame after observing selection on Post 1000 had
+35–36 ms p95 in both builds at 20 and 200 rows, 100 observations per
+direction. P8 Repost 0997 open/close DOM p95 was 19/19 ms for reference
+and 19/18 for candidate at each size (3 × 100 per direction, focus
+checked). Candidate 200-row open max reached 94 ms versus 28 ms.
+The frame polling, background compilation on some runs and sparse
+outliers limit the conclusions. These are not first-paint measurements.
+
+[Instrumented write traces](step10-results/8b6b78e6/10D/desktop/) use
+104011 and 104012 with one process per operation and size. All eight
+operations succeeded. Values are second-frame proxies in ms, one sample
+per cell. Counts span the entire operation including other commits.
+
+| Action | Rows | React ms | Trial ms | React shells / Markdown | Trial shells / Markdown |
+|---|---:|---:|---:|---:|---:|
+| P3 prepend | 20 | 32 | 33 | 21 / 22 | 21 / 4 |
+| P3 prepend | 200 | 62 | 66 | 201 / 202 | 201 / 4 |
+| P4 edit | 20 | 46 | 41 | 40 / 20 | 20 / 1 |
+| P4 edit | 200 | 60 | 46 | 400 / 200 | 200 / 1 |
+
+The P4 editor closes and changes edit-button availability for all rows.
+The isolated one-shell result therefore does not describe the whole
+release action. P3 still builds all shells and the trial sample is slower
+at both sizes. Repeat and profile before expanding. Incidental publication
+samples from disposable prepends cannot qualify P7. No draft replay.
+
+**Additional checks.** 104003 forced React with all flags requested
+(9/9). 104004 enabled all eight 10C flags and Timeline (11/11).
+Both verified selection count and D4 anchor identity, −247 px relative
+to the viewport before and after, plus 350/0 scroll offsets. Only
+104004 also timed 0999, p95 35 ms in both directions and sizes. The
+driver evolved during the runs. Earlier runs omitted the added assertions.
+The combined run is a compatibility check, not a separate baseline.
+
+[Tests and probes](step10-results/8b6b78e6/10D/probes/): sbt test
+289/289 each for default and combined, Node 19/19. Four Vite production
+builds passed. Uncompressed index JS bytes were 5,381,079 default,
+5,368,926 forced React, 5,432,820 Timeline and 5,433,091 combined.
+Only the two trials contained the new waiting and post key prefixes.
+No test driver, motion or heap entry markers appeared in the four main
+chunks. The generated experimental traces and sanitized release exports
+are retained separately from builds and local heap snapshots.
+
+**判断**　メイン画面の投稿一覧は一括切替で試験できる。10B の下書き同期、
+10C と 10D の既定化は保留。先頭追加の全行更新と再投稿の外れ値を調べ、
+初期 React、最適化 React、修正版、候補版で P3〜P5・P8 の反復測定と
+実描画、割当、GC、実アプリの解放を確認する。P7 は別課題の解決後に再開する。
+実機ではキーボードと支援技術、画像のドラッグとフォーカス復帰、図のコピーと
+保存、外部リンクの受け渡しが残る。ブラウザ側の Timeline、検索結果、ピン、
+詳細、トラバーサルへの拡大は、それぞれのスクロール・配置・リソース所有者を
+確認し、最初の一覧の判定を終えてから行う。

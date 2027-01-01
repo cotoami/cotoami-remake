@@ -1,0 +1,90 @@
+{
+  round: 1,
+  mounted: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 2,
+    host: 1,
+    row: 1
+  },
+  pending: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 0,
+    host: 0,
+    row: 0
+  },
+  released: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 0,
+    host: 0,
+    row: 0
+  }
+}
+{
+  round: 2,
+  mounted: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 2,
+    host: 1,
+    row: 1
+  },
+  pending: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 0,
+    host: 0,
+    row: 0
+  },
+  released: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 0,
+    host: 0,
+    row: 0
+  }
+}
+{
+  round: 3,
+  mounted: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 2,
+    host: 1,
+    row: 1
+  },
+  pending: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 0,
+    host: 0,
+    row: 0
+  },
+  released: {
+    graph: 0,
+    model: 0,
+    repository: 0,
+    unrelated: 0,
+    edit: 0,
+    host: 0,
+    row: 0
+  }
+}
