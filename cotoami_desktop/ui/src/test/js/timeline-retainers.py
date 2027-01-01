@@ -22,7 +22,7 @@ def paths(heap):
             relation = names[name]
             if types[kind] == "Variable":
                 variables[src].append((dst, relation))
-            elif re.fullmatch(r"timelineProbe(Control|(?:Article|Viewport)\d+)", relation):
+            elif re.fullmatch(r"timelineProbe(Control|(?:Article|Viewport|List|Button|Instance|Host|Owner)\d+)", relation):
                 markers[relation] = src
         parents[dst].append((src, relation))
 

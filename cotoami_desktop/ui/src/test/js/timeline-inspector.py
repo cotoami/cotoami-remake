@@ -71,6 +71,20 @@ def summarize(recording, *, no_snapshots=False, edits=False):
             [a, (b - a) * 1000, any(t < b and t + ms / 1000 > a for t, _, ms in events)]
             for a, b in zip(frames, frames[1:])
         ]
+    ticks = sorted(m["time"] - start for m in recording["markers"]
+                   if m.get("details") == "Timeline tick" and start <= m["time"] <= end)
+    if ticks:
+        if not no_snapshots or len(ticks) < 100:
+            raise ValueError("incomplete timer run or snapshots enabled")
+        # Bound only the uninterrupted portion inside each reported event.
+        # No callback does not imply GC blocked JavaScript.
+        longest = []
+        for t, _, ms in events:
+            finish = t + ms / 1000
+            cuts = [t, *(x for x in ticks if t < x < finish), finish]
+            longest.append(max(b-a for a, b in zip(cuts, cuts[1:])) * 1000)
+        result["ticks"] = ticks
+        result["maxUninterruptedMs"] = longest
     if code_blocks:
         result["newCodeBlocks"] = code_blocks
     return result

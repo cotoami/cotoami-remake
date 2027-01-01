@@ -1,6 +1,6 @@
 // Only the isolated readiness app uses React internals. Keep the captured
 // objects in a separate synchronous scope from the async navigation driver.
-export function captureExit(viewport, list, article) {
+export function captureExit(viewport, list, article, visit) {
   function fiber(node) {
     const key = Object.keys(node).find(k => k.startsWith("__reactFiber$"))
     const f = node[key]
@@ -16,6 +16,12 @@ export function captureExit(viewport, list, article) {
     throw Error("unexpected list ownership")
   const control = document.createElement("div")
   const targets = {viewport, list, article, button, outer, host, owner, instance, control, object: {}}
+  if (visit !== undefined) {
+    for (const [key, obj] of Object.entries({Viewport: viewport, List: list, Article: article,
+      Button: button, Host: host, Owner: owner, Instance: instance})) {
+      obj["timelineProbe" + key + visit] = {}
+    }
+  }
   return Object.fromEntries(Object.entries(targets).map(([k, obj]) => [k, new WeakRef(obj)]))
 }
 

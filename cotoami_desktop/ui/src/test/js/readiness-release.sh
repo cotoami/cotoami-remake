@@ -38,7 +38,7 @@ cd ../tauri
 config=$(printf '{"identifier":"%s","productName":"%s","build":{"beforeBuildCommand":"","frontendDist":"../ui/%s"},"bundle":{"createUpdaterArtifacts":false}}' "$identifier" "$app" "$out")
 features=render-metrics
 case "$2/${COTOAMI_CHECK_TIMELINE:-}" in
-  check/breakdown|check/inspect|check/inspect-edit|check/retain) features=render-metrics,tauri/devtools ;;
+  check/breakdown|check/inspect|check/inspect-edit|check/inspect-cycles|check/retain) features=render-metrics,tauri/devtools ;;
 esac
 cargo tauri build --features "$features" --bundles app --config "$config"
 if [ "$2" = check ] && [ "${COTOAMI_CHECK_TIMELINE:-}" = display ]; then

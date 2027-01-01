@@ -3,7 +3,8 @@
 import {build} from 'vite'
 import {profileTimeline} from './timeline-counters.mjs'
 const mode = process.env.COTOAMI_CHECK_TIMELINE
-const inspectEdit = mode === 'inspect-edit'
+const cycles = mode === 'inspect-cycles'
+const inspectEdit = cycles || mode === 'inspect-edit'
 const breakdown = mode === 'breakdown'
 const exits = mode === 'exits'
 const plain = exits || mode === 'plain80' || breakdown
@@ -14,7 +15,7 @@ const census = lifetime || mode === 'memory' || retain || soak
 const instrument = mode === 'profile' || census
 const display = mode === 'display'
 const session = JSON.stringify({
-  exits, breakdown, lifetime, inspectEdit, plain, profile: instrument, repeat: display && process.env.COTOAMI_DISPLAY_REPEAT === '1',
+  cycles, exits, breakdown, lifetime, inspectEdit, plain, profile: instrument, repeat: display && process.env.COTOAMI_DISPLAY_REPEAT === '1',
   census, retain, soakPairs: exits ? 10 : plain ? 40 : soak ? (mode === 'soak80' ? 40 : 20) : 0
 })
 await build({

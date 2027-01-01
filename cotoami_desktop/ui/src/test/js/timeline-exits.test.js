@@ -15,6 +15,9 @@ test("exit probe distinguishes disconnected subtrees and cleared React links", (
   try {
     globalThis.document = {createElement: () => ({})}
     const refs = captureExit(viewport, list, article)
+    assert.equal(article.timelineProbeArticle0, undefined)
+    captureExit(viewport, list, article, 0)
+    assert.ok(article.timelineProbeArticle0 && host.timelineProbeHost0 && instance.timelineProbeInstance0)
     assert.ok(Object.values(refs).every(r => r instanceof WeakRef))
     assert.deepEqual(inspectExit(refs).edges, ["outer.viewport", "host.list", "host.owner",
       "owner.instance", "instance.*.list", "viewport.list", "list.article", "article.button"])

@@ -3,7 +3,7 @@
 import {captureExit, inspectExit} from "./timeline-exits.mjs"
 
 export async function exercise({folder, articles, find, wait, until, input, require},
-    {exits, breakdown, lifetime, inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
+    {cycles, exits, breakdown, lifetime, inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
   const visits = []
   function survivors() {
     return visits.flatMap((refs, visit) => {
@@ -153,7 +153,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
   }
   async function leave() {
     const old = viewport()
-    if (exits) visits.push(captureExit(old, find(".timeline .posts"), first()))
+    if (exits || cycles) visits.push(captureExit(old, find(".timeline .posts"), first(), cycles ? visits.length : undefined))
     if (retain) {
       // An outgoing property edge identifies the owner without rooting it.
       const visit = refs.viewport?.length ?? 0
@@ -195,18 +195,50 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       let frame
       const tick = () => { frame = requestAnimationFrame(tick) }
       tick()
+      // A fired timer is a witness that JS could run at this instant.
+      // Its lateness is not a measure of stop-the-world time.
+      const timer = cycles && setInterval(() => console.timeStamp?.("Timeline tick"), 5)
       try {
         console.timeStamp?.("Edit cycle begin")
         for (let i = 0; i < 20; i++) await edit(i)
         console.timeStamp?.("Edit cycle end")
         start.textContent = "Edits complete"
-        return result
       } catch (error) {
         start.textContent = "Edits failed"
         throw error
       } finally {
         cancelAnimationFrame(frame)
+        if (cycles) clearInterval(timer)
       }
+      if (cycles) {
+        // Export the first, snapshot-free recording before enabling heap
+        // snapshots. Mark only the second run's outgoing nodes.
+        start.textContent = "Start exits"
+        start.disabled = false
+        await new Promise(resolve => start.addEventListener("click", resolve, {once:true}))
+        start.disabled = true
+        start.textContent = "Recording exits"
+        globalThis.timelinePositive = document.createElement("section")
+        globalThis.timelinePositive.timelineProbeControl = {}
+        try {
+          console.timeStamp?.("Timeline detached")
+          result.exits = []
+          for (let i = 0; i < 3; i++) {
+            if (i) {
+              size = 20
+              await back()
+            }
+            await leave()
+            console.timeStamp?.("Timeline left " + i)
+            result.exits.push(survivors())
+            await wait(11000)
+          }
+        } finally {
+          delete globalThis.timelinePositive
+        }
+        start.textContent = "Exits complete"
+      }
+      return result
     }
     if (census || plain) {
       await wait(12000) // Attach the scoped native recorder before the workload.

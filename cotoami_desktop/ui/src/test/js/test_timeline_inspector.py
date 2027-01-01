@@ -25,6 +25,9 @@ class Inspector(unittest.TestCase):
         self.assertEqual(result["js"], [[0, 100], [1, 100]])
         with self.assertRaises(ValueError):
             summarize(run)
+        timed = dict(run, markers=run["markers"] + [
+            dict(details="Timeline tick", time=i/2) for i in range(900)])
+        self.assertEqual(summarize(timed, no_snapshots=True)["maxUninterruptedMs"], [500])
         edits = dict(run, markers=[dict(details="Edit cycle begin", time=2),
                                    dict(details="Edit cycle end", time=442)])
         self.assertEqual(summarize(edits, no_snapshots=True, edits=True), result)
