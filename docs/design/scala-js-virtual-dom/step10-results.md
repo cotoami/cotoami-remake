@@ -2598,3 +2598,59 @@ VoiceOver の確認が残る。body への復帰は既定と一致するが、�
 自動で戻らない。フォーカス方針は外枠移行時にも確認する。各設定を外して
 再ビルド、全 React は COTOAMI_VDOM_PATH=0。次の 10D は 10B・10C を
 無効にして現行 10A と比較。P7 は修正後の下書き同期で再確認する。
+
+## 10D — Desktop P7 bursts
+
+**P7 は予算内。Timeline は既定化しない。** macOS Desktop release、10A のみと
+10A + COTOAMI_VDOM_TIMELINE=1 を比較。10B・10C・10E はオフ。
+各起動で desktop-webview-v1 の baseline を別コピーし、新しい
+app.cotoami.webviewreplay 番号を JS・Tauri 設定・一時的な Rust 許可対象で
+一致させた。各ビルド後に Rust を復元。posts motion-list は候補にだけ存在した。
+
+### 通常リプレイ
+
+9a3dbef0 候補 [110731](step10-results/9a3dbef0/10D/mixed/report.csv)、
+1セット。20 / 200 / 1,000 件の順。選択・解除の2フレーム代理値 p95 は
+35 / 35 / 39 と 35 / 35 / 36 ms、再投稿の開閉は全て35 ms。
+[下書き](step10-results/9a3dbef0/10D/mixed/details.csv)は全300同期で
+revision 一致。連続入力後5回と全文置換95回の P7 p95 は 9 / 10 / 24 と
+5 / 11 / 26 ms。P6 の代理値は 33 / 33 / 33 と 35 / 35 / 33 ms。
+初回描画は未測定。1,000件の全文置換後の中央値は前回10A 110712 の
+8 ms から21 ms、view は4から6 ms。異なる版で各1回の診断値。
+
+### 連続入力専用
+
+c5c9ea94。readiness-release.sh prepare 後、VITE_RENDER_METRICS=1、
+VITE_REPLAY_FIXTURE に専用コピーの絶対パス、VITE_P7_BURSTS=1 で
+yarn run build --outDir に専用出力先を渡し、cargo tauri build
+--features render-metrics --bundles app で同出力先を指定。
+[手順](performance-checks.md)の通り20文字を100 ms間隔で合成入力、
+サイズごとに10回ウォームアップ後100回。表は各セルが中央値 / p95 / 最大 ms。
+各リンクの隣に圧縮した全ブロックを保存した。
+
+|起動順|一覧|20件|200件|
+|---|---|---|---|
+|[110732](step10-results/c5c9ea94/10D/110732/report.csv)|10A|4 / 6 / 14|4 / 6 / 13|
+|[110733](step10-results/c5c9ea94/10D/110733/report.csv)|候補|5 / 9 / 18|8 / 12 / 18|
+|[110734](step10-results/c5c9ea94/10D/110734/report.csv)|候補|5 / 10 / 14|8 / 12 / 18|
+|[110735](step10-results/c5c9ea94/10D/110735/report.csv)|10A|4 / 5 / 12|4 / 7 / 15|
+|[110736](step10-results/c5c9ea94/10D/110736/report.csv)|10A|4 / 7 / 12|5 / 8 / 14|
+|[110737](step10-results/c5c9ea94/10D/110737/report.csv)|候補|4 / 8 / 18|8 / 12 / 17|
+
+p7-bursts.py で測定1,200回と準備120回の各20入力・最終同期1回、
+対応する revision の一致を確認。初回集計で時刻の差分に約1.46e-11 ms の
+丸め差があり、b42a203a で debounce 比較だけ絶対許容差1e-8 ms とした。
+除外0。最終入力から通知までは各組 p95 約305～306 ms、通知後の50 ms予算とは別。
+測定中の記事・Markdown 構築は全て0、P7 内の missed frames は10A計3、候補計5。
+
+200件で候補の中央値は3～4 ms増えた。view 中央値は全て2 ms。
+MotionHost.componentDidUpdate は順序不変でも root.render を呼び、
+TimelineView.posts は rows 再利用時も group を作る。次の切り分けは
+同一入力時の reconcile、React 側の処理、弱参照のヒット率を個別に測ること。
+差の原因は未確定。ローカル更新や待機投稿、読み込み変化を落とす一括省略は避ける。
+修正後の高使用量同士の比較、累積割当と GC 停止の区別も未解決。
+10D(5) の一覧展開は保留し、独立した10E BrowserShell を次に進める。
+既定は10A、全 React への切戻しは COTOAMI_VDOM_PATH=0。
+
+既定に復元後 sbt test fullLinkJS 成功（52 suites、310件）。Node 23件、
+集計の Python 回帰試験5件成功。
