@@ -80,6 +80,7 @@ async function run() {
     await getCurrentWindow().setFocus()
   }
   await import('../../../target/shell-probe/main.js')
+  results.candidate = shellCandidate
   const host = find('#app')
   host.className = ''
   host.style.cssText = 'height:100vh;width:100vw'
@@ -90,6 +91,7 @@ async function run() {
   await bounds('resize')
   const field = find('input.browser-address-input')
   function edit(value) {
+    const field = find(".browser-address-input")
     field.focus()
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,value)
     field.dispatchEvent(new InputEvent('input',{bubbles:true}))
@@ -104,7 +106,17 @@ async function run() {
   for (const name of ['one','two']) {
     edit(page(name))
     await wait(60)
-    find('.go').click()
+    const go = find('.go')
+    check(!go.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})), 'go focus')
+    check(document.activeElement === field,'edit focus')
+    go.click()
+    if (desktop) {
+      const action = name==='one' ? 'clip' : 'post'
+      for(let i=0; i<60 && !shellLog.includes(action); i++) await wait(100)
+      results[action] = shellLog.includes(action)
+      results.scroll = shellLog.includes('scroll')
+      check(results[action] && results.scroll,action+' or scroll')
+    }
     await wait(750)
     field.blur()
     await wait(150)
@@ -114,6 +126,7 @@ async function run() {
     find('.browser-actions').children[i].click()
     await wait(850)
     results['history'+i] = field.value
+    if (field.value!==page(name)) results.events = shellLog.slice(-20)
     check(field.value===page(name),'history'+i)
   }
   if (!desktop) {
@@ -126,6 +139,11 @@ async function run() {
   }
   find('.browser-trail-tool button').click()
   await bounds('trail')
+  find('.visit').click()
+  if (!desktop) { await wait(150); fire('browser-state',{is_loading:false,can_go_back:true,can_go_forward:false}) }
+  await wait(850)
+  check(field.value===page('one'),'trail navigation')
+  if (!desktop) check(count('browser_restore_scroll')===1,'scroll restore')
   shellRender(false,false,240,true)
   await bounds('folded')
   shellRender(false,true,240,true)
@@ -152,6 +170,66 @@ async function run() {
   await wait(350)
   check(desktop ? !await child() : count('browser_close')===3 && !listeners.size,'unload')
   if (!desktop) for(const cmd of ['plugin:event|listen','browser_attach','browser_resize']) await race(cmd)
+  if (!desktop && shellCandidate) {
+    for (const cmd of ['plugin:event|listen','browser_attach','browser_resize']) {
+      check(String(results[cmd]) === (cmd==='plugin:event|listen'?'0,0,0':'1,0,0'),cmd)
+    }
+    for (const cmd of ['browser_attach','browser_close']) {
+      let release
+      delayed = {cmd,promise:new Promise(resolve=>release=resolve)}
+      const opens = count('browser_attach'), closes = count('browser_close')
+      shellRender(false,false,240,false)
+      await wait(200)
+      shellRender(true,false,240,false)
+      await wait(120)
+      shellRemove()
+      await wait(100)
+      shellRender(false,false,240,false)
+      await wait(200)
+      check(count('browser_attach')===opens+1,'reopened too soon')
+      delayed = null
+      release()
+      await wait(350)
+      check(count('browser_attach')===opens+2 && count('browser_close')===closes+1,'reopen')
+      shellRemove()
+      await wait(200)
+      check(count('browser_close')===closes+2 && !listeners.size,'reopen cleanup')
+      results['reopen_'+cmd] = true
+    }
+  }
+  if (!desktop) {
+    const opens = count('browser_attach'), closes = count('browser_close')
+    const render = () => shellRender(false,false,240,false)
+    render()
+    await wait(250)
+    window.downloadsRequest = 1
+    render()
+    await wait(200)
+    check(find('.browser-downloads-button.active') && find('.hide'),'open request')
+    window.detachRequest = 1
+    render()
+    await wait(250)
+    check(count('browser_close')===closes+1,'explicit detach')
+    window.attachRequest = 1
+    render()
+    await wait(250)
+    check(count('browser_attach')===opens+2,'explicit attach')
+    edit('fixture search')
+    await wait(100)
+    find('.go').click()
+    await wait(200)
+    check(url==='https://duckduckgo.com/?q=fixture%20search','search')
+    const n = count('browser_navigate')
+    edit('javascript:void(0)')
+    await wait(100)
+    find('.go').click()
+    await wait(200)
+    check(count('browser_navigate')===n,'invalid scheme')
+    shellRemove()
+    await wait(200)
+    check(count('browser_close')===closes+2 && !listeners.size,'explicit cleanup')
+    results.requests = true
+  }
   results.ok = true
 }
 run().catch(e=>results.error=String(e)+' '+e.stack?.slice(0,120)).finally(async()=>{
