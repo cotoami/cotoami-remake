@@ -2,7 +2,6 @@ package cotoami.subparts
 
 import cotoami.{Context, Into, Msg}
 import cotoami.models.*
-import cotoami.subparts.modeless.{ModelessEditCoto, ModelessSubcoto}
 
 // Retain only the entities and actions that built this occurrence. Entity
 // equality alone misses replacements at the same timestamp or node version.
@@ -52,40 +51,45 @@ private[subparts] object TimelineArticle {
       a.repeated.forall(x => b.repeated.exists(y =>
         (x.post eq y.post) && identical(x.author, y.author) && identical(x.room, y.room)))
 
-  def resolve(row: SectionTimeline.Row): TimelineArticle = {
-    val ctx = row.context
-    val repo = ctx.repo
-    val nodes = repo.nodes
-    val c = row.coto
-    val post = row.post
-    val selected = repo.cotos.isSelecting(c.id)
-    val traversal = row.options.showItoTraversalParts
-    val room = repo.cotonomas.asCotonoma(c)
-    val focused = repo.cotonomas.focusedId
-    val repost = repo.canRepost(c.id)
-    TimelineArticle(
-      TimelineBody(c, row.dispatch, ctx.uiState.fold(UiState.DefaultTheme == UiState.DarkMode)(_.isDarkMode),
-        room, room.flatMap(r => nodes.get(r.nodeId)), room.map(_ => browser(ctx)), ctx.i18n),
-      selected, repo.beingDeleted(c.id), nodes.unread(post),
-      if (traversal) repo.parentsOf(c.id).iterator.map { case (parent, ito) =>
-        (parent, ito, nodes.get(parent.postedById).filterNot(n => nodes.isSelf(n.id)))
-      }.toVector else Vector.empty,
-      c.postedInIds.filterNot(id => focused.fold(nodes.isCurrentNodeRoot(id))(_ == id))
-        .flatMap(repo.cotonomas.get).reverse.toVector,
-      repo.cotos.anySelected && !selected && repo.canEditItos,
-      repo.canPin(c.id), repo.beingPinned(c.id), nodes.canEdit(c),
-      ctx.modeless.isOpen(ModelessEditCoto.DialogId),
-      repo.canEditItos || nodes.canEditItosIn(c.nodeId),
-      ctx.modeless.isOpen(ModelessSubcoto.DialogId), repost,
-      nodes.canPromote(c), nodes.canDelete(c) && !c.isCotonoma,
-      repo.itos.anyIto(c.id), Option.when(post.isRepost)(
-        Repost(post, nodes.isSelf(post.postedById), nodes.get(post.postedById),
-          post.postedInId.filter(_ => focused.isEmpty).flatMap(repo.cotonomas.get), nodes.canEdit(post))
-      ),
-      c.geolocation.exists(location => ctx.geomap.isFocusing(location)),
-      repo.pinned(c.id), nodes.isSelf(c.postedById), nodes.get(c.postedById),
-      nodes.get(c.nodeId).filterNot(n => nodes.isSelf(n.id)),
-      traversal && repo.itos.anyFrom(c.id), ctx.time, row.day
-    )
+  // Short-lived. Only projected values may reach retained article actions.
+  final class Resolver(ctx: Context, dispatch: Into[Msg] => Unit,
+      options: SectionTimeline.Options, day: java.time.LocalDate, editing: Boolean, adding: Boolean) {
+    private val repo = ctx.repo
+    private val nodes = repo.nodes
+    private val traversal = options.showItoTraversalParts
+    private val focused = repo.cotonomas.focusedId
+    private val hidden = focused.orElse(nodes.currentNodeRootCotonomaId)
+    private val dark = ctx.uiState.fold(UiState.DefaultTheme == UiState.DarkMode)(_.isDarkMode)
+    private lazy val destination = browser(ctx)
+
+    def apply(c: Coto, post: Coto): TimelineArticle = {
+      val selected = repo.cotos.isSelecting(c.id)
+      val room = repo.cotonomas.asCotonoma(c)
+      val repost = repo.canRepost(c.id)
+      TimelineArticle(
+        TimelineBody(c, dispatch, dark,
+          room, room.flatMap(r => nodes.get(r.nodeId)), room.map(_ => destination), ctx.i18n),
+        selected, repo.beingDeleted(c.id), nodes.unread(post),
+        if (traversal) repo.parentsOf(c.id).iterator.map { case (parent, ito) =>
+          (parent, ito, nodes.get(parent.postedById).filterNot(n => nodes.isSelf(n.id)))
+        }.toVector else Vector.empty,
+        c.postedInIds.filterNot(hidden.contains)
+          .flatMap(repo.cotonomas.get).reverse.toVector,
+        repo.cotos.anySelected && !selected && repo.canEditItos,
+        repo.canPin(c.id), repo.beingPinned(c.id), nodes.canEdit(c),
+        editing,
+        repo.canEditItos || nodes.canEditItosIn(c.nodeId),
+        adding, repost,
+        nodes.canPromote(c), nodes.canDelete(c) && !c.isCotonoma,
+        repo.itos.anyIto(c.id), Option.when(post.isRepost)(
+          Repost(post, nodes.isSelf(post.postedById), nodes.get(post.postedById),
+            post.postedInId.filter(_ => focused.isEmpty).flatMap(repo.cotonomas.get), nodes.canEdit(post))
+        ),
+        c.geolocation.exists(location => ctx.geomap.isFocusing(location)),
+        repo.pinned(c.id), nodes.isSelf(c.postedById), nodes.get(c.postedById),
+        nodes.get(c.nodeId).filterNot(n => nodes.isSelf(n.id)),
+        traversal && repo.itos.anyFrom(c.id), ctx.time, day
+      )
+    }
   }
 }

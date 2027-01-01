@@ -24,6 +24,48 @@ private class TimelineObserver extends js.Object {
 class TimelineProductionSpec extends MountedContent {
   import TimelineReplay.*
 
+  test("reuse descriptors only for identical ordered inputs and destination") {
+    mounted { (_, _, _) =>
+      val view = new TimelineView(_ => ())
+      val posts = Vector(post(1), post(2))
+      val m = model(posts)
+      val send: Into[Msg] => Unit = _ => ()
+      def draw(ctx: cotoami.Model = m, items: Seq[Coto] = posts,
+          loading: Boolean = false, handler: Into[Msg] => Unit = send) =
+        view.posts(items, Nil, loading, SectionTimeline.Options(), day)(using ctx, handler)
+          .asInstanceOf[marubinotto.vdom.VNode.Group].children
+      val first = draw()
+      val busy = draw(m.copy(hasOwnerPassword = true), posts.toList, true)
+      assert(first.head eq busy.head)
+      assert(first.last != busy.last)
+      def invalidates(next: => Vector[marubinotto.vdom.VNode]): Unit = {
+        val original = draw()
+        assert(!(original.head eq next.head))
+      }
+      invalidates(draw(items = posts.updated(1, posts.last.copy(content = Some("same date")))))
+      invalidates(draw(items = posts.reverse))
+      invalidates(draw(items = posts.take(1)))
+      invalidates(draw(m.copy(databaseFolder = Some("new"))))
+      invalidates(draw(m.copy(i18n = I18n.fromBcp47("ja"))))
+      invalidates(draw(m.copy(repo = m.repo.copy(deleting = m.repo.deleting + posts.head.id))))
+      invalidates(draw(handler = _ => fail("different destination")))
+    }
+  }
+
+  test("recheck permissions when the root post loads or disappears") {
+    mounted { (_, _, _) =>
+      val root = post(1).copy(id = Id("root"))
+      val repo = model(Vector(root)).repo
+      val node = Node(root.nodeId, new dom.Blob(js.Array("icon")), "self", Some(Id("room")), 1, date)
+      val missing = repo.copy(nodes = repo.nodes.copy(map = Map(node.id -> node)),
+        cotos = repo.cotos.copy(map = Map.empty))
+      assert(missing.canRepost(root.id))
+      val loaded = missing.copy(cotos = repo.cotos)
+      assert(!loaded.canRepost(root.id) && !loaded.canPin(root.id))
+      assert(loaded.copy(cotos = missing.cotos).canRepost(root.id))
+    }
+  }
+
   test("200 posts: isolated edits, selection, pending prepend and filtered page") {
     mounted { (_, host, _) =>
       var shells, bodies = 0

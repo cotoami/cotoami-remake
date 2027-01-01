@@ -6,6 +6,13 @@ import cotoami.subparts.modeless.{ModelessCoto, ModelessEditCoto, ModelessNodePr
 import marubinotto.components.{ImageViewer, VMarkdown}
 import marubinotto.vdom.*
 import html.*
+import scala.scalajs.js
+
+@js.native
+@js.annotation.JSGlobal("WeakRef")
+private class WeakBatch[A <: AnyRef](@scala.annotation.unused value: A) extends js.Object {
+  def deref(): js.UndefOr[A] = js.native
+}
 
 /** One set of stable kinds per application. Mounted state belongs to the list root. */
 private[cotoami] final class TimelineView(
@@ -18,22 +25,63 @@ private[cotoami] final class TimelineView(
   private val content = Memo.Kind[TimelineBody](TimelineArticle.sameBody)(body)
   private val articleView = Memo.Kind[TimelineArticle](TimelineArticle.same)(shell)
 
+  // Keep at most one weak lookup. The mounted tree has no back-reference
+  // to the lookup, its source collections or the application model.
+  private final class Batch(
+      val posts: Seq[Coto], repo: cotoami.repository.Root,
+      val options: SectionTimeline.Options, val day: java.time.LocalDate,
+      val dispatch: Into[Msg] => Unit, val language: I18n, val time: Time,
+      val theme: Option[String], val folder: Option[String], val focus: Option[Geolocation],
+      val editing: Boolean, val adding: Boolean, val rows: Seq[VNode]
+  ) {
+    val nodes = repo.nodes
+    val cotonomas = repo.cotonomas
+    val cotos = repo.cotos
+    val itos = repo.itos
+    val pinning = repo.pinning
+    val deleting = repo.deleting
+  }
+  private var recent = Option.empty[WeakBatch[Batch]]
+
   def posts(posts: Seq[Coto], waiting: Seq[WaitingPost], loading: Boolean,
       options: SectionTimeline.Options, day: java.time.LocalDate)(
       using context: Context, dispatch: Into[Msg] => Unit
-  ): VNode = group()(
-    waiting.map(p => waitingRow(p, context)),
-    posts.map { post =>
-      val id = post.id.uuid
-      section(key := s"post:$id", className := "post flow-entry", attr("data-flip-id") := id)(
-        context.repo.cotos.getOriginal(post).map { coto =>
-          val input = TimelineArticle.resolve(SectionTimeline.Row(coto, post, options, day, context, dispatch))
-          articleView(input, Some(coto.id.uuid))
-        }
-      )
-    },
-    div(key := "more", className := "more", attr("aria-busy") := loading.toString)()
-  )
+  ): VNode = {
+    val repo = context.repo
+    val editing = context.modeless.isOpen(ModelessEditCoto.DialogId)
+    val adding = context.modeless.isOpen(ModelessSubcoto.DialogId)
+    val theme = context.uiState.map(_.theme)
+    val focus = context.geomap.focused
+    // Compare immutable branches by identity. Entity equality omits content
+    // at equal timestamps. Posting state and the loader are built separately.
+    val hit = recent.flatMap(_.deref().toOption).filter { prev =>
+      (repo.nodes eq prev.nodes) && (repo.cotonomas eq prev.cotonomas) &&
+      (repo.cotos eq prev.cotos) && (repo.itos eq prev.itos) &&
+      (repo.pinning eq prev.pinning) && (repo.deleting eq prev.deleting) &&
+      prev.editing == editing && prev.adding == adding &&
+      (prev.language eq context.i18n) && prev.time == context.time &&
+      prev.theme == theme && prev.folder == context.databaseFolder && prev.focus == focus &&
+      prev.day == day && prev.options == options && prev.dispatch == dispatch &&
+      prev.posts.corresponds(posts)(_ eq _)
+    }
+    val rows = hit.map(_.rows).getOrElse {
+      val resolve = new TimelineArticle.Resolver(context, dispatch, options, day, editing, adding)
+      val built = posts.iterator.map { post =>
+        val id = post.id.uuid
+        section(key := s"post:$id", className := "post flow-entry", attr("data-flip-id") := id)(
+          repo.cotos.getOriginal(post).map(coto => articleView(resolve(coto, post), Some(coto.id.uuid)))
+        )
+      }.toVector
+      if (js.typeOf(js.Dynamic.global.WeakRef) != "undefined")
+        recent = Some(new WeakBatch(new Batch(posts, repo, options, day, dispatch,
+          context.i18n, context.time, theme, context.databaseFolder, focus, editing, adding, built)))
+      built
+    }
+    group()(
+      waiting.map(p => waitingRow(p, context)), rows,
+      div(key := "more", className := "more", attr("aria-busy") := loading.toString)()
+    )
+  }
 
   private def waitingRow(post: WaitingPost, ctx: Context): VNode = {
     val label = post.nameAsCotonoma.map { name =>

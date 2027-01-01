@@ -426,19 +426,15 @@ case class Root(
       case None           => false
     }
 
-  def canRepost(cotoId: Id[Coto]): Boolean =
-    // You can't repost the current node root.
-    !Seq(
-      currentNodeRoot.map(_._2.id)
-    ).flatten.contains(cotoId)
+  // Resolve once per immutable repository. Both permissions depend on the
+  // loaded pairs, not just the IDs (the corresponding Coto may be missing).
+  private lazy val nodeRootPost = currentNodeRoot.map(_._2.id)
+  private lazy val roomPost = currentCotonomaPair.map(_._2.id)
+
+  def canRepost(cotoId: Id[Coto]): Boolean = !nodeRootPost.contains(cotoId)
 
   def canPin(cotoId: Id[Coto]): Boolean =
-    canEditItos && !pinned(cotoId) &&
-      // You can't pin the current cotonoma (obviously) and the current node root.
-      !Seq(
-        currentCotonomaPair.map(_._2.id),
-        currentNodeRoot.map(_._2.id)
-      ).flatten.contains(cotoId)
+    canEditItos && !pinned(cotoId) && !roomPost.contains(cotoId) && canRepost(cotoId)
 
   def canDeleteEmpty(cotonoma: Cotonoma): Boolean =
     cotos.get(cotonoma.cotoId).map(nodes.canDelete).getOrElse(false)
