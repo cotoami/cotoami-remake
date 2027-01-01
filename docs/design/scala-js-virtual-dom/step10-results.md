@@ -2790,3 +2790,22 @@ Rust 変更なし。次は ModalWelcome。隔離用の識別子は110751から�
 成功（大きい chunk の警告あり）。出力 JS に ShellProbe / EditorProbe /
 FooterProbe / TimelineProbe の名前なし。
 DIALOGS=1 + PATH=0 と既定で対象各12件成功。既定 fullLinkJS 成功、FooterBuild の true は10Aのみ。
+
+### 6c — ModalWelcome
+
+fa0f752b で初期表示・作成と開く操作の可否・処理中の抑止・フォルダー選択通知・
+名前入力を jsdom で確認。模擬認証失敗時の processing 解除と、再入力した
+パスワードと同じフォルダーを渡す再試行メッセージも検査した。現行 React で
+OwnerPasswordSpec / InputPasswordSpec 計13件成功。更新案内の版表示と
+通知も追加し、移行前に OwnerPasswordSpec 12件成功。
+
+44745cad で COTOAMI_VDOM_DIALOGS=1 のとき作成・既存 DB 用フォームと
+更新案内を移行。8言語の訳文を版番号前後の文字列に分け、両経路で共有。
+最近の DB の既存候補を維持し、Modal 外枠・タイトルと一覧の ScrollArea は React。
+候補 sbt test fullLinkJS 313件、JS 23件成功。候補 Vite target/welcome-dist
+成功（大きい chunk 等の警告あり）。JS に ShellProbe / EditorProbe /
+FooterProbe / TimelineProbe の名前なし。DIALOGS=1 + PATH=0 と既定で
+対象各13件成功。既定 fullLinkJS 成功、FooterBuild の true は10Aのみ。
+
+実フォルダー選択、DB 作成・認証・更新、Desktop 物理操作、IME、P8 は未確認。
+Rust 変更なし。次は ModalIncorporate の既存ボタン候補以外。隔離用識別子は110751から。
