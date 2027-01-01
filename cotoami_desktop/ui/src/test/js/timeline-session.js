@@ -91,6 +91,8 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     field.focus()
     input(field, text)
     await wait(profile ? 350 : 800)
+    // The save control may still be disabled after the debounce under load.
+    if (retain) await until(() => find(".modeless-edit-coto button.save:enabled"), "save enabled")
     await measure("edit", find(".modeless-edit-coto button.save"),
       () => !find(selector) && post.textContent.includes(text),
       () => post.querySelector(".text-content p"))
