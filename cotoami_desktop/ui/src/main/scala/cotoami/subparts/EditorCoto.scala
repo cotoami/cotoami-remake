@@ -563,6 +563,18 @@ object EditorCoto {
       }
     }
 
+    def previewButtonView(form: Model)(using
+        context: Context,
+        dispatch: Msg => Unit
+    ): marubinotto.vdom.VNode = {
+      import marubinotto.vdom.html as v
+      v.button(
+        v.className := "preview contrast outline",
+        v.disabled := !form.validate.validated,
+        v.onClick := (_ => dispatch(Msg.TogglePreview))
+      )(if (form.inPreview) context.i18n.text.Edit else context.i18n.text.Preview)
+    }
+
     def buttonPreview(
         form: Model
     )(using context: Context, dispatch: Msg => Unit): ReactNode =

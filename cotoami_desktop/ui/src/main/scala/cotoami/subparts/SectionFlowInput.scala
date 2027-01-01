@@ -693,15 +693,9 @@ object SectionFlowInput {
           )(context.i18n.text.Clear),
           v.div(v.className := "primary-buttons")(
             form.map(f =>
-              v.button(
-                v.className := "preview contrast outline",
-                v.disabled := !f.validate.validated,
-                v.onClick := (_ =>
-                  dispatch(Msg.CotoFormMsg(CotoForm.Msg.TogglePreview))
-                )
-              )(
-                if (f.inPreview) context.i18n.text.Edit
-                else context.i18n.text.Preview
+              CotoForm.previewButtonView(f)(using
+                context,
+                submsg => dispatch(Msg.CotoFormMsg(submsg))
               )
             ),
             v.button(

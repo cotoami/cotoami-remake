@@ -2,7 +2,8 @@ package cotoami.subparts.modals
 
 import scala.util.chaining._
 
-import marubinotto.react.{Fragment, ReactNode}
+import marubinotto.react.{Fragment, ReactNode, VDomHost}
+import marubinotto.vdom.html as v
 import marubinotto.react.html._
 
 import marubinotto.optionalClasses
@@ -15,7 +16,7 @@ import marubinotto.components.{materialSymbol, SplitPane}
 import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.{Coto, Cotonoma}
 import cotoami.backend.{CotoBackend, ErrorJson}
-import cotoami.subparts.Modal
+import cotoami.subparts.{Modal, PanelBuild}
 import cotoami.subparts.EditorCoto._
 
 object ModalPromote {
@@ -169,28 +170,40 @@ object ModalPromote {
         context,
         (submsg: CotoForm.Msg) => dispatch(Msg.CotoFormMsg(submsg))
       ),
+      buttons(model)
+    )
+
+  private def buttons(model: Model)(using
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    val text = context.i18n.text
+    def edit(msg: CotoForm.Msg): Unit = dispatch(Msg.CotoFormMsg(msg))
+    def confirm(): Unit =
+      dispatch(Modal.Msg.OpenModal(Modal.Confirm(text.ModalPromote_confirm, Msg.Promote)))
+
+    if (PanelBuild.dialogs)
+      VDomHost("buttons", v.group()(
+        CotoForm.previewButtonView(model.cotoForm)(using context, edit),
+        v.button(
+          v.`type` := "button",
+          v.className := "promote",
+          v.disabled := !model.readyToPromote,
+          v.ariaBusy := model.promoting.toString,
+          v.onClick := (_ => confirm())
+        )(text.Promote)
+      ))
+    else
       div(className := "buttons")(
-        CotoForm.buttonPreview(model.cotoForm)(using
-          context,
-          (submsg: CotoForm.Msg) => dispatch(Msg.CotoFormMsg(submsg))
-        ),
+        CotoForm.buttonPreview(model.cotoForm)(using context, edit),
         button(
           className := "promote",
           disabled := !model.readyToPromote,
-          aria - "busy" := model.promoting.toString(),
-          onClick := (_ =>
-            dispatch(
-              Modal.Msg.OpenModal(
-                Modal.Confirm(
-                  context.i18n.text.ModalPromote_confirm,
-                  Msg.Promote
-                )
-              )
-            )
-          )
-        )(context.i18n.text.Promote)
+          aria - "busy" := model.promoting.toString,
+          onClick := (_ => confirm())
+        )(text.Promote)
       )
-    )
+  }
 
   private def divCotoForm(form: CotoForm.Model)(using
       context: Context,
