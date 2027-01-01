@@ -157,6 +157,86 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     }).unsafeToFuture()
   }
 
+  test("server preview validates URL and retains credentials for retry") {
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      import Preview.Msg as P
+      val context = app()
+      var model = Preview.Model()
+      var events = List.empty[Msg]
+      def render(): Unit = FlushSync(() => root.render(
+        Preview(model)(using context, msg => events = msg.into :: events)
+      ))
+      def update(msg: Preview.Msg): Unit = {
+        model = Preview.update(msg, model)(using context)._1
+        render()
+      }
+      def find(css: String) = container.querySelector(css)
+      render()
+      val url = find(".field-node-url input").asInstanceOf[dom.html.Input]
+      val password = find(".connect input[type=password]").asInstanceOf[dom.html.Input]
+      val submit = find(".connect button[type=submit]").asInstanceOf[dom.html.Button]
+      assert(submit.disabled && url.placeholder == "https://example.com")
+      assert(find(".validation-error") == null)
+      update(P.NodeUrlInput("invalid"))
+      assert(submit.disabled && url.getAttribute("aria-invalid") == "true")
+      assert(find(".validation-error").textContent == model.validateNodeUrl.firstError.get.defaultMessage)
+      val address = " https://example.com "
+      PasswordInputTest.edit(win, url, address)
+      assert(events.head == P.NodeUrlInput(address).into)
+      update(P.NodeUrlInput(address))
+      assert(!submit.disabled && url.getAttribute("aria-invalid") == "false")
+      PasswordInputTest.edit(win, password, "wrong")
+      assert(events.head == P.PasswordInput("wrong").into)
+      update(P.PasswordInput("wrong"))
+      submit.click()
+      assert(events.head == P.Connect.into)
+      update(P.Connect)
+      assert(url.readOnly && password.readOnly && submit.disabled)
+      assert(submit.getAttribute("aria-busy") == "true")
+      submit.click()
+      assert(events.count(_ == P.Connect.into) == 1)
+      update(P.Connected(Left(failure("authentication-failed"))))
+      assert(find(".error").textContent == "failure")
+      assert(url.value == address && password.value == "wrong")
+      assert(!url.readOnly && !password.readOnly && !submit.disabled)
+      PasswordInputTest.edit(win, password, " retry ")
+      assert(events.head == P.PasswordInput(" retry ").into)
+      update(P.PasswordInput(" retry "))
+      submit.click()
+      assert(events.count(_ == P.Connect.into) == 2)
+      update(P.Connect)
+      assert(model.password.contains(" retry ") && model.nodeUrl == address.trim)
+      assert(model.connecting && find(".error") == null)
+      val server = Node(Id("server"), new dom.Blob(js.Array("icon")), "<server>", None, 1, "")
+      val json = js.Dynamic.literal(child_privileges = null)
+        .asInstanceOf[cotoami.backend.ClientNodeSessionJson]
+      try {
+        update(P.Connected(Right(ClientNodeSession(json, server, None))))
+        assert(find(".connect") == null && find(".node-preview .name").textContent == server.name)
+        assert(find(".privileges").textContent == context.i18n.text.ChildPrivileges_readOnly)
+        find(".node-preview span.node").asInstanceOf[dom.HTMLElement].click()
+        assert(events.head == modeless.ModelessNodeProfile.Msg.Open(server.id).into)
+        find(".buttons .cancel").asInstanceOf[dom.html.Button].click()
+        assert(events.head == P.Cancel.into)
+        update(P.Cancel)
+        assert(find(".field-node-url input").asInstanceOf[dom.html.Input].value == address)
+      } finally server.revokeIconUrl()
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
+  }
+
   test("welcome starts empty and gates creation and opening independently") {
     import scala.concurrent.duration.DurationInt
     val globals = js.Dynamic.global.globalThis
