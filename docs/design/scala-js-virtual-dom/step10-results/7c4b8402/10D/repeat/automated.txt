@@ -1,0 +1,29 @@
+tests
+[info] Tests: succeeded 293, failed 0, canceled 0, ignored 0, pending 0
+all
+[info] Tests: succeeded 293, failed 0, canceled 0, ignored 0, pending 0
+node
+# pass 19
+# fail 0
+direct
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+bridge
+WebKit 21624.5.1.11.3
+interactions 800x600 input=abcd textarea=abcd a ackWrites=0 body ackWrites=0 menu popover=true dialog=740 markdown debounce=2/1/1/1 180px=1127/1127/1127/0 360px=575/575/575/0 ratioError=0.47 grid frames=25 {"reads":46,"writes":38,"notifications":6} flip localDelta=40 flight=-8.58 wrapDelta=80 siblingDelta=86 imageDelta=24 maps attempts=9 {"maps":0,"markers":0,"popups":0,"listeners":0,"timers":0} webgl2=true maplibre=loaded
+motion2
+WebKit 21624.5.1.11.3
+events=timeline-motion
+Initial detach without cancel
+WebKit 21624.5.1.11.3
+Error: animation leak
+finished callback diagnostic [finish, [state, timeline, finishHandler, cancelHandler]]
+[true, ["running", false, false, false]]
+default
+✓ built in 18.28s
+candidate
+✓ built in 18.28s
+combined
+✓ built in 16.97s
+fallback
+✓ built in 17.84s

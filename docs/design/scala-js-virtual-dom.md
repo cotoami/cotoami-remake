@@ -1011,13 +1011,16 @@ reduced sampled 20-row prepend and edit proxy p95 to 46 and 51 ms.
 One weak lookup reuses stable rows and requires a dependency audit when
 the projection changes. At 200 rows, edits allocated 450 instead of 1,000
 inputs of each kind on average. The final trial adds 55,162 main JS bytes.
-First-row stacking and pending-prefix handling brought observed timestamp
-visibility to 52 and 85 ms in single 20 and 200 row captures. Repeat
-display measurements before drawing percentile conclusions. Desktop
-released sampled detached elements, but some standalone WKWebView runs
-retained runtime and DOM references. Keep the list opt-in pending retention
-analysis, allocation and GC profiling, repeated release measurements and
-the deferred publication check. Search remains the smallest next list.
+The [repeated display study](scala-js-virtual-dom/step10-results.md#10d--repeated-display-and-animation-lifetime)
+observed prepend p95 of 55.7 and 79.4 ms at 20 and 200 rows.
+Both list hosts now cancel completed effects and detach their document
+timeline. No sampled objects survived in 104 ordinary WebKit visits after
+the fix. The earlier sporadic runtime and DOM retention remains unexplained.
+In separate 200-row probes, cumulative V8 heap growth and total pauses fell,
+while per-collection p95 rose from 0.9 to 1.8 ms. WebKit inspector GC
+intervals also fell. Keep the list opt-in pending direct commit and
+publication evidence and app-level memory and pause measurements.
+Search remains the smallest next list.
 Browser still requires its own dispatch, visibility and navigation tests.
 
 The [React follow-up](#react-fixes-after-step-9)
