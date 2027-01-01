@@ -1,0 +1,808 @@
+{
+  "exits": [
+    {
+      "visit": 0,
+      "size": 20,
+      "footprint": 372032880,
+      "constructors": 376049,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 58,
+      "repositories": 39
+    },
+    {
+      "visit": 1,
+      "size": 200,
+      "footprint": 632735424,
+      "constructors": 3230441,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 29,
+      "repositories": 19
+    },
+    {
+      "visit": 2,
+      "size": 20,
+      "footprint": 612435648,
+      "constructors": 3688914,
+      "liveVisits": 3,
+      "oldestAge": 2,
+      "models": 100,
+      "repositories": 75
+    },
+    {
+      "visit": 3,
+      "size": 200,
+      "footprint": 654051056,
+      "constructors": 6436183,
+      "liveVisits": 3,
+      "oldestAge": 3,
+      "models": 49,
+      "repositories": 33
+    },
+    {
+      "visit": 4,
+      "size": 20,
+      "footprint": 673466120,
+      "constructors": 6893487,
+      "liveVisits": 4,
+      "oldestAge": 4,
+      "models": 120,
+      "repositories": 89
+    },
+    {
+      "visit": 5,
+      "size": 200,
+      "footprint": 356386592,
+      "constructors": 9645721,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 6,
+      "size": 20,
+      "footprint": 339838752,
+      "constructors": 10083642,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 65,
+      "repositories": 46
+    },
+    {
+      "visit": 7,
+      "size": 200,
+      "footprint": 355165984,
+      "constructors": 12943756,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 8,
+      "size": 20,
+      "footprint": 368494392,
+      "constructors": 13394106,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 74,
+      "repositories": 59
+    },
+    {
+      "visit": 9,
+      "size": 200,
+      "footprint": 345311056,
+      "constructors": 16145991,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 42,
+      "repositories": 33
+    },
+    {
+      "visit": 10,
+      "size": 20,
+      "footprint": 328632168,
+      "constructors": 16611782,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 38,
+      "repositories": 33
+    },
+    {
+      "visit": 11,
+      "size": 200,
+      "footprint": 367642520,
+      "constructors": 19256519,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 47,
+      "repositories": 35
+    },
+    {
+      "visit": 12,
+      "size": 20,
+      "footprint": 370444184,
+      "constructors": 19694516,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 74,
+      "repositories": 49
+    },
+    {
+      "visit": 13,
+      "size": 200,
+      "footprint": 383879112,
+      "constructors": 22662115,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 53,
+      "repositories": 37
+    },
+    {
+      "visit": 14,
+      "size": 20,
+      "footprint": 348669896,
+      "constructors": 23124182,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 72,
+      "repositories": 48
+    },
+    {
+      "visit": 15,
+      "size": 200,
+      "footprint": 380798920,
+      "constructors": 25984321,
+      "liveVisits": 0,
+      "oldestAge": null,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 16,
+      "size": 20,
+      "footprint": 362579912,
+      "constructors": 26422542,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 65,
+      "repositories": 46
+    },
+    {
+      "visit": 17,
+      "size": 200,
+      "footprint": 378243016,
+      "constructors": 29282262,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 63,
+      "repositories": 42
+    },
+    {
+      "visit": 18,
+      "size": 20,
+      "footprint": 369018824,
+      "constructors": 29711480,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 125,
+      "repositories": 85
+    },
+    {
+      "visit": 19,
+      "size": 200,
+      "footprint": 394184648,
+      "constructors": 32571632,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 69,
+      "repositories": 45
+    },
+    {
+      "visit": 20,
+      "size": 20,
+      "footprint": 385288136,
+      "constructors": 33036305,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 133,
+      "repositories": 88
+    },
+    {
+      "visit": 21,
+      "size": 200,
+      "footprint": 404195272,
+      "constructors": 35682961,
+      "liveVisits": 2,
+      "oldestAge": 2,
+      "models": 70,
+      "repositories": 45
+    },
+    {
+      "visit": 22,
+      "size": 20,
+      "footprint": 368216008,
+      "constructors": 36108655,
+      "liveVisits": 3,
+      "oldestAge": 3,
+      "models": 133,
+      "repositories": 89
+    },
+    {
+      "visit": 23,
+      "size": 200,
+      "footprint": 383494112,
+      "constructors": 38857981,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 34,
+      "repositories": 29
+    },
+    {
+      "visit": 24,
+      "size": 20,
+      "footprint": 335939552,
+      "constructors": 39295139,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 105,
+      "repositories": 85
+    },
+    {
+      "visit": 25,
+      "size": 200,
+      "footprint": 352241632,
+      "constructors": 41939788,
+      "liveVisits": 2,
+      "oldestAge": 2,
+      "models": 38,
+      "repositories": 23
+    },
+    {
+      "visit": 26,
+      "size": 20,
+      "footprint": 333203424,
+      "constructors": 42373724,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 61,
+      "repositories": 42
+    },
+    {
+      "visit": 27,
+      "size": 200,
+      "footprint": 394119136,
+      "constructors": 45225958,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 43,
+      "repositories": 33
+    },
+    {
+      "visit": 28,
+      "size": 20,
+      "footprint": 351029240,
+      "constructors": 45652312,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 26,
+      "repositories": 27
+    },
+    {
+      "visit": 29,
+      "size": 200,
+      "footprint": 382355448,
+      "constructors": 48299363,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 59,
+      "repositories": 40
+    },
+    {
+      "visit": 30,
+      "size": 20,
+      "footprint": 367511544,
+      "constructors": 48735343,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 121,
+      "repositories": 83
+    },
+    {
+      "visit": 31,
+      "size": 200,
+      "footprint": 397379600,
+      "constructors": 51597371,
+      "liveVisits": 2,
+      "oldestAge": 2,
+      "models": 43,
+      "repositories": 33
+    },
+    {
+      "visit": 32,
+      "size": 20,
+      "footprint": 339478544,
+      "constructors": 52042514,
+      "liveVisits": 3,
+      "oldestAge": 3,
+      "models": 34,
+      "repositories": 32
+    },
+    {
+      "visit": 33,
+      "size": 200,
+      "footprint": 373114896,
+      "constructors": 54689409,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 43,
+      "repositories": 33
+    },
+    {
+      "visit": 34,
+      "size": 20,
+      "footprint": 347277328,
+      "constructors": 55123816,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 50,
+      "repositories": 39
+    },
+    {
+      "visit": 35,
+      "size": 200,
+      "footprint": 380782608,
+      "constructors": 58083673,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 36,
+      "size": 20,
+      "footprint": 329107472,
+      "constructors": 58507259,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 65,
+      "repositories": 46
+    },
+    {
+      "visit": 37,
+      "size": 200,
+      "footprint": 397510672,
+      "constructors": 61157248,
+      "liveVisits": 3,
+      "oldestAge": 2,
+      "models": 84,
+      "repositories": 58
+    },
+    {
+      "visit": 38,
+      "size": 20,
+      "footprint": 364267536,
+      "constructors": 61599727,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 61,
+      "repositories": 42
+    },
+    {
+      "visit": 39,
+      "size": 200,
+      "footprint": 374589456,
+      "constructors": 64345303,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 32,
+      "repositories": 30
+    },
+    {
+      "visit": 40,
+      "size": 20,
+      "footprint": 369756176,
+      "constructors": 64785589,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 74,
+      "repositories": 50
+    },
+    {
+      "visit": 41,
+      "size": 200,
+      "footprint": 400312336,
+      "constructors": 67429901,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 22,
+      "repositories": 13
+    },
+    {
+      "visit": 42,
+      "size": 20,
+      "footprint": 368674832,
+      "constructors": 67880264,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 87,
+      "repositories": 57
+    },
+    {
+      "visit": 43,
+      "size": 200,
+      "footprint": 387942440,
+      "constructors": 70842224,
+      "liveVisits": 2,
+      "oldestAge": 2,
+      "models": 21,
+      "repositories": 16
+    },
+    {
+      "visit": 44,
+      "size": 20,
+      "footprint": 366553128,
+      "constructors": 71272032,
+      "liveVisits": 3,
+      "oldestAge": 3,
+      "models": 80,
+      "repositories": 56
+    },
+    {
+      "visit": 45,
+      "size": 200,
+      "footprint": 413091880,
+      "constructors": 74020846,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 53,
+      "repositories": 37
+    },
+    {
+      "visit": 46,
+      "size": 20,
+      "footprint": 351447080,
+      "constructors": 74447270,
+      "liveVisits": 0,
+      "oldestAge": null,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 47,
+      "size": 200,
+      "footprint": 390662184,
+      "constructors": 77196150,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 33,
+      "repositories": 22
+    },
+    {
+      "visit": 48,
+      "size": 20,
+      "footprint": 369002536,
+      "constructors": 77633308,
+      "liveVisits": 0,
+      "oldestAge": null,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 49,
+      "size": 200,
+      "footprint": 538486824,
+      "constructors": 80382242,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 50,
+      "size": 20,
+      "footprint": 499599400,
+      "constructors": 80827141,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 64,
+      "repositories": 43
+    },
+    {
+      "visit": 51,
+      "size": 200,
+      "footprint": 527337512,
+      "constructors": 83575115,
+      "liveVisits": 3,
+      "oldestAge": 2,
+      "models": 80,
+      "repositories": 55
+    },
+    {
+      "visit": 52,
+      "size": 20,
+      "footprint": 502007848,
+      "constructors": 84020294,
+      "liveVisits": 4,
+      "oldestAge": 3,
+      "models": 142,
+      "repositories": 98
+    },
+    {
+      "visit": 53,
+      "size": 200,
+      "footprint": 547145768,
+      "constructors": 86669416,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 63,
+      "repositories": 42
+    },
+    {
+      "visit": 54,
+      "size": 20,
+      "footprint": 498272296,
+      "constructors": 87098954,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 127,
+      "repositories": 85
+    },
+    {
+      "visit": 55,
+      "size": 200,
+      "footprint": 519784488,
+      "constructors": 89743591,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 19,
+      "repositories": 13
+    },
+    {
+      "visit": 56,
+      "size": 20,
+      "footprint": 496764968,
+      "constructors": 90177993,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 83,
+      "repositories": 56
+    },
+    {
+      "visit": 57,
+      "size": 200,
+      "footprint": 534562856,
+      "constructors": 92924937,
+      "liveVisits": 3,
+      "oldestAge": 2,
+      "models": 49,
+      "repositories": 34
+    },
+    {
+      "visit": 58,
+      "size": 20,
+      "footprint": 471058472,
+      "constructors": 93359259,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 61,
+      "repositories": 42
+    },
+    {
+      "visit": 59,
+      "size": 200,
+      "footprint": 549947432,
+      "constructors": 96319962,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 25,
+      "repositories": 17
+    },
+    {
+      "visit": 60,
+      "size": 20,
+      "footprint": 503859240,
+      "constructors": 96768654,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 96,
+      "repositories": 73
+    },
+    {
+      "visit": 61,
+      "size": 200,
+      "footprint": 539887656,
+      "constructors": 99412829,
+      "liveVisits": 2,
+      "oldestAge": 2,
+      "models": 58,
+      "repositories": 35
+    },
+    {
+      "visit": 62,
+      "size": 20,
+      "footprint": 491259944,
+      "constructors": 99852708,
+      "liveVisits": 3,
+      "oldestAge": 3,
+      "models": 120,
+      "repositories": 78
+    },
+    {
+      "visit": 63,
+      "size": 200,
+      "footprint": 504449088,
+      "constructors": 102714130,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 64,
+      "size": 20,
+      "footprint": 489228352,
+      "constructors": 103165601,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 67,
+      "repositories": 46
+    },
+    {
+      "visit": 65,
+      "size": 200,
+      "footprint": 514836544,
+      "constructors": 105812251,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 21,
+      "repositories": 15
+    },
+    {
+      "visit": 66,
+      "size": 20,
+      "footprint": 471853120,
+      "constructors": 106270723,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 83,
+      "repositories": 58
+    },
+    {
+      "visit": 67,
+      "size": 200,
+      "footprint": 506021952,
+      "constructors": 109023295,
+      "liveVisits": 3,
+      "oldestAge": 2,
+      "models": 71,
+      "repositories": 59
+    },
+    {
+      "visit": 68,
+      "size": 20,
+      "footprint": 476235840,
+      "constructors": 109468205,
+      "liveVisits": 4,
+      "oldestAge": 3,
+      "models": 113,
+      "repositories": 79
+    },
+    {
+      "visit": 69,
+      "size": 200,
+      "footprint": 504514624,
+      "constructors": 112215355,
+      "liveVisits": 0,
+      "oldestAge": null,
+      "models": 3,
+      "repositories": 3
+    },
+    {
+      "visit": 70,
+      "size": 20,
+      "footprint": 499812416,
+      "constructors": 112639339,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 67,
+      "repositories": 46
+    },
+    {
+      "visit": 71,
+      "size": 200,
+      "footprint": 502188096,
+      "constructors": 115284375,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 23,
+      "repositories": 14
+    },
+    {
+      "visit": 72,
+      "size": 20,
+      "footprint": 502859840,
+      "constructors": 115750511,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 85,
+      "repositories": 57
+    },
+    {
+      "visit": 73,
+      "size": 200,
+      "footprint": 527878208,
+      "constructors": 118502329,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 50,
+      "repositories": 36
+    },
+    {
+      "visit": 74,
+      "size": 20,
+      "footprint": 477284416,
+      "constructors": 118950673,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 45,
+      "repositories": 36
+    },
+    {
+      "visit": 75,
+      "size": 200,
+      "footprint": 481085504,
+      "constructors": 121703245,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 39,
+      "repositories": 33
+    },
+    {
+      "visit": 76,
+      "size": 20,
+      "footprint": 474449984,
+      "constructors": 122165868,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 81,
+      "repositories": 53
+    },
+    {
+      "visit": 77,
+      "size": 200,
+      "footprint": 536021056,
+      "constructors": 125025596,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 21,
+      "repositories": 14
+    },
+    {
+      "visit": 78,
+      "size": 20,
+      "footprint": 517752896,
+      "constructors": 125488093,
+      "liveVisits": 2,
+      "oldestAge": 1,
+      "models": 92,
+      "repositories": 70
+    },
+    {
+      "visit": 79,
+      "size": 200,
+      "footprint": 495888472,
+      "constructors": 128240577,
+      "liveVisits": 1,
+      "oldestAge": 0,
+      "models": 17,
+      "repositories": 14
+    }
+  ],
+  "tails": {
+    "idleEnd": 431769688,
+    "settled": 376424512
+  }
+}

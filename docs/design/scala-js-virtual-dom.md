@@ -1033,10 +1033,14 @@ read selection state. At 200 rows, measured constructor calls fell from
 from 283 to 100 ms per 100 pairs. Desktop snapshots traced a detached
 viewport to ScrollArea layout cleanup and an article to Root listener
 cleanup. After releasing both references, a viewport still briefly had
-an internal WebKit root. Keep the list opt-in pending repeat cleanup
-and display checks, publication evidence, Desktop allocation bytes and
-GC pause measurements.
-Search remains the smallest next list.
+an internal WebKit root. The [post-cleanup measurements](scala-js-virtual-dom/step10-results.md#10d--post-cleanup-display-and-sustained-visits)
+put all 120 candidate P3/P4/P8 operations below 100 ms at the 90% tile
+threshold. All tracked detached DOM samples cleared during idle after
+80 visits, but late post-exit WebContent footprint remained elevated.
+Editing also invoked more constructors than React at 200 rows.
+Inspector GC intervals and memory samples leave pause times and
+cumulative allocation bytes unresolved. Keep Timeline opt-in and defer
+Search pending those checks, sustained memory comparisons and P7.
 Browser still requires its own dispatch, visibility and navigation tests.
 
 The [React follow-up](#react-fixes-after-step-9)
