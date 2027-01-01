@@ -64,7 +64,7 @@ expand(dir+'/Root.scala',[
   ['control.value = v',`{ ${count}("value"); control.value = v }`],
   ['control.checked = v',`{ ${count}("checked"); control.checked = v }`]
 ])
-expand('src/main/scala/marubinotto/vdom/VNode.scala',[
+expand('src/main/scala/marubinotto/vdom/html.scala',[
   ['mods.foldLeft(Fields())((f, m) => m(f))',`{
     ${count}("mods:" + mods.size)
     mods.foldLeft(Fields())((f, m) => m(f))

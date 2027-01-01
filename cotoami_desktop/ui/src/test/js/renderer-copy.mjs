@@ -12,7 +12,7 @@ const src='src/main/scala/marubinotto/vdom/'
 const current=readFileSync(src+'Root.scala','utf8')
 let root=['stable','array','stable-fields'].includes(variant) ? current :
   execFileSync('git',['show','f3941592:./'+src+'Root.scala'],{encoding:'utf8'})
-let vnode=readFileSync(src+'VNode.scala','utf8')
+let html=readFileSync(src+'html.scala','utf8')
 const reverse=`var i = old.size - 1
       while (i >= 0) {
         patch(old(i), items(i))
@@ -60,8 +60,8 @@ if(variant==='array'){
   root=replace(root,'result.toVector','Vector.tabulate(items.size)(i => result(i))')
 } else if(variant==='fields'||variant==='stable-fields'){
   // Retain the public Field constructor and plain function application.
-  vnode=replace(vnode,'final class Field[A]', 'class Field[A]')
-  vnode=replace(vnode,'  val key = Field',`  private final class Draft {
+  html=replace(html,'final class Field[A]', 'class Field[A]')
+  html=replace(html,'  val key = Field',`  private final class Draft {
     var attrs = Map.empty[String,String]
     var styles = Map.empty[String,String]
     var events = Map.empty[String,dom.Event => Unit]
@@ -78,11 +78,13 @@ if(variant==='array'){
       }
     }
   val key = Field`)
-  for(const [name,map,type] of [['attr','attrs','String'],['style','styles','String'],['handler','events','dom.Event => Unit']]){
-    vnode=replace(vnode,name+'(name: String) = Field['+type+']',
+  for(const [name,map,type] of [['attr','attrs','String'],['style','styles','String']]){
+    html=replace(html,name+'(name: String) = Field['+type+']',
       name+'(name: String): Field['+type+'] = common['+type+']((d,v) => d.'+map+' = d.'+map+'.updated(name,v))')
   }
-  vnode=replace(vnode,'= mods.foldLeft(Fields())((f, m) => m(f))',`= {
+  html=replace(html,'handler[E <: dom.Event](name: String) = Field[E => Unit]',
+    'handler[E <: dom.Event](name: String): Field[E => Unit] = common[E => Unit]((d,v) => d.events = d.events.updated(name,v.asInstanceOf[dom.Event => Unit]))')
+  html=replace(html,'= mods.foldLeft(Fields())((f, m) => m(f))',`= {
     if (mods.size >= 2 && mods.forall(_.isInstanceOf[Write])) {
       val draft = new Draft
       mods.foreach(_.asInstanceOf[Write].write(draft))
@@ -95,4 +97,5 @@ if(variant==='array'){
   if(paths[variant]) root=replace(root,marker,'    '+paths[variant]+'\n'+marker)
 }
 writeFileSync(dir+'/Root.scala',root)
-writeFileSync(dir+'/VNode.scala',vnode)
+writeFileSync(dir+'/VNode.scala',readFileSync(src+'VNode.scala'))
+writeFileSync(dir+'/html.scala',html)
