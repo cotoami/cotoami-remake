@@ -2256,3 +2256,130 @@ COTOAMI_VDOM_PATH=0 で再ビルド。ソース単位の切り戻しは 56aba9d4
   WKWebView の遅延試験では登録完了後の解約は成功。attach 完了前の unmount は
   close 0回、破棄後の state 通知3回。resize 完了待ちでは close 1回、破棄後の通知1回。
   候補ではこの2件を修正対象にする。
+
+### 実装と境界
+
+5d1d3d8c で基準を採取し、520dad12 で候補を追加、a3f6f086 で検証を拡張。
+`COTOAMI_VDOM_BROWSER=1` で有効。指定なしと `COTOAMI_VDOM_PATH=0` は React。
+10A の既定、他の各スイッチ、両エントリ、Rust の API と配布用権限は変更なし。
+候補を取り除く場合は a3f6f086、520dad12 の順に戻せる。
+
+- BrowserShell.surface は両版共通の React SplitPane と子画面の受け渡しを担当。
+  VBrowserShell は toolbar の中身と slot の placeholder を共通 DSL で構築し、
+  VDomHost でマウント。toolbar は保持し、ペイン構成に依存する slot だけ再マウント。
+  shell、header、main、slot の外枠は React。親の Cmd、Sub とモデルへの接続は変更なし。
+- 状態は State と update に集約。フォーカス中の下書き、実 URL、履歴ボタン、
+  読込、エラーと各ペインを管理。タイトルはウィンドウ更新の重複防止に保持し、
+  選択範囲はオーバーレイへ直接送る。未使用の React state と capture ID は持たない。
+- BrowserSession が各マウントの Tauri 呼び出し、4購読、ウィンドウイベント、
+  ResizeObserver とフレームの所有者。最新の props と URL でイベントを絞り込む。
+  slot の実測値とウィンドウの上端差を使い、初回も slot がある状態でのみ attach。
+  resize は同時に1件と保留1件。抑止・破棄で世代を進め、古い完了を無視。
+  旧 attach が遅れて成功したら close し、その完了まで同一ラベルの次の attach を待たせる。
+  登録が遅れた listener は登録完了時に解除する。
+- 設計初期案の全操作を FUI Cmd/Sub と VDOM Controller へ移す段階は未到達。
+  現在の親が ReactNode を渡す境界に合わせ、React の layout effect が所有者を起動・終了する。
+  SplitPane、履歴・ダウンロード一覧、タイムライン、エディタ、アプリルートは対象外。
+
+### 再現方法
+
+macOS 26.7.1 arm64、WebKit 21624.5.1.11.3。Desktop UI ディレクトリで
+次の手順を各設定で実行。別のテスト窓がフォーカスを奪わないように順番に起動する。
+
+```sh
+set -e
+export COTOAMI_VDOM_BROWSER=1
+for mode in 1 0; do
+  export COTOAMI_VDOM_PATH=$mode
+  sbt test fullLinkJS
+  sh src/test/js/browser-shell.sh
+  sh src/test/js/browser-pack.sh
+  sh src/test/js/browser-desktop.sh
+  python3 src/test/js/browser-run.py
+  python3 src/test/js/browser-run.py
+done
+unset COTOAMI_VDOM_BROWSER COTOAMI_VDOM_PATH
+sbt test fullLinkJS
+```
+
+ShellProbe はメモリ上のモデルと仮のペインを用意。通常の Main、DB の復元、
+下書き保存と投稿を通さず BrowserShell.component を直接マウント。
+WKWebView は製品 CSS と Tauri のテストダブルを使用。Desktop は render-metrics
+付きの専用リリース Shell Checks（app.cotoami.webviewchecks、アドホック署名、公証なし）。
+実際の Rust コマンドと子 WebView を使用。Python がループバック上で合成ページ2枚を配信し、
+新規の検証ログだけを読み、起動したプロセスを終了する。検証対象はシェルの終了処理。
+通常のアプリ全体の終了シーケンスは通らない。
+
+配布設定のままでは 38176 番ポートの子ページからの browser_scroll_state が
+ACL で拒否された。検証ビルドのみ、既存の browser-content 権限の対象を
+`http://127.0.0.1:38176` と `browser-content-main-embedded` に限定。
+配布時の外部サイトでの権限確認とは区別する。
+
+### 比較結果
+
+[WKWebView 候補](step10-results/520dad12/10E/candidate-wk.json) と
+[強制 React](step10-results/520dad12/10E/react-wk.json) の遅延試験。
+各セルは close 呼出数 / 破棄後の状態通知数 / 残った購読数。
+React の ok は基準の操作が最後まで走ったことを表し、既知の不具合を許容する。
+候補は遅延時の数もアサートする。
+
+|破棄時点|React|候補|
+|---|---|---|
+|4購読の登録待ち|0 / 0 / 0|0 / 0 / 0|
+|attach 待ち|0 / 3 / 0|1 / 0 / 0|
+|resize 待ち|1 / 1 / 0|1 / 0 / 0|
+
+候補では attach と close を別々に保留し、抑止、破棄、同ラベル再マウント後に
+保留を解除。先行 child の close 前に次の attach が走らず、2回の作成と2回の解放、
+購読残り0を確認。明示 detach/attach、ダウンロード表示要求、URL 入力中の通知、
+blur、検索文字列の変換、非対応 scheme の拒否、履歴のスクロール復元コマンドも検査。
+検索はテストダブル内だけで外部アクセスなし。WK の上端補正は合成値7 px。
+
+Desktop の記録は [候補1](step10-results/520dad12/10E/candidate-desktop-1.json)、
+[候補2](step10-results/520dad12/10E/candidate-desktop-2.json)、
+[強制 React 1](step10-results/520dad12/10E/react-desktop-1.json)、
+[強制 React 2](step10-results/520dad12/10E/react-desktop-2.json)。
+expected は slot の DOMRect と上端補正、actual は子 WebView の position と size
+を scaleFactor で割った論理 px。比較の許容差は各成分2 px 未満。各操作の450 ms 後を採取。
+初期、ウィンドウ変更、履歴ペイン、タイムライン折畳み、展開、幅変更、
+ダウンロード切替、サイドバーを閉じる、抑止解除、閉じて再オープンの順。
+
+|主な操作|x|y|幅|高さ|
+|---|---:|---:|---:|---:|
+|ウィンドウ変更後|0|54|1050|646|
+|履歴ペイン|343|54|707|646|
+|タイムライン展開|343|54|464|646|
+|タイムライン幅300|343|54|404|646|
+|抑止解除|0|54|747|646|
+|再オープン|0|54|1050|646|
+
+ページ one → two、戻る、進む、再読込、履歴から one へ移動。
+アドレス欄の DOM 同一性と focus、Go の mousedown 抑止、子ページの input の
+focus イベント、実ページのスクロールと選択に対するオーバーレイの clip/post を検査。
+投稿先は probe のコールバック。抑止、閉じる、pagehide と beforeunload の連続送出後は
+getAllWebviews から対象ラベルが消えることを確認。正確な呼出数は WK のテストダブルで測定。
+
+予備試験では候補で戻った後の URL が空の回と、別の回で2ページ目の post が
+時間内に届かなかった例が各1回。どちらも同じバイナリの再試行で成功。
+単一接続の HTTP サーバーで GET が数秒遅れる例もあり、最終比較では
+ThreadingHTTPServer に変更し、前面の試験を直列化した。原因は確定していない。
+
+### 判定と未検証範囲
+
+最終 Desktop 比較は両版各2回成功。計40組の実測と期待値の差は全成分0。
+candidate フラグを除く結果 JSON は4回とも一致。WK の両版も完走し、
+候補の遅延解放条件が成立。**BrowserShell はこの境界での選択制を維持**。
+既定の React 版には上記の遅延時の問題が残る。
+
+- 実機でも操作は自動化。物理マウスでのペイン連続ドラッグ中の全フレーム、
+  実キーボードでのフォーカス移動、複数ディスプレイ間の倍率変更は未検証。
+- モードとペインの props は合成。通常の親から別ウィンドウを起動する経路、
+  実 DB への保存、外部サイト、実ファイルのダウンロード、OS による強制終了、
+  Rust の close 失敗と再試行は未検証。遅延は WK で注入しており、Rust 側から
+  同ラベルの新規作成後に届く旧イベントには世代 ID がないため区別できない。
+- 10B の下書き、10C・10D の既定化、他の一覧、エディタの IME と P6・P7、
+  10F 以降の判断は変更なし。
+
+候補、強制 React、既定の各設定で sbt test（51 suites、304件）と fullLinkJS 成功。
+最後の生成設定は FooterBuild.useVDom のみ true、PanelBuild.browser は false。
+通常のリンク先に ShellProbe モジュールなし。検証バンドルは各 target 配下に分離。

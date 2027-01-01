@@ -1,0 +1,165 @@
+{
+  "browser_attach": [
+    1,
+    0,
+    0
+  ],
+  "browser_resize": [
+    1,
+    0,
+    0
+  ],
+  "candidate": true,
+  "downloads": {
+    "actual": [
+      343,
+      61,
+      119,
+      746
+    ],
+    "expected": [
+      343,
+      61,
+      119,
+      746
+    ]
+  },
+  "folded": {
+    "actual": [
+      343,
+      61,
+      403,
+      746
+    ],
+    "expected": [
+      343,
+      61,
+      403,
+      746
+    ]
+  },
+  "history0": "http://127.0.0.1:38176/one",
+  "history1": "http://127.0.0.1:38176/two",
+  "history2": "http://127.0.0.1:38176/two",
+  "initial": {
+    "actual": [
+      0,
+      61,
+      900,
+      746
+    ],
+    "expected": [
+      0,
+      61,
+      900,
+      746
+    ]
+  },
+  "normal": {
+    "actual": [
+      0,
+      61,
+      462,
+      746
+    ],
+    "expected": [
+      0,
+      61,
+      462,
+      746
+    ]
+  },
+  "ok": true,
+  "plugin:event|listen": [
+    0,
+    0,
+    0
+  ],
+  "reopen": {
+    "actual": [
+      0,
+      61,
+      765,
+      746
+    ],
+    "expected": [
+      0,
+      61,
+      765,
+      746
+    ]
+  },
+  "reopen_browser_attach": true,
+  "reopen_browser_close": true,
+  "requests": true,
+  "resize": {
+    "actual": [
+      0,
+      61,
+      765,
+      746
+    ],
+    "expected": [
+      0,
+      61,
+      765,
+      746
+    ]
+  },
+  "show": {
+    "actual": [
+      0,
+      61,
+      462,
+      746
+    ],
+    "expected": [
+      0,
+      61,
+      462,
+      746
+    ]
+  },
+  "timeline": {
+    "actual": [
+      343,
+      61,
+      179,
+      746
+    ],
+    "expected": [
+      343,
+      61,
+      179,
+      746
+    ]
+  },
+  "trail": {
+    "actual": [
+      343,
+      61,
+      422,
+      746
+    ],
+    "expected": [
+      343,
+      61,
+      422,
+      746
+    ]
+  },
+  "width": {
+    "actual": [
+      343,
+      61,
+      119,
+      746
+    ],
+    "expected": [
+      343,
+      61,
+      119,
+      746
+    ]
+  }
+}
