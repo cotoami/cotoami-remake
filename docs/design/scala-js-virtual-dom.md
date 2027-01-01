@@ -1002,7 +1002,11 @@ preserve the React scroll owner and let a parent own its status and
 navigation rows without nested hosts. The cost is maintaining both view
 descriptions until the remaining article, input and overlay dependencies
 are ready. Native disclosure and repository-controlled switches need no
-new local queue. Keep these trials opt-in pending release evidence.
+new local queue. The [fresh-profile comparison](scala-js-virtual-dom/step10-results.md#10c-fresh-profiles-and-stacked-dialogs)
+found 18–19 ms p95 for Repost DOM changes in both builds. Opening Stock
+remounts the split pane. Reopening the password dialog after confirmation
+cancellation restores the value with focus on the document body. Keep
+these trials opt-in pending paint, accessibility and lifetime evidence.
 [DSL-1](scala-js-virtual-dom/step10-results.md#dsl-1) shares HTML tags,
 attributes and typed native handlers across the migrated views. The
 [HTML DSL](../../cotoami_desktop/ui/src/main/scala/marubinotto/vdom/html.scala)
