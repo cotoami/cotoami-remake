@@ -2827,3 +2827,19 @@ Desktop 物理操作と P8 は未確認。Rust 変更なし。次は ModalNewCli
 候補 Vite target/inc-dist 成功（大きい chunk 等の警告あり）。JS に ShellProbe /
 EditorProbe / FooterProbe / TimelineProbe の名前なし。DIALOGS=1 + PATH=0 と
 既定で対象各14件成功。既定 fullLinkJS 成功、FooterBuild の true は10Aのみ。
+
+### 6c — ModalNewClient
+
+87bdb0d4 で現行 React の OwnerPasswordSpec / InputPasswordSpec 計15件成功。
+jsdom で初期状態、ID 不正と未登録応答、固定権限と3種の切替、登録中のボタン、
+模擬認証失敗時の通知コマンド生成と ID・権限を保持した再試行、成功後の
+生成パスワード・読取専用状態・OK の閉じる通知を確認。
+
+1c650c40 で COTOAMI_VDOM_DIALOGS=1 の本文を VDomHost に移し PanelNodes.field を再利用。
+候補 sbt test fullLinkJS 315件、JS 23件成功。Vite target/client-dist 成功
+（大きい chunk 等の警告あり）。JS に ShellProbe / EditorProbe / FooterProbe /
+TimelineProbe の名前なし。DIALOGS=1 + PATH=0 と既定で対象各15件成功。
+既定 fullLinkJS 成功、FooterBuild の true は10Aのみ。
+
+実認証・登録、共通エラー通知の実表示、Desktop 物理操作と P8 は未確認。
+Rust 変更なし。次は6d ModalConfirm の message と呼出元。識別子110751から。
