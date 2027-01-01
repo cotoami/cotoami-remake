@@ -130,18 +130,53 @@ class OwnerPasswordSpec extends AsyncFunSuite {
   }
 
   test("only a configured local profile offers Change") {
-    def profile(context: Model, node: Id[Node]) = RenderOwnerPassword(
-      ReactNode.toJs(FieldOwnerPassword(FieldOwnerPassword.Model(node))(using context, _ => ()))
-    )
-    val configured = app().copy(hasOwnerPassword = true)
-    val remote = app(parent).copy(hasOwnerPassword = true)
-    assert(profile(app(), local).isEmpty)
-    assert(profile(remote, parent).isEmpty)
-    assert(profile(remote, local).isEmpty)
-    assert(profile(configured, parent).isEmpty)
-    val field = profile(configured, local)
-    assert(field.contains(configured.i18n.text.FieldOwnerPassword))
-    assert(field.contains(configured.i18n.text.Owner_change))
+    import org.scalajs.dom
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      var events = List.empty[Msg]
+      def profile(context: Model, node: Id[Node]): Unit =
+        FlushSync(() => root.render(FieldOwnerPassword(FieldOwnerPassword.Model(node))(
+          using context, msg => events = msg.into :: events
+        )))
+      val configured = app().copy(hasOwnerPassword = true)
+      val remote = app(parent).copy(hasOwnerPassword = true)
+      for ((context, node) <- Seq((app(), local), (remote, parent),
+          (remote, local), (configured, parent))) {
+        profile(context, node)
+        assert(container.firstChild == null)
+      }
+      def button = container.querySelector(
+        ".field.owner-password > section.field-content > button.contrast.outline"
+      ).asInstanceOf[dom.html.Button]
+      profile(configured, local)
+      val change = button
+      assert(container.querySelector(".field-name").textContent == configured.i18n.text.FieldOwnerPassword)
+      assert(change.getAttribute("type") == "button")
+      assert(change.textContent == configured.i18n.text.Owner_change)
+      profile(configured, local)
+      assert(button == change)
+      change.click()
+      val open = Modal.Msg.OpenModal(Modal.SetOwnerPassword(Setup.Model(changing = true))).into
+      assert(events == List(open))
+      profile(remote, local)
+      assert(container.firstChild == null)
+      change.click()
+      profile(configured, local)
+      button.click()
+      assert(events == List(open, open))
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
   }
 
   test("only initial setup explains the password and changing it uses new password labels") {
