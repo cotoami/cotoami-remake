@@ -122,18 +122,6 @@ object NavigationChecks {
     require(calls.size == 9 && calls.last._2 == ModalParentSync.Msg.Close.into)
     val other = node.copy(id = Id("remote"), name = "<remote>")
     try {
-      def switch(busy: Boolean): Unit =
-        render(ModalSwitchNode(ModalSwitchNode.Model(node, other, switching = busy)))
-      switch(false)
-      val action = button(".buttons button:last-child")
-      require(el(".switching-to .name").textContent == other.name)
-      action.click()
-      switch(true)
-      require(action.disabled && action.getAttribute("aria-busy") == "true")
-      action.click()
-      render(ReactNode.empty)
-      action.click()
-      require(calls.size == 10 && calls.last._2 == ModalSwitchNode.Msg.Switch.into)
       val server = Server(ServerNode(other.id, date, "", false), None,
         Some(Server.NotConnected.Connecting(None)), None)
       val nodes = base.repo.nodes.put(node).put(other).copy(
@@ -142,6 +130,39 @@ object NavigationChecks {
         parents = base.repo.nodes.parents.append(ParentNode(other.id, date, 0, None, None, false)),
         servers = base.repo.nodes.servers.put(server))
       val model = base.copy(repo = base.repo.copy(nodes = nodes))
+      def switch(lang: String, busy: Boolean, error: Option[String] = None): Unit = {
+        val ctx = model.copy(i18n = I18n.fromBcp47(lang))
+        val text = ctx.i18n.text
+        render(ModalSwitchNode(ModalSwitchNode.Model(node, other, busy, error))(using ctx, send(4)))
+        require(el("h1").textContent.endsWith(text.ModalSwitchNode_title))
+        require(el(".preview p").textContent == text.ModalSwitchNode_message)
+        require(button(".buttons button:last-child").textContent == text.ModalSwitchNode_switch)
+        require(button(".buttons .cancel").textContent == text.Cancel)
+      }
+      switch("en", false)
+      val action = button(".buttons button:last-child")
+      require(el(".current .name").textContent == node.name)
+      require(el(".current .is-local").textContent == "(local)")
+      require(el(".switching-to .is-local") == null)
+      require(el(".switching-to .name").textContent == other.name)
+      action.click()
+      switch("ja", true)
+      require(action == button(".buttons button:last-child"))
+      require(action.disabled && action.getAttribute("aria-busy") == "true")
+      action.click()
+      switch("ja", false, Some("<offline>"))
+      require(el("section.error").textContent == "<offline>")
+      require(!action.disabled && action.getAttribute("aria-busy") == "false")
+      el(".switching-to .node").click()
+      button(".buttons .cancel").click()
+      render(ReactNode.empty)
+      action.click()
+      require(calls.drop(9) == Vector(
+        4 -> ModalSwitchNode.Msg.Switch.into,
+        4 -> modeless.ModelessNodeProfile.Msg.Open(other.id).into,
+        4 -> Modal.Msg.CloseModal(classOf[Modal.SwitchNode]).into
+      ))
+      calls = calls.dropRight(2)
       def navigation(pending: Boolean): Unit = render(html.div()(
         NavNodes(model, UiState())(using model, send(5)),
         NavCotonomas(NavCotonomas.Model(), SectionNodeTools.Model(pending))(other)(using model, send(5))
