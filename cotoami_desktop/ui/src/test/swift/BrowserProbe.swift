@@ -35,7 +35,7 @@ final class Probe: NSObject, WKNavigationDelegate {
                         }
                         print(selection
                             ? "Selection entry, Escape, resize, outside, overflow, keyed rows, actions, teardown"
-                            : "Read-only dialog entry, selection, Escape, resize, outside, three closes")
+                            : "Read-only dialog entry, selection, Escape, resize, outside, three stacked returns and closes")
                         exit(0)
                     }
                 }
