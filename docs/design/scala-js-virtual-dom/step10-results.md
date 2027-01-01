@@ -1012,3 +1012,172 @@ are retained separately from builds and local heap snapshots.
 保存、外部リンクの受け渡しが残る。ブラウザ側の Timeline、検索結果、ピン、
 詳細、トラバーサルへの拡大は、それぞれのスクロール・配置・リソース所有者を
 確認し、最初の一覧の判定を終えてから行う。
+
+## 10D — prepend invalidation and WebKit teardown
+
+Reference `ae59d537`, repost fix `903c941f`, driver `df6c0f92`, animation
+cleanup and probes `2c6a893d`. Same machine and offline fixture as the
+first trial. [Evidence](step10-results/903c941f/10D/repeat/). The folder
+names the first production fix. The final trial contains both fixes.
+The full footer and all 10C flags were off for the release comparison.
+
+### Why every row changed
+
+The old TimelineArticle held a complete Modal.Repost, including the
+focused room even when its label was hidden. Refreshing that record
+invalidated every payload. A disposable comparator diagnostic counted
+changed field names and identity checks without exporting user content.
+In [105004](step10-results/903c941f/10D/repeat/writes-105004.json.gz)
+all 200 existing misses on prepend were `dialog,payload`. No body, author,
+visible room or destination name changed. This was a dedicated fresh
+200-row prepend using the diagnostic bundle from 105001. Its timing is
+excluded. Separately the unchanged-room-copy test reproduced 401 shells
+and 201 bodies for initial display plus prepend. Replacing the equality
+check with timestamp or ID equality would lose same-timestamp renames.
+
+Only the trial now sends OpenRepost with the displayed original ID.
+Modal.update rechecks existence and eligibility and builds the form from
+the current repository. The measured path observes the new message and
+checks the committed ID. The regression builds 201 shells and 201 bodies
+total, including 200 on initial display. The retained button sees a
+renamed room. A removed post or newly ineligible root cannot open a
+dialog. Visible room and original-content invalidation remain independent.
+This still resolves row inputs for the entire list. Construction counts
+are not a count of comparisons, allocations or DOM writes.
+
+### WebKit ownership
+
+Run `sh src/test/js/timeline-webkit.sh` and `sh src/test/js/timeline-motion.sh`
+from cotoami_desktop/ui. The attached probe mounts Browser.mountWith and
+Renderer.react with the production TimelineView and MotionList, a small
+fixture program, and a real image blob owned by the fixture. It edits
+20 times at 200 rows per visit, expands a summary and viewer, prepends,
+then releases the runtime. It replays events on removed nodes. A separate
+probe tests both the legacy Flipper and MotionList through interruption
+and unmount. No production GC or scheduling changes.
+
+[WebKit 21624.5.1.11.3 observations](step10-results/903c941f/10D/repeat/webkit.txt):
+
+- The first shorter allocation pass left one runtime and model reachable.
+  With more collection opportunities both cleared, while all 8 sampled
+  rows, unrelated rows, triggers and dialogs survived across 8 visits.
+  Detached controls cleared. The issue persisted without the listener
+  counter. Removing the prepend animation cleared the retained nodes.
+- Disconnecting animation callbacks before cancel cleared all samples
+  without needing to unset the effect. The shared animator now also
+  disconnects on completion. No geometry or duration change.
+- Four interrupted and four completed visits alternated. Each had 3,221
+  tracked native listeners at the observation point and zero on disposal.
+  Both observer target counts and live object URLs returned to zero.
+  All sampled runtime, model, host, row, control, trigger and dialog weak
+  references cleared. The fixture explicitly revokes the media URL.
+  The offscreen diagram tests observer disposal, not an outstanding native
+  export. WeakRef results after allocation pressure are observations,
+  not a deterministic GC assertion or a whole-Desktop heap profile.
+
+### Release protocol
+
+Use two fresh numeric ids per build. Keep the window foreground through
+the final export. Set `COTOAMI_VDOM_TIMELINE=1` only for the candidate.
+
+```sh
+COTOAMI_CHECK_TIMELINE=latency sh src/test/js/readiness-writes.sh "$write_id"
+python3 ../../docs/design/scala-js-virtual-dom/write-report.py \
+  "$HOME/Library/Logs/app.cotoami.webviewwrites/render-metrics" \
+  "../../cotoami_node/target/desktop-webview-v1/writes-$write_id" --latency
+sh src/test/js/readiness-release.sh "$id" prepare
+COTOAMI_CHECK_TIMELINE=repeat sh src/test/js/readiness-release.sh "$id" check
+```
+
+The first diagnostic script changed while running and required launching
+its finished bundle separately. 105001 and 105002 both stopped on hidden
+windows at index 1. Their partial exports are archived separately.
+The latency driver now requests visibility and focus inside its dedicated
+app before measurement and still checks visibility. Fresh batches ran
+serially. Some compilation overlapped both arms. The pre-cleanup builds
+105005 and 105007 were superseded before launch. Each compressed trace
+contains an array of original exports sorted by launch index. The write
+report checked the integrity and exact post changes of each database copy.
+No independent P7 replay was run. Incidental draft events are excluded.
+
+### Results
+
+[Write samples](step10-results/903c941f/10D/repeat/writes.csv). Desktop
+release 105003 (React list) and 105008 (trial). Twenty independent launches
+per operation and size per build, zero failures in all 160 verified copies.
+Median / nearest-rank p95 / max in ms, synthetic click through the
+second-frame proxy, including host cost. These reset-limited observations
+are exploratory.
+
+| Operation | Rows | React | Trial | React → trial shells | React → trial Markdown |
+|---|---:|---:|---:|---:|---:|
+| P3 prepend | 20 | 40.5 / 45 / 50 | 40 / 52 / 54 | 21 → 1 | 22–23 → 4 |
+| P3 prepend | 200 | 78 / 88 / 88 | 66 / 73 / 75 | 201 → 1 | 202–203 → 4 |
+| P4 edit | 20 | 43.5 / 48 / 48 | 46.5 / 57 / 57 | 20–40 → 20–21 | 20 → 1 |
+| P4 edit | 200 | 58 / 74 / 74 | 52.5 / 73 / 75 | 200–400 → 200–201 | 200 → 1 |
+
+Counts include intermediate states. Four Markdown renders on P3 include
+work outside the new article. All 40 trial prepends constructed one shell.
+The 200-row prepend recorded 8/55 React intervals over 50 ms versus 0/59
+in the trial. All other write cells had zero. P4 continues to invalidate
+buttons when the editor closes. The P4 median at 200 rows is below the
+historical original and optimized values of 102 and 65 ms and P3 below
+100 and 83 ms. At 20 rows P4 is above the historical optimized 42 ms.
+Those [older measurements](step2.md) had three samples per cell and a
+different protocol. They are context, not new paired runs.
+
+**Smaller lists.** P3/P4 p95 at 20 rows increased by 7/9 ms. The p95
+from click to matching commit was 33/31 ms in React and 29/29 ms in the
+trial. The two slowest trial samples in each cell spanned four recorded
+frame intervals. Median accumulated view time increased from 5/4 to 8/6
+ms and from 6/6 to 12/10 at 200 rows. The trial does more work before
+the React commit, including resolving inputs and constructing the list.
+The tails cannot be attributed to extra commits alone. Profile this
+work and repeat under controlled load before extrapolating the gains.
+
+[Selection and Repost sets](step10-results/903c941f/10D/repeat/checks.csv).
+105006 and 105009 passed all nine groups. Each operation used 3 sets of
+10 warm-ups plus 100 measured observations per direction, size and target.
+P5 checked Post 1000 and 0999, node identity, class and selection count.
+P8 checked Post 0997, destinations, input focus, closing and stale clicks.
+The table shows the range of per-set p95s in ms. Medians were 33–34 ms
+for P5 and 16–17 ms for P8. Click through the frame after observing
+selection and DOM polling for dialog presence are different endpoints.
+
+| Endpoint | React 20 | Trial 20 | React 200 | Trial 200 |
+|---|---:|---:|---:|---:|
+| P5 select | 34–35 | 35–36 | 35–36 | 35–36 |
+| P5 clear | 35 | 35–36 | 35–36 | 35–36 |
+| P8 open | 18 | 18–19 | 18–19 | 18–19 |
+| P8 close | 18–19 | 19 | 18 | 18 |
+
+The previous 94 ms open was not reproduced (trial max 19 ms at 200).
+D4 retained the same anchor at −247 px, restored 350 px, and started
+the other room at 0. Both releases recorded 250 ms motion and none with
+reduced motion. Menu, interrupted selection, diagram zoom, edit and
+folding also passed. The smoke probes cannot establish first paint.
+
+[Automated checks](step10-results/903c941f/10D/repeat/automated.txt).
+Scala passed 291 tests each with default flags and all 10C flags plus
+Timeline. The generated suites passed 57 and Node passed 19. Vite built
+default, forced React, Timeline and combined. Checked production chunks
+for probe markers and candidate keys. Repeated the V8 heap check,
+direct and bridge interactions, and both motion hosts. Two additional
+eight-visit WebKit runs had zero sampled survivors each, for 24 visits
+across the three final runs. No first-paint, allocation profile or GC
+pause trace from the actual Desktop WebContent process was obtained.
+
+### Decision on other lists
+
+**判断**　先頭追加での全行再構築と、アニメーション中の破棄で確認した
+DOM 保持は修正済み。実描画の判定、20行での遅いサンプル、実アプリでの
+保持と GC、保留中の P7 が残るため、step10.md の展開条件は未達。
+通常起動はパスのみ。試験は `COTOAMI_VDOM_TIMELINE=1`、解除はこの変数を
+外して再ビルド、全 React は `COTOAMI_VDOM_PATH=0`。10B と 10C の判断は維持。
+
+| 対象 | 移行判断と必要な確認 |
+|---|---|
+| PaneSearch | 条件を満たした後の最小候補。親記事と詳細の操作は ModelessCoto を開く。検索固有の配送とページ追加、検索切替でのキーとスクロールを検証する。 |
+| Browser CotoTimeline | SectionTimeline を共用するが別のランタイムと配送を持つ。ブラウザ側のキュー接続、非表示・再表示、リンク先と部屋切替を確認する。 |
+| SectionPins | Document、Columns、Masonry 間で記事を再配置する。列移動、寸法監視、画像読み込みとスクロール所有者の検証が必要。 |
+| SectionTraversals・詳細 | 同じ記事が複数の経路に出現する。出現単位のキー、横方向の遅延表示と取り消し、フォーカス復帰、グラフの解放が必要。 |

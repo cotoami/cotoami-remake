@@ -1002,12 +1002,17 @@ new local queue. Keep these trials opt-in pending release evidence.
 The [first 10D list](scala-js-virtual-dom/step10-results.md#10d--first-main-window-timeline)
 is opt-in with `COTOAMI_VDOM_TIMELINE=1`. Main uses the existing runtime
 for local work and keeps the React scroll owner. One keyed list replaces
-all posts inside it. The trial adds 51,741 uncompressed main-chunk bytes
-over the path-only build. A 200-row release edit built one Markdown body
-versus 200, although closing the editor still rebuilt 200 shells. Prepend
-showed no timing gain in the smoke run. Keep the React fallback and test
-the duplicate article, Markdown and media views together until paint,
-native interactions and WebKit retention support a broader switch.
+all posts inside it. The [10D follow-up](scala-js-virtual-dom/step10-results.md#10d--prepend-invalidation-and-webkit-teardown)
+moves hidden repost destinations out of render inputs and resolves them
+on delivery. At 200 rows the saved prepend builds one shell. Median / p95
+of the second-frame proxy fell from 78 / 88 to 66 / 73 ms against the
+current React list. At 20 rows the prepend and edit tails grew. The trial
+adds 52,050 uncompressed main-chunk bytes over path-only. Disconnecting
+FLIP handlers released sampled detached trees on WebKit. Keep the switch
+opt-in and test duplicate markup together. Before expanding, establish
+first paint, profile input resolution, verify retention in Desktop and
+complete the deferred publication check. Search is the smallest separate
+candidate once those checks pass.
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React
