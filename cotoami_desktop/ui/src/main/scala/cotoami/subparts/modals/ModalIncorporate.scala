@@ -2,6 +2,7 @@ package cotoami.subparts.modals
 
 import marubinotto.fui.toCmd
 import scala.util.chaining._
+import org.scalajs.dom
 import marubinotto.react.ReactNode
 import marubinotto.react.html._
 
@@ -13,7 +14,7 @@ import cotoami.models.{Id, Node, Server, ServerNode}
 import cotoami.backend.{ClientNodeSession, ErrorJson, ServerBackend}
 import cotoami.repository.{Nodes, Root}
 import cotoami.subparts.forms.fieldInput
-import cotoami.subparts.{Modal, PartsCoto, PartsNode}
+import cotoami.subparts.{Modal, PanelBuild, PanelNodes, PartsCoto, PartsNode}
 
 object ModalIncorporate {
 
@@ -214,7 +215,8 @@ object ModalIncorporate {
   private def sectionConnect(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    section(className := "connect")(
+    if (PanelBuild.dialogs) connectView(model)
+    else section(className := "connect")(
       form()(
         // Node URL
         fieldInput(
@@ -249,6 +251,50 @@ object ModalIncorporate {
       )
     )
 
+  private def connectView(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    import marubinotto.vdom.html as v
+    val t = context.i18n.text
+    val validation = model.validateNodeUrl
+    val blocked = !model.readyToConnect || context.repo.nodes.selfId.isEmpty
+    PanelNodes.sectionHost(("connect", v.form()(
+      PanelNodes.field("field-node-url", t.ModalIncorporate_nodeUrl)(
+        v.input(
+          v.`type` := "text",
+          v.placeholder := "https://example.com",
+          v.value := model.nodeUrlInput,
+          v.readOnly := model.connecting,
+          v.ariaInvalid := (if (validation.notYetValidated) "" else validation.failed.toString),
+          v.onInput := (e => dispatch(Msg.NodeUrlInput(e.currentTarget.asInstanceOf[dom.html.Input].value)))
+        ),
+        validation.firstError.map(e =>
+          v.section(v.className := "validation-error")(e.defaultMessage)
+        )
+      ),
+      PanelNodes.field("", t.Password)(
+        v.input(
+          v.`type` := "password",
+          v.value := model.passwordInput,
+          v.readOnly := model.connecting,
+          v.ariaInvalid := "",
+          v.onInput := (e => dispatch(Msg.PasswordInput(e.currentTarget.asInstanceOf[dom.html.Input].value)))
+        )
+      ),
+      v.div(v.className := "buttons")(
+        v.button(
+          v.`type` := "submit",
+          v.disabled := blocked,
+          v.ariaBusy := model.connecting.toString,
+          v.onClick := (e => {
+            e.preventDefault()
+            if (!blocked) dispatch(Msg.Connect)
+          })
+        )(t.Preview)
+      )
+    )))
+  }
+
   private def sectionIncorporate(
       model: Model,
       nodeSession: ClientNodeSession
@@ -256,14 +302,16 @@ object ModalIncorporate {
     section(className := "incorporate")(
       // Node preview
       section(className := "node-preview")(
-        section(className := "node")(PartsNode.spanNode(nodeSession.server)),
+        if (PanelBuild.dialogs)
+          PanelNodes.sectionHost(("node", PanelNodes.profile(nodeSession.server)))
+        else section(className := "node")(PartsNode.spanNode(nodeSession.server)),
         sectionChildPrivileges(nodeSession),
         nodeSession.serverRoot.map { case (_, coto) =>
           PartsCoto.sectionCotonomaContent(coto)
             .map(section(className := "node-description")(_))
         }
       ),
-      if (cotoami.subparts.PanelBuild.dialogs) actions(model)
+      if (PanelBuild.dialogs) actions(model)
       else div(className := "buttons")(
         button(
           `type` := "button",
@@ -303,11 +351,16 @@ object ModalIncorporate {
 
   private def sectionChildPrivileges(
       nodeSession: ClientNodeSession
-  )(using context: Context): ReactNode =
-    section(className := "child-privileges")(
-      s"${context.i18n.text.ChildPrivileges}: ",
-      span(className := "privileges")(
-        PartsNode.childPrivileges(nodeSession.childPrivileges).mkString(", ")
-      )
+  )(using context: Context): ReactNode = {
+    val label = s"${context.i18n.text.ChildPrivileges}: "
+    val privileges = PartsNode.childPrivileges(nodeSession.childPrivileges).mkString(", ")
+    if (PanelBuild.dialogs) {
+      import marubinotto.vdom.html as v
+      PanelNodes.sectionHost(("child-privileges", v.group()(
+        label, v.span(v.className := "privileges")(privileges)
+      )))
+    } else section(className := "child-privileges")(
+      label, span(className := "privileges")(privileges)
     )
+  }
 }
