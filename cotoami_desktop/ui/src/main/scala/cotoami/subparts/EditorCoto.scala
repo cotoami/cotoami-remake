@@ -397,12 +397,14 @@ object EditorCoto {
           onDraftCommitted = dispatch
         ),
         Option.when(enableImageInput) {
-          div(className := "input-image")(
-            InputFile(
-              message = context.i18n.text.EditorCoto_inputImage,
-              onSelect = file => dispatch(Msg.FileInput(file))
+          val message = context.i18n.text.EditorCoto_inputImage
+          val select = (file: dom.Blob) => dispatch(Msg.FileInput(file))
+          if (PanelBuild.editor)
+            marubinotto.react.VDomHost(
+              "input-image",
+              InputFile.view(marubinotto.vdom.VNode.Text(message), select)
             )
-          )
+          else div(className := "input-image")(InputFile(message, select))
         }
       )
 

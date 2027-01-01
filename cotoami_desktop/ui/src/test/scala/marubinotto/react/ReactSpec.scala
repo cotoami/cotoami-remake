@@ -184,14 +184,29 @@ class ReactSpec extends ReactMount {
     }
   }
 
-  test("file picker accepts one image via change or drop and clears drag state") {
+  test("React file picker accepts one image and releases drop guards") {
+    checkPicker(candidate = false)
+  }
+
+  test("VDOM file picker accepts one image and releases drop guards") {
+    checkPicker(candidate = true)
+  }
+
+  private def checkPicker(candidate: Boolean) = {
     mounted { (root, container) =>
       var selected = Vector.empty[dom.Blob]
-      Flush(() =>
-        root.render(
-          cotoami.subparts.InputFile("Image", file => selected :+= file)
-        )
-      )
+      def render(message: String, receive: dom.Blob => Unit): Unit = {
+        import cotoami.subparts.InputFile
+        Flush(() => root.render(
+          if (candidate)
+            VDomHost("input-image", InputFile.view(
+              marubinotto.vdom.VNode.Text(message), receive
+            ))
+          else InputFile(message, receive)
+        ))
+      }
+      var stale = false
+      render("Image", _ => stale = true)
       val picker = container.querySelector("input").asInstanceOf[dom.html.Input]
       val area = container.querySelector("section")
       val window = dom.window.asInstanceOf[js.Dynamic]
@@ -202,6 +217,19 @@ class ReactSpec extends ReactMount {
       ).asInstanceOf[dom.File]
       val image = file("image/png")
       val text = file("text/plain")
+      assert(picker.`type` == "file" && picker.accept == "image/*")
+      assert(!picker.multiple && picker.parentElement.localName == "label")
+      def outside(name: String, kind: String): Boolean = {
+        val event = js.Dynamic.newInstance(window.Event)(
+          name, js.Dynamic.literal(bubbles = true, cancelable = true)
+        )
+        event.dataTransfer = js.Dynamic.literal(types = js.Array(kind))
+        !container.dispatchEvent(event.asInstanceOf[dom.Event])
+      }
+      for (name <- Seq("dragover", "drop")) {
+        assert(outside(name, "Files"))
+        assert(!outside(name, "text/plain"))
+      }
       def send(name: String, files: dom.File*): Unit = {
         val event = js.Dynamic.newInstance(window.Event)(
           name,
@@ -224,6 +252,9 @@ class ReactSpec extends ReactMount {
       }
       send("dragenter")
       assert(area.classList.contains("drag-active"))
+      render("画像", file => selected :+= file)
+      assert(container.querySelector("input") eq picker)
+      assert(area.textContent == "画像" && area.classList.contains("drag-active"))
       send("dragleave")
       assert(!area.classList.contains("drag-active"))
       send("dragenter")
@@ -245,7 +276,13 @@ class ReactSpec extends ReactMount {
       assert(selected == Vector(image))
       files(0) = image
       send("change")
-      assert(selected == Vector(image, image))
+      send("change")
+      assert(selected == Vector(image, image, image) && !stale)
+      Flush(() => root.render(div()()))
+      for (name <- Seq("dragover", "drop"))
+        assert(!outside(name, "Files"))
+      send("change")
+      assert(selected.size == 3)
     }
   }
   test(
