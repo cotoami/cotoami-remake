@@ -50,19 +50,7 @@ class InputPasswordSpec extends AsyncFunSuite {
       val ok = find("button[type=submit]").asInstanceOf[dom.html.Button]
       val field = find("input[type=password]").asInstanceOf[dom.html.Input]
       assert(ok.disabled && !form.dispatchEvent(event("submit")) && events.isEmpty)
-      // React loads before jsdom and listens for propertychange.
-      val element = field.asInstanceOf[js.Dynamic]
-      element.attachEvent = ((_: String, listener: js.Dynamic) => {
-        element.propertyListener = listener
-      }): js.Function2[String, js.Dynamic, Unit]
-      element.detachEvent = (() => ()): js.Function0[Unit]
-      field.focus()
-      js.Dynamic.global.Object.getOwnPropertyDescriptor(
-        win.HTMLInputElement.prototype, "value"
-      ).set.call(field, " a ")
-      field.dispatchEvent(event("input"))
-      if (!js.isUndefined(element.propertyListener))
-        element.propertyListener(js.Dynamic.literal(propertyName = "value", target = field))
+      PasswordInputTest.edit(win, field, " a ")
       val input = Login.Msg.PasswordInput(" a ")
       assert(events == List(input.into))
       val ready = Login.update(input, failed)._1
@@ -87,5 +75,24 @@ class InputPasswordSpec extends AsyncFunSuite {
       globals.document = oldDocument
       win.close()
     }).unsafeToFuture()
+  }
+}
+
+
+private object PasswordInputTest {
+  def edit(win: js.Dynamic, field: dom.html.Input, value: String): Unit = {
+    // React loads before jsdom and listens for propertychange.
+    val element = field.asInstanceOf[js.Dynamic]
+    element.attachEvent = ((_: String, listener: js.Dynamic) => {
+      element.propertyListener = listener
+    }): js.Function2[String, js.Dynamic, Unit]
+    element.detachEvent = (() => ()): js.Function0[Unit]
+    field.focus()
+    js.Dynamic.global.Object.getOwnPropertyDescriptor(
+      win.HTMLInputElement.prototype, "value"
+    ).set.call(field, value)
+    field.dispatchEvent(js.Dynamic.newInstance(win.Event)("input", js.Dynamic.literal(bubbles = true)).asInstanceOf[dom.Event])
+    if (!js.isUndefined(element.propertyListener))
+      element.propertyListener(js.Dynamic.literal(propertyName = "value", target = field))
   }
 }

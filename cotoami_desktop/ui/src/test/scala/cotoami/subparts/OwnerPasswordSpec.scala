@@ -5,8 +5,7 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import org.scalatest.funsuite.AsyncFunSuite
 import scala.scalajs.js
-import scala.scalajs.js.annotation.JSImport
-import marubinotto.react.ReactNode
+import org.scalajs.dom
 import cotoami.backend.ErrorJson
 import cotoami.subparts.modeless.FieldOwnerPassword
 import cotoami.Msg
@@ -17,12 +16,6 @@ import cotoami.backend.ClientNodeSession
 import cotoami.models.{Id, LocalNode, Node}
 import cotoami.repository.{Nodes, Root}
 import cotoami.subparts.modals.{ModalIncorporate as Preview, ModalSetOwnerPassword as Setup}
-
-@js.native
-@JSImport("react-dom/server", "renderToStaticMarkup")
-private object RenderOwnerPassword extends js.Function1[js.Any, String] {
-  def apply(node: js.Any): String = js.native
-}
 
 class OwnerPasswordSpec extends AsyncFunSuite {
   override implicit def executionContext: scala.concurrent.ExecutionContext =
@@ -54,23 +47,8 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     ))
   )
 
-  test("password dialogs have one submit button and keep auxiliary actions separate") {
-    val context = app()
+  test("login rejects empty and duplicate submits") {
     val login = ModalInputPassword.Model(_ => Preview.Msg.Cancel.into, "Password")
-    val input = ModalInputPassword(login)(using _ => ())
-    // VDomHost mounts in a layout effect. InputPasswordSpec checks the live form.
-    val dialogs = Option.unless(PanelBuild.dialogs)(input).toSeq ++ Seq(false, true).map { changing =>
-      Setup(Setup.Model(changing = changing))(using context, _ => ())
-    }
-    dialogs.foreach { dialog =>
-      val html = RenderOwnerPassword(ReactNode.toJs(dialog))
-      val form = html.substring(html.indexOf("<form"), html.indexOf("</form>"))
-      assert(form.contains("<input"))
-      assert("""type="submit"""".r.findAllIn(form).length == 1)
-      assert(form.contains("""type="button" class="cancel"""))
-      assert(!form.contains("toggle-password") ||
-        form.contains("""type="button" class="default toggle-password"""))
-    }
     assert(ModalInputPassword.update(ModalInputPassword.Msg.Submit, login)._2 == Cmd.none)
     val busy = login.copy(passwordInput = "pw", submitting = true)
     assert(ModalInputPassword.update(ModalInputPassword.Msg.Submit, busy)._2 == Cmd.none)
@@ -179,18 +157,94 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     }).unsafeToFuture()
   }
 
-  test("only initial setup explains the password and changing it uses new password labels") {
-    val context = app().copy(hasOwnerPassword = true)
-    val text = context.i18n.text
-    def dialog(changing: Boolean) = RenderOwnerPassword(
-      ReactNode.toJs(Setup(Setup.Model(changing = changing))(using context, _ => ()))
-    )
-    val initial = dialog(false)
-    val change = dialog(true)
-    assert(initial.contains(text.Owner_reason) && initial.contains(text.Owner_copy))
-    assert(!change.contains(text.Owner_reason) && !change.contains(text.Owner_copy))
-    assert(change.contains(text.Owner_newPassword))
-    assert(change.contains(text.Owner_confirmNewPassword))
+  test("setup and change forms preserve input through failure, retry and warning") {
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      for (changing <- Seq(false, true)) {
+        var context = app().copy(hasOwnerPassword = changing,
+          modalStack = Modal.Stack().open(Modal.SetOwnerPassword(Setup.Model(changing))))
+        val t = context.i18n.text
+        var events = List.empty[Msg]
+        def render(): Unit = FlushSync(() => root.render(
+          Setup(context.modalStack.get[Modal.SetOwnerPassword].get.model)(
+            using context, msg => events = msg.into :: events
+          )
+        ))
+        def step(msg: Setup.Msg): Unit = {
+          assert(events == List(msg.into))
+          events = Nil
+          context = dispatch(context, msg.into)._1
+          render()
+        }
+        def find(css: String) = container.querySelector(css)
+        def button(css: String) = find(css).asInstanceOf[dom.html.Button]
+        render()
+        assert(container.textContent.contains(t.Owner_reason) == !changing)
+        assert(container.textContent.contains(t.Owner_copy) == !changing)
+        assert(find("label[for=owner-password]").textContent ==
+          (if (changing) t.Owner_newPassword else t.FieldOwnerPassword))
+        assert(find("label[for=owner-password-confirm]").textContent ==
+          (if (changing) t.Owner_confirmNewPassword else t.Owner_confirm))
+        val form = find("form")
+        def submit() = form.dispatchEvent(js.Dynamic.newInstance(win.Event)(
+          "submit", js.Dynamic.literal(bubbles = true, cancelable = true)
+        ).asInstanceOf[dom.Event])
+        assert(form.querySelectorAll("button[type=submit]").length == 1)
+        assert(form.querySelectorAll("button.toggle-password[type=button]").length == 2)
+        val cancel = button("button.cancel[type=button]")
+        val ok = button("button[type=submit]")
+        assert(ok.disabled && !submit() && events.isEmpty)
+        cancel.click()
+        assert(events == List(Modal.Msg.CloseModal(classOf[Modal.SetOwnerPassword]).into))
+        events = Nil
+        val first = find("#owner-password").asInstanceOf[dom.html.Input]
+        val second = find("#owner-password-confirm").asInstanceOf[dom.html.Input]
+        button(".toggle-password").click()
+        step(Setup.Msg.Toggle(false))
+        assert(first.getAttribute("type") == "text" && second.getAttribute("type") == "password")
+        PasswordInputTest.edit(win, first, " a ")
+        step(Setup.Msg.Input(false, " a "))
+        PasswordInputTest.edit(win, second, "a")
+        step(Setup.Msg.Input(true, "a"))
+        assert(find("form .error").textContent == t.Owner_mismatch && ok.disabled)
+        def save(): Unit = {
+          PasswordInputTest.edit(win, second, " a ")
+          step(Setup.Msg.Input(true, " a "))
+          assert(find(".error") == null && !ok.disabled && !submit())
+          step(Setup.Msg.Submit)
+          assert(first.disabled && second.disabled && cancel.disabled && ok.disabled)
+          assert(ok.getAttribute("aria-busy") == "true" && !submit() && events.isEmpty)
+        }
+        save()
+        context = dispatch(context, Setup.Msg.Saved(Left(failure("authentication-failed"))).into)._1
+        render()
+        assert(find(".error").textContent == "failure" && !first.disabled)
+        assert(first == find("#owner-password") && first.value == " a ")
+        PasswordInputTest.edit(win, second, "b")
+        step(Setup.Msg.Input(true, "b"))
+        assert(find(".error").textContent == t.Owner_mismatch && !container.textContent.contains("failure"))
+        save()
+        context = dispatch(context, Setup.Msg.Saved(Right(false)).into)._1
+        render()
+        assert(find("form") == null && container.textContent.contains(t.Owner_warning))
+        assert(container.textContent.contains(t.Owner_reminder) && submit() && events.isEmpty)
+        button(".buttons button").click()
+        assert(events == List(Setup.Msg.Acknowledge.into))
+      }
+      succeed
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
   }
 
   test("cancelling a profile change preserves the configured password status") {
