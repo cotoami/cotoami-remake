@@ -42,6 +42,29 @@ object EditorCoto {
     (active, change, submit)
   }
 
+  // Record edits synchronously so blur and IME confirmation see the last
+  // input even before React renders. Keep the focused DOM node across visits.
+  private def useField(visit: Long, value: String) = {
+    val previous = useRef(visit)
+    val field = useRef(new DraftEditor.Field(value))
+    val (draft, setDraft) = useState(value)
+    useLayoutEffect(
+      () => {
+        if (previous.current != visit) {
+          previous.current = visit
+          field.current = new DraftEditor.Field(value)
+        } else field.current.receive(value)
+        if (field.current.draft != draft) setDraft(field.current.draft)
+      },
+      Seq(visit.toString, value)
+    )
+    def edit(next: String): Unit = {
+      field.current.draft = next
+      setDraft(next)
+    }
+    (draft, edit, field)
+  }
+
   private var serial = 0L
   private[subparts] def freshId(): Long = {
     serial += 1
@@ -434,14 +457,12 @@ object EditorCoto {
         if (PanelBuild.editor) DraftEditor(p) else component(p)
 
       val component = FunctionalComponent[Props] { props =>
-        val (summaryDraft, setSummaryDraft) = useState(props.form.summaryInput)
-        val (contentDraft, setContentDraft) = useState(props.form.contentInput)
+        val (summaryDraft, setSummaryDraft, summaryField) =
+          useField(props.form.visit, props.form.summaryInput)
+        val (contentDraft, setContentDraft, contentField) =
+          useField(props.form.visit, props.form.contentInput)
         val (imeActive, setImeActive, submitShortcut) = useDraftIme()
 
-        val prevSummaryProp = useRef(props.form.summaryInput)
-        val prevContentProp = useRef(props.form.contentInput)
-        val summaryInModelRef = useRef(props.form.summaryInput)
-        val contentInModelRef = useRef(props.form.contentInput)
         val syncTimerRef = useRef(Option.empty[Int])
 
         val localForm = props.form.copy(
@@ -455,14 +476,9 @@ object EditorCoto {
         }
 
         def syncDraftToModel(): Unit = {
-          if (
-            !props.form.isCotonoma &&
-            summaryInModelRef.current != summaryDraft
-          )
-            props.onDraftCommitted(Msg.SummaryInput(summaryDraft))
-
-          if (contentInModelRef.current != contentDraft)
-            props.onDraftCommitted(Msg.ContentInput(contentDraft))
+          if (!props.form.isCotonoma)
+            summaryField.current.flush(s => props.onDraftCommitted(Msg.SummaryInput(s)))
+          contentField.current.flush(s => props.onDraftCommitted(Msg.ContentInput(s)))
         }
 
         def flushDraft(): Unit = {
@@ -470,44 +486,8 @@ object EditorCoto {
           syncDraftToModel()
         }
 
-        // Keep refs of the latest model values for stable sync comparisons.
-        useEffect(
-          () => {
-            summaryInModelRef.current = props.form.summaryInput
-          },
-          Seq(props.form.summaryInput)
-        )
-        useEffect(
-          () => {
-            contentInModelRef.current = props.form.contentInput
-          },
-          Seq(props.form.contentInput)
-        )
-
-        // Sync from model only when form values changed externally.
-        useEffect(
-          () => {
-            if (props.form.summaryInput != prevSummaryProp.current) {
-              prevSummaryProp.current = props.form.summaryInput
-              if (props.form.summaryInput != summaryDraft)
-                setSummaryDraft(props.form.summaryInput)
-            }
-          },
-          Seq(props.form.summaryInput, summaryDraft)
-        )
-        useEffect(
-          () => {
-            if (props.form.contentInput != prevContentProp.current) {
-              prevContentProp.current = props.form.contentInput
-              if (props.form.contentInput != contentDraft)
-                setContentDraft(props.form.contentInput)
-            }
-          },
-          Seq(props.form.contentInput, contentDraft)
-        )
-
         // Debounced sync while typing.
-        useEffect(
+        useLayoutEffect(
           () => {
             clearScheduledSync()
             if (!imeActive) {
@@ -526,7 +506,7 @@ object EditorCoto {
         )
 
         // Prevent stale timer callbacks after unmount.
-        useEffect(
+        useLayoutEffect(
           () => () => clearScheduledSync(),
           Seq.empty
         )
@@ -963,11 +943,10 @@ object EditorCoto {
         if (PanelBuild.editor) DraftEditor(p) else component(p)
 
       val component = FunctionalComponent[Props] { props =>
-        val (nameDraft, setNameDraft) = useState(props.model.nameInput)
+        val (nameDraft, setNameDraft, nameField) =
+          useField(props.model.visit, props.model.nameInput)
         val (imeActive, setImeActive, submitShortcut) = useDraftIme()
 
-        val prevNameProp = useRef(props.model.nameInput)
-        val nameInModelRef = useRef(props.model.nameInput)
         val syncTimerRef = useRef(Option.empty[Int])
 
         val localModel = props.model.copy(nameInput = nameDraft)
@@ -978,8 +957,7 @@ object EditorCoto {
         }
 
         def syncDraftToModel(): Unit = {
-          if (nameInModelRef.current != nameDraft)
-            props.onDraftCommitted(Msg.CotonomaNameInput(nameDraft))
+          nameField.current.flush(s => props.onDraftCommitted(Msg.CotonomaNameInput(s)))
         }
 
         def flushDraft(): Unit = {
@@ -987,25 +965,7 @@ object EditorCoto {
           syncDraftToModel()
         }
 
-        useEffect(
-          () => {
-            nameInModelRef.current = props.model.nameInput
-          },
-          Seq(props.model.nameInput)
-        )
-
-        useEffect(
-          () => {
-            if (props.model.nameInput != prevNameProp.current) {
-              prevNameProp.current = props.model.nameInput
-              if (props.model.nameInput != nameDraft)
-                setNameDraft(props.model.nameInput)
-            }
-          },
-          Seq(props.model.nameInput, nameDraft)
-        )
-
-        useEffect(
+        useLayoutEffect(
           () => {
             clearScheduledSync()
             if (!imeActive) {
@@ -1023,7 +983,7 @@ object EditorCoto {
           Seq(nameDraft, imeActive)
         )
 
-        useEffect(
+        useLayoutEffect(
           () => () => clearScheduledSync(),
           Seq.empty
         )
