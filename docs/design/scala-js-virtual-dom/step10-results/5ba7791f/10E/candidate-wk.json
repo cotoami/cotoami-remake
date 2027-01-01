@@ -1,0 +1,167 @@
+{
+  "candidate": true,
+  "initial": {
+    "expected": [
+      0,
+      61,
+      900,
+      746
+    ],
+    "actual": [
+      0,
+      61,
+      900,
+      746
+    ]
+  },
+  "resize": {
+    "expected": [
+      0,
+      61,
+      765,
+      746
+    ],
+    "actual": [
+      0,
+      61,
+      765,
+      746
+    ]
+  },
+  "history0": "http://127.0.0.1:38176/one",
+  "history1": "http://127.0.0.1:38176/two",
+  "history2": "http://127.0.0.1:38176/two",
+  "trail": {
+    "expected": [
+      343,
+      61,
+      422,
+      746
+    ],
+    "actual": [
+      343,
+      61,
+      422,
+      746
+    ]
+  },
+  "folded": {
+    "expected": [
+      343,
+      61,
+      403,
+      746
+    ],
+    "actual": [
+      343,
+      61,
+      403,
+      746
+    ]
+  },
+  "timeline": {
+    "expected": [
+      343,
+      61,
+      179,
+      746
+    ],
+    "actual": [
+      343,
+      61,
+      179,
+      746
+    ]
+  },
+  "width": {
+    "expected": [
+      343,
+      61,
+      119,
+      746
+    ],
+    "actual": [
+      343,
+      61,
+      119,
+      746
+    ]
+  },
+  "downloads": {
+    "expected": [
+      343,
+      61,
+      119,
+      746
+    ],
+    "actual": [
+      343,
+      61,
+      119,
+      746
+    ]
+  },
+  "normal": {
+    "expected": [
+      0,
+      61,
+      462,
+      746
+    ],
+    "actual": [
+      0,
+      61,
+      462,
+      746
+    ]
+  },
+  "show": {
+    "expected": [
+      0,
+      61,
+      462,
+      746
+    ],
+    "actual": [
+      0,
+      61,
+      462,
+      746
+    ]
+  },
+  "reopen": {
+    "expected": [
+      0,
+      61,
+      765,
+      746
+    ],
+    "actual": [
+      0,
+      61,
+      765,
+      746
+    ]
+  },
+  "plugin:event|listen": [
+    0,
+    0,
+    0
+  ],
+  "browser_attach": [
+    1,
+    0,
+    0
+  ],
+  "browser_resize": [
+    1,
+    0,
+    0
+  ],
+  "hideDuringListen": true,
+  "reopen_browser_attach": true,
+  "reopen_browser_close": true,
+  "closeRetry": true,
+  "requests": true,
+  "ok": true
+}

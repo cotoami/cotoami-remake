@@ -2654,3 +2654,42 @@ TimelineView.posts は rows 再利用時も group を作る。次の切り分け
 
 既定に復元後 sbt test fullLinkJS 成功（52 suites、310件）。Node 23件、
 集計の Python 回帰試験5件成功。
+
+### 10E BrowserShell 再検証（acd74898 → 5ba7791f）
+
+旧 React 版の attach 待ちでの解放漏れと、attach / resize 完了時の
+破棄後通知を修正。両描画経路が BrowserSession と State / update を共有し、
+contentLabel が変われば所有者ごと作り直す。React 側の toolbar と slot は
+React DOM のまま。PATH=0 でも修正後の所有者を使用する。旧実装に戻すには
+5ba7791f を revert する（既知の不具合も戻る）。
+
+Rust の browser_close は対象がなければ成功し、close 成功後に登録を削除する。
+そのため失敗時のみ同一ラベルのキュー内で一度再試行する。通常の連続終了では
+一度だけ呼び出す。WK では最初の拒否後に計2回の呼び出しを確認し、
+解除前に取得した4種のハンドラーを破棄後に呼び出して親への通知が増えないことも確認。
+実 Rust での失敗注入ではない。両試行が失敗すれば解放保証はなく、
+同一ラベルで再作成後に新 listener が受ける旧 Rust イベントも世代情報がなく識別できない。
+
+前節の ShellProbe 手順を使用。Desktop の識別子は既定 110741、候補 110742 を
+app.cotoami.webviewchecks に付加し、検証用 config、配信用 JS、ログ読取先、
+render-metrics 許可リストを一致させた。通常の DB や下書きを使わず、
+ループバックの2ページのみで実施。検証用の一時手順は UI の target/shell-check.sh。
+
+Desktop 各1回。前節と同じ10地点、計20組の位置とサイズは全成分差0。
+URL 編集と blur、Go、子 input の focus、戻る・進む・再読込、履歴移動、
+scroll、clip/post、抑止と復帰、閉じて再作成、pagehide + beforeunload 後の
+子の消失まで成功。candidate を除き JSON は一致。以前の一過性の停止は
+今回再現しなかったが原因確定には至らない。
+
+既定、BROWSER=1、BROWSER=1 + PATH=0（いずれも COTOAMI_VDOM_ 接頭辞）
+で sbt test fullLinkJS 各310件成功。Rust の許可リストを復元。通常リンクに
+ShellProbe なし。生成設定は10Aのみ有効に復元。
+
+[WK と Desktop の結果](step10-results/5ba7791f/10E/)。WK 全3構成で
+登録待ち 0/0/0、attach・resize 待ち各 1/0/0（close / 破棄後通知 / 残存購読）。
+同ラベル再開の直列化と再試行も成功。登録中の抑止→登録完了→再表示の追加試験は
+候補と強制 React で成功。既定の採取後に追加した。
+
+**選択制を維持。** 前節の物理入力、倍率変更、親からの別窓、実保存・実ダウンロード、
+OS 強制終了は未確認。React 外枠と SplitPane、親の Cmd/Sub 接続は後続。
+次は10D(5)の判定を守り、未移行の一覧と子・親画面を棚卸しし独立対象から進める。
