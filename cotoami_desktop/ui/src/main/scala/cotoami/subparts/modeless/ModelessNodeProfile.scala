@@ -314,21 +314,36 @@ object ModelessNodeProfile {
       PartsNode.buttonSwitchNode(node, "left")
     )
 
-  private def fieldId(node: Node)(using
+  private[subparts] def fieldId(node: Node)(using
       context: Context
   ): ReactNode =
-    fieldInput(
+    if (PanelBuild.dialogs)
+      marubinotto.react.VDomHost("field node-id", v.group()(
+        v.section(v.className := "field-name")(context.i18n.text.Id),
+        v.section(v.className := "field-content")(
+          v.input(v.`type` := "text", v.readOnly := true, v.ariaInvalid := "", v.value := node.id.uuid)
+        )
+      ))
+    else fieldInput(
       name = context.i18n.text.Id,
       classes = "node-id",
       inputValue = node.id.uuid,
       readOnly = true
     )
 
-  private def fieldName(node: Node, rootCoto: Option[Coto], model: Model)(using
+  private[subparts] def fieldName(node: Node, rootCoto: Option[Coto], model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    field(
+    if (PanelBuild.dialogs)
+      marubinotto.react.VDomHost("field node-name", v.group()(
+        v.section(v.className := "field-name")(context.i18n.text.Name),
+        v.section(v.className := "field-content")(
+          v.input(v.`type` := "text", v.name := "nodeName", v.readOnly := true, v.value := node.name),
+          rootCoto.filter(_ => model.isSelf).map(editRoot)
+        )
+      ))
+    else field(
       name = context.i18n.text.Name,
       classes = "node-name"
     )(
@@ -353,6 +368,15 @@ object ModelessNodeProfile {
         PartsCoto.sectionCotonomaContent(rootCoto)
       ),
       divEditRootCoto(rootCoto, model)
+    )
+
+  private def editRoot(root: Coto)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode =
+    v.div(v.className := "edit")(
+      PanelNodes.tool("edit", "edit", context.i18n.text.Edit,
+        context.modeless.isOpen(ModelessEditCoto.DialogId)
+      )(dispatch(ModelessEditCoto.Msg.Open(root)))
     )
 
   private def divEditRootCoto(rootCoto: Coto, model: Model)(using

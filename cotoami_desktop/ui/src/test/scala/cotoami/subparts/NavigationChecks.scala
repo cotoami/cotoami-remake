@@ -232,16 +232,23 @@ object NavigationChecks {
         val profile = ModelessNodeProfile.Model(n.id)(using model)._1
         render(html.div()(
           ModelessNodeProfile.divSidebar(n, profile)(using model, send(7)),
+          ModelessNodeProfile.fieldId(n)(using model),
+          ModelessNodeProfile.fieldName(n, None, profile)(using model, send(7)),
           SectionAsServer(value)(using model)
         ))
       }
       profile(other, server)
+      val idInput = el(".node-id input").asInstanceOf[dom.html.Input]
+      val nameInput = el(".node-name input").asInstanceOf[dom.html.Input]
+      require(idInput.readOnly && idInput.value == other.id.uuid)
+      require(nameInput.readOnly && nameInput.value == other.name)
       val url = el(".server-url input").asInstanceOf[dom.html.Input]
       val disclosure = el(".server-connection details")
       disclosure.setAttribute("open", "")
       url.focus()
       require(url.readOnly && el(".node-relationship .privileges li") != null)
       profile(node, server.copy(server = server.server.copy(urlPrefix = "https://example.org")))
+      require(idInput.value == node.id.uuid && nameInput.value == node.name)
       require(dom.document.activeElement == url && url.value == "https://example.org")
       require(disclosure == el(".server-connection details") && disclosure.hasAttribute("open"))
       import Server.NotConnected
