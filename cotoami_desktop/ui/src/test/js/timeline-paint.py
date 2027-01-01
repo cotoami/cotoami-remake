@@ -8,8 +8,11 @@ import struct
 import sys
 
 _, batch, export, *options = sys.argv
+onset = "--onset" in options
+if onset:
+    options.remove("--onset")
 if options not in ([], ["--check-front"]):
-    raise ValueError("expected ID session.json [--check-front]")
+    raise ValueError("expected ID session.json [--check-front] [--onset]")
 root = Path("target") / ("display-" + batch)
 # Legacy streams used one fixed offset, so validate their end drift.
 # New streams resample every frame and record the largest local step.
@@ -64,20 +67,28 @@ def measure(run):
                if before[j * cols + i] != target[j * cols + i]]
     if not changed:
         raise ValueError(run)
-    changed_half = half = None
+    changed_half = half = first_match = None
     for k in range(first, last + 1):
         frame = tiles(k)
         fraction = sum(frame[i] == target[i] for i in changed) / len(changed)
         elapsed = round(times[k] - start, 2)
+        # Use only tiles whose final value differs from the pre-action one.
+        # A single match can precede a legible result, especially during FLIP.
+        if onset and first_match is None and fraction > 0:
+            first_match = elapsed
         if changed_half is None and sum(frame[i] != before[i] for i in changed) * 2 >= len(changed):
             changed_half = elapsed
         if fraction >= .5 and half is None:
             half = elapsed
         if fraction >= .9:
-            return run["size"], action, len(changed), run["seen"] - start, changed_half, half, elapsed
+            row = run["size"], action, len(changed), run["seen"] - start, changed_half, half, elapsed
+            if onset:
+                return (*row, first_match, k - first + 1)
+            return row
 
 
 rows = [measure(run) for run in data["runs"]]
 out = csv.writer(sys.stdout, lineterminator="\n")
-out.writerow(["size", "action", "tiles", "domMs", "changedHalfMs", "halfMs", "visible90Ms"])
+header = ["size", "action", "tiles", "domMs", "changedHalfMs", "halfMs", "visible90Ms"]
+out.writerow(header + (["firstMatchMs", "capturedFrames"] if onset else []))
 out.writerows(rows)
