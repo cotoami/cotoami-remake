@@ -235,11 +235,35 @@ object NavigationChecks {
       add.click()
       preview(true)
       require(add.disabled && button(".incorporate button.cancel").disabled)
-      val edge = Ito(Id("edge"), node.id, node.id, a.cotoId, b.cotoId, None, None, 0, date, date)
+      val edge = Ito(Id("edge"), node.id, node.id, a.cotoId, Id("target"), None, None, 0, date, date)
+      val source = Coto(edge.sourceCotoId, node.id, None, node.id, Some("source"),
+        None, None, None, None, false, None, None, date, date)
+      val pin = base.copy(i18n = I18n.fromBcp47("ja"), repo = base.repo.copy(
+        cotonomas = base.repo.cotonomas.putAll(Seq(a)).copy(focusedId = Some(a.id)),
+        cotos = base.repo.cotos.putAll(Seq(source,
+          source.copy(id = edge.targetCotoId, content = Some("target"))))))
+      def showPin(value: String, busy: Boolean = false): Unit =
+        render(ModalEditIto(ModalEditIto.Model(edge, value, disconnecting = busy))(using pin, send(10)))
+      showPin("")
+      val field = el(".ito input.description").asInstanceOf[dom.html.Input]
+      val cut = button(".edit-ito .disconnect")
+      require(el(".edit-ito h1").textContent.contains(pin.i18n.text.Pin))
+      require(el(".source-coto").textContent.contains("source"))
+      require(el(".target-coto").textContent.contains("target"))
+      require(field.placeholder == pin.i18n.text.Ito_description_placeholder)
+      require(field.getAttribute("aria-invalid") == "" && button(".edit-ito .save").disabled)
+      require(cut.textContent.contains(pin.i18n.text.ModalEditIto_disconnect))
+      cut.click()
+      showPin("x" * (Ito.DescriptionMaxLength + 1), true)
+      require(field.getAttribute("aria-invalid") == "true" && el(".ito .validation-error") != null)
+      require(cut.disabled && cut.getAttribute("aria-busy") == "true")
       def editEdge(saving: Boolean): Unit =
         render(ModalEditIto(ModalEditIto.Model(edge, "edited", saving = saving)))
       editEdge(false)
       val save = button(".edit-ito .save")
+      require(el(".edit-ito h1").textContent.contains(base.i18n.text.Ito))
+      require(field == el(".ito input.description") && field.value == "edited")
+      require(field.getAttribute("aria-invalid") == "false" && el(".ito .validation-error") == null)
       save.click()
       editEdge(true)
       require(save.disabled && button(".disconnect").disabled)
@@ -247,7 +271,9 @@ object NavigationChecks {
       add.click()
       save.click()
       require(calls.drop(19).map(_._2) == Vector(ModalIncorporate.Msg.Cancel.into,
-        ModalIncorporate.Msg.Incorporate.into, ModalEditIto.Msg.Save.into))
+        ModalIncorporate.Msg.Incorporate.into,
+        Modal.Msg.OpenModal(Modal.Confirm(pin.i18n.text.ModalEditIto_confirmDisconnect,
+          ModalEditIto.Msg.Disconnect(edge.id))).into, ModalEditIto.Msg.Save.into))
     } finally {
       node.revokeIconUrl()
       other.revokeIconUrl()
