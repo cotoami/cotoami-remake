@@ -2693,3 +2693,43 @@ ShellProbe なし。生成設定は10Aのみ有効に復元。
 **選択制を維持。** 前節の物理入力、倍率変更、親からの別窓、実保存・実ダウンロード、
 OS 強制終了は未確認。React 外枠と SplitPane、親の Cmd/Sub 接続は後続。
 次は10D(5)の判定を守り、未移行の一覧と子・親画面を棚卸しし独立対象から進める。
+
+## 6a — 未移行境界の再点検と ModalAppUpdate
+
+e9b2e7bb から開始。冒頭の Boundary inventory と同じ固定参照 97f27f97。
+`src/main/scala/cotoami` で `rg -l 'react\.|ReactNode' browser subparts`
+は72ファイル。候補と切戻しが同居するため未移行画面数ではない。
+以下は呼び出し元を含めた作業順。各行の中でも独立した対象ごとにセッションを分け、
+親の統合は子が揃ってから行う。既にある候補は再実装せず不足部分を扱う。
+
+|順|React が残る境界と次の確認|
+|---|---|
+|6b|ModalInputPassword 本文。ModalNewPassword と PartsNode の候補を参照し、対象ノード有無、入力、submit、送信中、失敗と取消を検証。|
+|6c|FieldOwnerPassword → ModalSetOwnerPassword、ModalWelcome、ModalIncorporate、ModalNewClient。初期画面・認証エラーと再試行。|
+|6d|ModalConfirm の message と呼出元、ModalEditIto / NewIto / Promote、ParentSync / SwitchNode の本文・タイトル。ReactNode をモデルに保持する箇所と訳文を確認。|
+|6e|InputFile と ModalNodeIcon の訳文・FixedAspectCrop・URL 解放。FieldImageMaxSize、SectionAsChild / AsClient / AsServer / SelfNodeServer、ModelessNodeProfile。|
+|6f|EditorCoto / SectionFlowInput の React 外枠、ファイル選択、fui、ModelessEditCoto / NewCoto / Subcoto。物理 J1–7 と P6–7 を維持。|
+|6g|SplitPane、ScrollArea、BrowserShell 外枠と Cmd/Sub、SectionGeomap / ModelessGeomap と MapLibre。ドラッグ中破棄、ネイティブ子と購読の解放。|
+|6h|AppHeader、SectionNodeTools、ToolbarCoto / ToolbarReorder、PartsNode / Cotonoma / Ito / Coto、Markdown・Mermaid・ImageViewer、SectionCotoDetails と ModelessCoto。単体で分離可能な部分から。|
+|6i|10D(5) 再判定後のみ PaneSearch の記事 → browser/CotoTimeline の SectionTimeline → SectionTraversals → SectionPins の DocumentLayout / MasonryLayout。検索ヘッダーだけの候補を一覧移行と数えない。|
+|6j|一覧保留に含める残りは NavNodes / NavCotonomas、ModalClients / Selection / Repost、SelectCotonoma と browser/CotonomaSelect、BrowserTrail / BrowserDownloads。既存部分候補の行、スクロール、選択、空・失敗分岐を確認。|
+|6k|Modal.shell とスタック、ModelessDialogFrame、ViewMessages / ConnectionStatus、AppFooter、PaneFlow / Stock / Search の親統合。10F で AppBody / AppMain と両エントリの到達可能性を再監査。|
+
+10D は前節の追加 commit 時間、高使用量同士の比較、累積割当と GC 停止の
+切り分けが残る。ブラウザーは Main.AppDispatch の候補分岐を通らない。
+一覧の展開と既定変更は行わない。各段階で独立作業を優先し、未達の親は保留。
+
+97a72d86 で変更前の React を jsdom で確認。3638619a で
+`COTOAMI_VDOM_DIALOGS=1` のときだけ Modal.shell 内の dialog-body を
+単一の VDomHost に移した。8言語の版番号前後の文字列を両実装で共有。
+進捗の DOM 同一性、版番号のテキスト扱い、完了時の再起動通知1回、
+再起動中の非表示と取り外したボタンの無効化を AppUpdateSpec で確認。
+更新 API はダミーで、実ダウンロード、OS 再起動、Desktop の描画と
+フォーカス、P8 は未確認。Modal.shell と購読の所有者は変えていない。
+
+候補で sbt test fullLinkJS 311件成功、node --test src/test/js/*.test.js
+23件成功、Vite build --outDir target/update-dist 成功（大きい chunk の警告あり）。
+出力 JS に ShellProbe / EditorProbe / FooterProbe / TimelineProbe の名前なし。
+DIALOGS=1 + PATH=0 と既定で AppUpdateSpec 成功。既定 fullLinkJS と
+FooterBuild の true が10Aのみであることを確認。Desktop 識別子は未使用、
+次回110751から。Rust 変更なし。
