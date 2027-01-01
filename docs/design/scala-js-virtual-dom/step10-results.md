@@ -2952,3 +2952,22 @@ ReactSpec / PaneHeaderSpec 20件、既定復元で全316件、JS 23件成功。
 実機 A1/A2（同一ファイル再選択を含む）、プレビュー、P8 未確認。
 リリース再生成・Rust 変更なし。次は6e ModalNodeIcon の訳文、
 FixedAspectCrop、URL 解放。識別子110751から。
+
+### 6e — ModalNodeIcon / FixedAspectCrop
+
+a5f58c52 で DIALOGS=1 本文に InputFile.view と FixedAspectCrop.view を接続。
+8言語の案内文を2文字列に分け両経路で改行。モデルに Blob のみ保持し、
+画像選択で旧範囲をクリア。プレビューは Controller または React の
+layout effect が URL を管理し、保存側は IO.bracket で別 URL を確保・解放。
+共通枠は6k。既定の表示経路は変更なし。
+
+NavigationChecks で英日切替、読み込み前と保存中の OK 無効化、保存・取消通知、
+URL 維持を両経路で確認。ReactSpec でドラッグの取消・確定・サイズ変更、
+候補の Shift+矢印・ズーム・画像差し替え・破棄時の URL 解放と無通知を確認。
+IconUrlSpec でプレビュー URL 解放後も保存用 URL が有効で、
+切り抜き失敗後に解放されることを Node の resolveObjectURL で確認。
+
+DIALOGS=1 + EDITOR=1 と既定復元で sbt test 各318件、同フラグ + PATH=0
+で PaneHeaderSpec / ReactSpec / IconUrlSpec 22件、JS 23件成功。
+Desktop A1/A2、C1/C2（実画像の切り抜き・保存・再表示）、P8 未確認。
+リリース再生成・Rust 変更なし。次は6e FieldImageMaxSize。識別子110751から。
