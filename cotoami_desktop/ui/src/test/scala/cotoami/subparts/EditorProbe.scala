@@ -51,6 +51,11 @@ object EditorProbe {
       })
     }
     win.draw = render
+    val acknowledge: js.Function1[String, Unit] = value => {
+      text = text.copy(contentInput = value)
+      render("text", false)
+    }
+    win.acknowledge = acknowledge
   }
   private var text = CotoForm.Model()
   private var name = CotonomaForm.Model()

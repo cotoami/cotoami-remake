@@ -92,6 +92,34 @@ async function run() {
     await wait(350)
     check(!field.isConnected && !find(selector).value && !events.some(s=>s.includes('obsolete')), 'dispose')
   }
-  document.body.setAttribute('result','bridge editor candidate='+candidate+' confirmation='+JSON.stringify(confirmation)+' ok')
+  // Delay the previous publication until a new local edit exists.
+  draw('text',true)
+  await wait(100)
+  events.length = 0
+  const body = find('textarea')
+  body.focus()
+  input(body,'67')
+  await wait(380)
+  check(events.join() === 'body 67','first publication')
+  input(body,'68')
+  await wait(40)
+  acknowledge('67')
+  await wait(380)
+  const delayed = [body.value, ...events]
+  check(body === find('textarea') && document.activeElement === body, 'delayed identity')
+  if (candidate) {
+    check(delayed.join() === '68,body 67,body 68','rewound')
+    acknowledge('68')
+    await wait(60)
+    acknowledge('')
+    await wait(80)
+    check(body === find('textarea') && !body.value,'clean reset')
+    input(body,'unpublished')
+    draw('text',true)
+    await wait(380)
+    check(!body.isConnected && !find('textarea').value &&
+      !events.some(s => s.includes('unpublished')), 'visit replacement')
+  }
+  document.body.setAttribute('result','bridge editor candidate='+candidate+' confirmation='+JSON.stringify(confirmation)+' delayed='+JSON.stringify(delayed)+' ok')
 }
 run().catch(e=>document.body.setAttribute('result',String(e)+' '+e.stack?.slice(0,140)))
