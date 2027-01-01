@@ -1042,10 +1042,16 @@ isolates editor visibility from unrelated actions and details. Revisit
 that split if they start reading the editor state. At 200 rows median
 constructor calls on save fell by 29%, still 17% above React. Without
 constructor hooks or weak samples, WebContent footprint after 80 visits
-and 75 seconds idle was 38 MB higher in the candidate run. Inspector
-intervals and sampled heap sizes leave GC pauses and cumulative allocation
-bytes unresolved. Keep Timeline opt-in and defer Search pending memory
-and timing checks on the revised boundary and P7.
+and 75 seconds idle was 38 MB higher in the candidate run. The [repeated comparison](scala-js-virtual-dom/step10-results.md#10d--repeated-footprint-live-samples-and-incremental-inputs)
+reuses inputs at unchanged positions while the previous weak batch survives.
+Audit Batch alongside Resolver for changes to dependencies, including
+missing parents, repost originals, room labels and loaded permissions.
+At 200 rows median body input construction per save fell from 400 to one.
+Some saves still resolved the full list. Matching P5 commits and P3/P4/P8
+display checks passed. After 80 visits and 75 seconds idle, two candidate
+runs ended at 362 and 267 MB versus 254 and 253 MB for React. Live samples
+do not explain the high run. Keep Timeline opt-in and defer Search pending
+memory attribution, cleanup, allocation and GC pause evidence and P7.
 Browser still requires its own dispatch, visibility and navigation tests.
 
 The [React follow-up](#react-fixes-after-step-9)
