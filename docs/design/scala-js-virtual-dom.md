@@ -1006,13 +1006,20 @@ all posts inside it. The [10D follow-up](scala-js-virtual-dom/step10-results.md#
 moves hidden repost destinations out of render inputs and resolves them
 on delivery. At 200 rows the saved prepend builds one shell. Median / p95
 of the second-frame proxy fell from 78 / 88 to 66 / 73 ms against the
-current React list. At 20 rows the prepend and edit tails grew. The trial
-adds 52,050 uncompressed main-chunk bytes over path-only. Disconnecting
-FLIP handlers released sampled detached trees on WebKit. Keep the switch
-opt-in and test duplicate markup together. Before expanding, establish
-first paint, profile input resolution, verify retention in Desktop and
-complete the deferred publication check. Search is the smallest separate
-candidate once those checks pass.
+current React list. At 20 rows the prepend and edit tails grew. The [Desktop input and display study](scala-js-virtual-dom/step10-results.md#10d--desktop-input-cost-and-displayed-frames)
+reduced sampled 20-row prepend and edit proxy p95 to 46 and 51 ms.
+One weak lookup reuses stable rows and requires a dependency audit when
+the projection changes. At 200 rows, edits allocated 450 instead of 1,000
+inputs of each kind on average. The final trial adds 55,162 main JS bytes.
+First-row stacking and pending-prefix handling brought observed timestamp
+visibility to 52 and 85 ms in single 20 and 200 row captures. Repeat
+display measurements before drawing percentile conclusions. Desktop
+released sampled detached elements, but some standalone WKWebView runs
+retained runtime and DOM references. Keep the list opt-in pending retention
+analysis, allocation and GC profiling, repeated release measurements and
+the deferred publication check. Search remains the smallest next list.
+Browser still requires its own dispatch, visibility and navigation tests.
+
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

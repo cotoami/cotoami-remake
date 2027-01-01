@@ -1,0 +1,4 @@
+[info] Tests: succeeded 57, failed 0, canceled 0, ignored 0, pending 0
+[info] Tests: succeeded 293, failed 0, canceled 0, ignored 0, pending 0
+# pass 19
+# fail 0
