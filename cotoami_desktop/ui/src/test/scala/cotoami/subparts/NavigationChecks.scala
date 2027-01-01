@@ -94,13 +94,28 @@ object NavigationChecks {
     require(calls.takeRight(2).map(_._2) == Vector(
       Modal.Msg.CloseModal(classOf[Modal.Confirm]).into, ModalConfirm.Msg.Confirm.into))
     val done = ParentSyncEnd(node.id, Some(2d -> 4d), None)
-    def sync(busy: Boolean): Unit =
-      render(ModalParentSync(ModalParentSync.Model(), ParentSync(
-        Option.when(busy)(ParentSyncProgress(Id("other"), 1, 5)).toSeq, Seq(done))))
-    sync(true)
+    def sync(state: ParentSync): Unit =
+      render(ModalParentSync(ModalParentSync.Model(), state))
+    val progress = ParentSyncProgress(Id("other"), 1, 5)
+    val initial = ParentSync().progress(progress)
+    sync(initial)
+    require(el("h1").textContent.endsWith("Syncing with Remote Nodes"))
+    require(el(".syncing h2").textContent == "Syncing" && el(".synced") == null)
+    require(el(".not-found").textContent == s"Node not found: ${progress.nodeId}")
+    val bar = el("progress")
+    require(el(".progress").textContent == "1/5")
+    val mixed = initial.end(done).progress(progress.copy(progress = 3))
+    sync(mixed)
+    require(bar == el("progress") && bar.getAttribute("value") == "3")
+    require(el(".progress").textContent == "3/5" && el(".synced h2").textContent == "Synced")
+    require(el(".range").textContent == "2 to 4")
     val close = button(".synced button")
     require(close.disabled && el("progress").getAttribute("max") == "5")
-    sync(false)
+    close.click()
+    require(calls.size == 8 && close.textContent == "OK")
+    sync(mixed.end(ParentSyncEnd(progress.nodeId, None, Some("<offline>"))))
+    require(el(".syncing") == null && el(".error").textContent == "<offline>")
+    require(el(".synced li:first-child .result") == null)
     require(close == button(".synced button") && !close.disabled && el(".changes").textContent == "(3 changes)")
     close.click()
     ok.click()
@@ -167,8 +182,11 @@ object NavigationChecks {
         render(ModalClients(new ModalClients.Model(clientNodes = PaginatedItems(items = repeated)))(
           using model, send(6)))
         require(host.querySelectorAll(".row.client").length == 3)
-        render(ModalParentSync(ModalParentSync.Model(), ParentSync(synced = Seq(
-          done.copy(error = Some("<error>")), done))))
+        val completed = ParentSync().end(done)
+        sync(completed)
+        val previous = el(".synced li")
+        sync(completed.end(done.copy(range = None, error = Some("<error>"))))
+        require(el(".synced li:last-child") == previous)
         require(host.querySelectorAll(".synced li").length == 2 && el(".error").textContent == "<error>")
       }
       val post = Coto(a.cotoId, node.id, None, node.id, Some("post"),
