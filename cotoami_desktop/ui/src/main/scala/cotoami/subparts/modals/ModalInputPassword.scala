@@ -2,13 +2,15 @@ package cotoami.subparts.modals
 
 import scala.util.chaining._
 
-import marubinotto.react.{Fragment, ReactNode}
+import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.vdom.html as v
+import org.scalajs.dom
 import marubinotto.react.html._
 
 import marubinotto.fui.{Browser, Cmd}
 import cotoami.{Into, Msg => AppMsg}
 import cotoami.models.Node
-import cotoami.subparts.{Modal, PartsNode}
+import cotoami.subparts.{Modal, PanelBuild, PanelNodes, PartsNode}
 
 object ModalInputPassword {
 
@@ -69,16 +71,21 @@ object ModalInputPassword {
       model: Model
   )(using dispatch: Into[AppMsg] => Unit): ReactNode = {
     val modalType = classOf[Modal.InputPassword]
-    Modal.view(
+    Modal.shell(
       dialogClasses = "input-password",
       closeButton = Some((modalType, dispatch)),
       error = model.error
     )(
-      Fragment(
-        Modal.spanTitleIcon("key"),
-        model.title
-      )
+      h1()(Modal.spanTitleIcon("key"), model.title)
     )(
+      if (PanelBuild.dialogs) candidate(model)
+      else reactBody(model)
+    )
+  }
+
+  private def reactBody(model: Model)(using dispatch: Into[AppMsg] => Unit): ReactNode = {
+    val modalType = classOf[Modal.InputPassword]
+    div(className := "dialog-body")(
       model.targetNode.map(node =>
         section(className := "target-node")(
           PartsNode.spanNode(node)
@@ -113,4 +120,40 @@ object ModalInputPassword {
       )
     )
   }
+
+  private def candidate(model: Model)(using dispatch: Into[AppMsg] => Unit): ReactNode =
+    VDomHost("dialog-body", v.group()(
+      model.targetNode.map(node =>
+        v.section(v.className := "target-node")(PanelNodes.profile(node))
+      ),
+      model.message.map(v.section(v.className := "message")(_)),
+      v.form(
+        v.onSubmit := (e => {
+          e.preventDefault()
+          if (model.readyToSubmit) dispatch(Msg.Submit)
+        })
+      )(
+        v.section(v.className := "input-password")(
+          v.input(
+            v.`type` := "password",
+            v.value := model.passwordInput,
+            v.onInput := (e =>
+              dispatch(Msg.PasswordInput(e.currentTarget.asInstanceOf[dom.html.Input].value))
+            )
+          )
+        ),
+        v.div(v.className := "buttons")(
+          v.button(
+            v.`type` := "button",
+            v.className := "cancel contrast outline",
+            v.onClick := (_ => dispatch(Modal.Msg.CloseModal(classOf[Modal.InputPassword])))
+          )("Cancel"),
+          v.button(
+            v.`type` := "submit",
+            v.disabled := !model.readyToSubmit,
+            v.ariaBusy := model.submitting.toString
+          )("OK")
+        )
+      )
+    ))
 }

@@ -58,7 +58,8 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     val context = app()
     val login = ModalInputPassword.Model(_ => Preview.Msg.Cancel.into, "Password")
     val input = ModalInputPassword(login)(using _ => ())
-    val dialogs = Seq(input) ++ Seq(false, true).map { changing =>
+    // VDomHost mounts in a layout effect. InputPasswordSpec checks the live form.
+    val dialogs = Option.unless(PanelBuild.dialogs)(input).toSeq ++ Seq(false, true).map { changing =>
       Setup(Setup.Model(changing = changing))(using context, _ => ())
     }
     dialogs.foreach { dialog =>
