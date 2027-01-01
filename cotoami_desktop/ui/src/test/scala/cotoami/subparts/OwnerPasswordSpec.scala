@@ -157,6 +157,61 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     }).unsafeToFuture()
   }
 
+  test("welcome starts empty and gates creation and opening independently") {
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      import ModalWelcome.{Model as Welcome, Msg as W}
+      val context = app()
+      var events = List.empty[Msg]
+      def render(m: Welcome): Unit = FlushSync(() => root.render(
+        ModalWelcome(m, Seq.empty)(using context, msg => events = msg.into :: events)
+      ))
+      def find(css: String) = container.querySelector(css)
+      def button(css: String) = find(css).asInstanceOf[dom.html.Button]
+      val empty = Welcome(None)
+      render(empty)
+      assert(find(".recent-databases") == null && find(".app-update") == null)
+      val create = button(".new-database button[type=submit]")
+      val open = button(".open-database button[type=submit]")
+      assert(create.disabled && open.disabled)
+      button(".new-database .file-select button").click()
+      button(".open-database .file-select button").click()
+      assert(events == List(W.SelectDatabaseFolder.into, W.SelectBaseFolder.into))
+      val name = find(".new-database input").asInstanceOf[dom.html.Input]
+      PasswordInputTest.edit(win, name, "Test")
+      assert(events.head == W.DatabaseNameInput("Test").into)
+      val valid = marubinotto.Validation.Result.validated
+      val ready = empty.copy(databaseName = "Test", baseFolder = "/base",
+        folderName = "test", folderNameValidation = valid, databaseFolder = "/existing")
+      render(ready)
+      assert(!create.disabled && open.disabled && name.getAttribute("aria-invalid") == "false")
+      assert(find(".new-database .file-path").textContent == "/base")
+      create.click()
+      val both = ready.copy(databaseFolderValidation = valid)
+      render(both)
+      open.click()
+      render(both.copy(processing = true))
+      assert(create.disabled && open.disabled)
+      create.click()
+      open.click()
+      assert(events.take(3) == List(W.OpenDatabase.into, W.CreateDatabase.into,
+        W.DatabaseNameInput("Test").into))
+      succeed
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
+  }
+
   test("setup and change forms preserve input through failure, retry and warning") {
     import scala.concurrent.duration.DurationInt
     val globals = js.Dynamic.global.globalThis
@@ -301,7 +356,8 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     ).asInstanceOf[ErrorJson]
     def prompt(submitted: Boolean) = {
       val result = ModalWelcome.Msg.DatabaseOpened("folder", Left(error), submitted)
-      val (_, cmd) = ModalWelcome.update(result, ModalWelcome.Model(None))(using context)
+      val (idle, cmd) = ModalWelcome.update(result, ModalWelcome.Model(None, processing = true))(using context)
+      assert(!idle.processing)
       emitted(cmd).map { msg =>
         dispatch(context, msg)._1.modalStack.get[Modal.InputPassword].get.model
       }
@@ -315,6 +371,7 @@ class OwnerPasswordSpec extends AsyncFunSuite {
       assert(retry.error.contains(context.i18n.text.ModalInputOwnerPassword_incorrect))
       val (editing, _) = ModalInputPassword.update(ModalInputPassword.Msg.PasswordInput("a"), retry)
       assert(editing.error.isEmpty)
+      assert(editing.msgOnSubmit("a") == ModalWelcome.Msg.OpenDatabaseIn("folder", Some("a")).into)
     }).unsafeToFuture()
   }
 }
