@@ -1,0 +1,17 @@
+batch,size,action,n,median,p95,max,over50
+check-108001,20,select,600,5.0,7,7.0,0
+check-108001,20,deselect,600,5.0,7,12,0
+check-108001,200,select,600,10.0,13,16,0
+check-108001,200,deselect,600,9.0,12,15,0
+check-108002,20,select,600,5.0,7.0,8.0,0
+check-108002,20,deselect,600,5.0,7,9,0
+check-108002,200,select,600,11.0,14,22,0
+check-108002,200,deselect,600,11.0,14.0,15,0
+check-109002,20,select,600,3.0,4.0,11,0
+check-109002,20,deselect,600,3.0,4.0,7,0
+check-109002,200,select,600,9.0,11,22,0
+check-109002,200,deselect,600,8.0,10,14,0
+check-109006,20,select,600,4.0,6.0,9.0,0
+check-109006,20,deselect,600,4.0,6,8,0
+check-109006,200,select,600,9.0,12,13,0
+check-109006,200,deselect,600,8.0,11,15,0

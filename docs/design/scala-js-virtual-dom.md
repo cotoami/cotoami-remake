@@ -1024,8 +1024,18 @@ At 200 rows the candidate made about 1.9 times as many measured Scala.js
 constructor calls during selection. A detached Desktop visit survived
 allocation pressure. In the isolated probe a callback sharing the release
 scope could retain the host, but that alone did not retain rows.
-Keep the list opt-in pending publication evidence, retaining paths,
-app allocation bytes and GC pause measurements.
+The [selection and heap follow-up](scala-js-virtual-dom/step10-results.md#10d--selection-construction-and-heap-paths)
+reuses non-selection actions and article details while preserving the
+New Ito change on 199 rows. Revisit this split if those subtrees ever
+read selection state. At 200 rows, measured constructor calls fell from
+244,093 to 109,523 on selection and matching commit p95 fell from 14 to
+12 ms. In a separate V8 selection probe, median total GC pauses fell
+from 283 to 100 ms per 100 pairs. Desktop snapshots traced a detached
+viewport to ScrollArea layout cleanup and an article to Root listener
+cleanup. After releasing both references, a viewport still briefly had
+an internal WebKit root. Keep the list opt-in pending repeat cleanup
+and display checks, publication evidence, Desktop allocation bytes and
+GC pause measurements.
 Search remains the smallest next list.
 Browser still requires its own dispatch, visibility and navigation tests.
 

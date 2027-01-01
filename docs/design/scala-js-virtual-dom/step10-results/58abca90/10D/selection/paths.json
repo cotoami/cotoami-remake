@@ -1,0 +1,374 @@
+[
+  {
+    "seconds": -0.619705583434552,
+    "markers": {
+      "timelineProbeControl": {
+        "owner": "HTMLElement",
+        "incoming": [
+          [
+            "Window",
+            "timelinePositive"
+          ]
+        ],
+        "path": [
+          [
+            "root",
+            "Internal"
+          ],
+          [
+            "JSWindowProxy",
+            "Internal"
+          ],
+          [
+            "Window",
+            "timelinePositive"
+          ]
+        ],
+        "captures": []
+      }
+    }
+  },
+  {
+    "seconds": 9.370362041518092,
+    "markers": {
+      "timelineProbeControl": {
+        "owner": "HTMLElement",
+        "incoming": [
+          [
+            "Window",
+            "timelinePositive"
+          ]
+        ],
+        "path": [
+          [
+            "root",
+            "Internal"
+          ],
+          [
+            "JSWindowProxy",
+            "Internal"
+          ],
+          [
+            "Window",
+            "timelinePositive"
+          ]
+        ],
+        "captures": []
+      }
+    }
+  },
+  {
+    "seconds": 19.535166583023965,
+    "markers": {
+      "timelineProbeControl": {
+        "owner": "HTMLElement",
+        "incoming": [
+          [
+            "Window",
+            "timelinePositive"
+          ]
+        ],
+        "path": [
+          [
+            "root",
+            "Internal"
+          ],
+          [
+            "JSWindowProxy",
+            "Internal"
+          ],
+          [
+            "Window",
+            "timelinePositive"
+          ]
+        ],
+        "captures": []
+      },
+      "timelineProbeViewport4": {
+        "owner": "HTMLDivElement",
+        "incoming": [
+          [
+            "JSLexicalEnvironment",
+            "Te"
+          ]
+        ],
+        "path": [
+          [
+            "root",
+            "Internal"
+          ],
+          [
+            "Function",
+            "Internal"
+          ],
+          [
+            "JSLexicalEnvironment",
+            "Te"
+          ]
+        ],
+        "captures": [
+          [
+            [
+              "HTMLDivElement",
+              "Te"
+            ]
+          ]
+        ]
+      },
+      "timelineProbeArticle4": {
+        "owner": "HTMLElement",
+        "incoming": [
+          [
+            "TU",
+            "kf"
+          ],
+          [
+            "TU",
+            "tf"
+          ]
+        ],
+        "path": [
+          [
+            "root",
+            "Internal"
+          ],
+          [
+            "Function",
+            "Internal"
+          ],
+          [
+            "JSLexicalEnvironment",
+            "t"
+          ],
+          [
+            "TU",
+            "mF"
+          ],
+          [
+            "Ed",
+            "a2"
+          ],
+          [
+            "Y",
+            "a"
+          ],
+          [
+            "Array",
+            "Index"
+          ],
+          [
+            "TU",
+            "mF"
+          ],
+          [
+            "Ed",
+            "a2"
+          ],
+          [
+            "Y",
+            "a"
+          ],
+          [
+            "Array",
+            "Index"
+          ],
+          [
+            "TU",
+            "mF"
+          ],
+          [
+            "Ed",
+            "a2"
+          ],
+          [
+            "Y",
+            "a"
+          ],
+          [
+            "Array",
+            "Index"
+          ],
+          [
+            "TU",
+            "kf"
+          ]
+        ],
+        "captures": [
+          [
+            [
+              "gz",
+              "n"
+            ],
+            [
+              "TU",
+              "t"
+            ],
+            [
+              "wz",
+              "e"
+            ]
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "seconds": 29.451557166408747,
+    "markers": {
+      "timelineProbeControl": {
+        "owner": "HTMLElement",
+        "incoming": [
+          [
+            "Window",
+            "timelinePositive"
+          ]
+        ],
+        "path": [
+          [
+            "root",
+            "Internal"
+          ],
+          [
+            "JSWindowProxy",
+            "Internal"
+          ],
+          [
+            "Window",
+            "timelinePositive"
+          ]
+        ],
+        "captures": []
+      },
+      "timelineProbeViewport4": {
+        "owner": "HTMLDivElement",
+        "incoming": [
+          [
+            "JSLexicalEnvironment",
+            "Te"
+          ]
+        ],
+        "path": [
+          [
+            "root",
+            "Internal"
+          ],
+          [
+            "Function",
+            "Internal"
+          ],
+          [
+            "JSLexicalEnvironment",
+            "Te"
+          ]
+        ],
+        "captures": [
+          [
+            [
+              "HTMLDivElement",
+              "Te"
+            ]
+          ]
+        ]
+      },
+      "timelineProbeArticle4": {
+        "owner": "HTMLElement",
+        "incoming": [
+          [
+            "TU",
+            "kf"
+          ],
+          [
+            "TU",
+            "tf"
+          ]
+        ],
+        "path": [
+          [
+            "root",
+            "Internal"
+          ],
+          [
+            "Function",
+            "Internal"
+          ],
+          [
+            "JSLexicalEnvironment",
+            "t"
+          ],
+          [
+            "TU",
+            "mF"
+          ],
+          [
+            "Ed",
+            "a2"
+          ],
+          [
+            "Y",
+            "a"
+          ],
+          [
+            "Array",
+            "Index"
+          ],
+          [
+            "TU",
+            "mF"
+          ],
+          [
+            "Ed",
+            "a2"
+          ],
+          [
+            "Y",
+            "a"
+          ],
+          [
+            "Array",
+            "Index"
+          ],
+          [
+            "TU",
+            "mF"
+          ],
+          [
+            "Ed",
+            "a2"
+          ],
+          [
+            "Y",
+            "a"
+          ],
+          [
+            "Array",
+            "Index"
+          ],
+          [
+            "TU",
+            "kf"
+          ]
+        ],
+        "captures": [
+          [
+            [
+              "wz",
+              "e"
+            ],
+            [
+              "TU",
+              "t"
+            ],
+            [
+              "gz",
+              "n"
+            ]
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "seconds": 30.925659500062466,
+    "markers": {}
+  }
+]
