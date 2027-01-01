@@ -1076,6 +1076,12 @@ defer Search pending P7, matched high-state evidence after cleanup
 and better allocation and GC pause attribution.
 Browser still requires its own dispatch, visibility and navigation tests.
 
+The [10E editor comparison](scala-js-virtual-dom/step10-results.md#10e--editorcoto-and-sectionflowinput)
+keeps `COTOAMI_VDOM_EDITOR=1` opt-in. A delayed parent acknowledgement
+rewound the React draft in the isolated test. Both release builds passed
+synthetic J7. Physical IME, first paint, draft ownership and the remaining
+React containers still need verification.
+
 The [React follow-up](#react-fixes-after-step-9)
 addresses the two reference failures.
 Keep Timeline, editing, BrowserShell, the application root and React

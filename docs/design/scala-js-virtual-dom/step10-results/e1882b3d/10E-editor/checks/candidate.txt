@@ -1,0 +1,2 @@
+WebKit 21624.5.1.11.3
+bridge editor candidate=true confirmation=["body 日本語","post"] delayed=["68","body 67","body 68"] ok

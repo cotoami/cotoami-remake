@@ -2383,3 +2383,120 @@ candidate フラグを除く結果 JSON は4回とも一致。WK の両版も完
 候補、強制 React、既定の各設定で sbt test（51 suites、304件）と fullLinkJS 成功。
 最後の生成設定は FooterBuild.useVDom のみ true、PanelBuild.browser は false。
 通常のリンク先に ShellProbe モジュールなし。検証バンドルは各 target 配下に分離。
+
+### 10E — EditorCoto and SectionFlowInput
+
+**選択制を維持。** 開始時は f46728cb。32e1519e は検証用、
+e1882b3d は製品候補と単体試験、bc467627 は WK 比較用。既定は 10A のみ。
+`COTOAMI_VDOM_EDITOR=1` で入力候補を選び、未指定または
+`COTOAMI_VDOM_PATH=0` で React に戻す。ビルドごとに固定し、変換中に
+切り替えない。訪問 ID と遅い応答の照合は両経路共通。そこまで戻す場合は
+e1882b3d より前の版を使用する。
+
+#### 入力の所有と差分
+
+- React では要約と本文が一組、名前が別のフックで、直前の props と最新の
+  モデル値、編集中の文字列を保持する。300 ms の待機は変換中に止まり、
+  確定、blur、送信で同期。Markdown の通常の Enter はリストを継続し、
+  確定直後の同一ターンでは継続を抑える。Tab / Shift+Tab は字下げを変更。
+  Cmd/Ctrl+Enter は repeat、変換中、229 を除外する。
+- 候補は React が空のホストを持ち、DraftEditor の訪問ごとに一つの Root
+  が要約と本文、または名前を描画する。ブラウザの input で現値を読み、
+  編集中または通知済みの新しい値を遅れたモデル反映で上書きしない。
+  変換終了時も DOM を読み、送信前に要約、本文の順で変更分だけを通知。
+  送信可否は Flow の update でも再確認する。通常の文字挿入と undo は
+  WebKit に任せ、リスト操作だけ選択範囲を明示的に戻す。
+- 共通 DSL で Markdown の強調、計測、行番号、入力欄、Flow の投稿先、
+  種別選択、クリア、プレビュー切替、投稿を描画。字句解析とリスト処理は
+  共有。ResizeObserver、確定直後と 300 ms のタイマー、入れ子の Root は
+  訪問終了時に破棄。React の外側の section、SplitPane、ファイル入力、
+  メディア、属性、検証表示、プレビュー本体、別枠を開くボタンは残る。
+  下書きと待機は現状このホストが所有し、fui への全面移管は未完。
+- 同じ Coto や同名でも再度フォームを作ると新しい ID。復元、遅延 blur、
+  画像の EXIF とエンコード、名前検証、編集保存、新規投稿、昇格を照合。
+  画像と名前には世代も付ける。旧投稿の完了は自身の待機行を処理し、
+  新しい投稿の busy を解かない。EditorVisitSpec は遅延反映、同名の再検証、
+  画像差し替え、クリア後の復元と blur、再オープン後の応答を確認した。
+
+#### ネイティブ比較
+
+macOS 26.7.1 arm64、WebKit 21624.5.1.11.3。通常データは使用せず、
+Desktop fixture v1 の基準 DB（SHA-256
+`37ece7ee5bec5375f9db1ef7f4fdbc08c9329b8fe5f1dd529a9ce797d067b8e3`）
+から個別コピー。検証用識別子、render-metrics feature、cargo tauri build
+の app バンドル。検証用フロントエンドは UI の target 配下。
+
+- `COTOAMI_CHECK_TIMELINE=editor` と `readiness-release.sh` の check。
+  JS 記録なし。強制 React f46728cb の [110701](step10-results/e1882b3d/10E-editor/checks/110701.txt)
+  と候補の [110703](step10-results/e1882b3d/10E-editor/checks/110703.txt)
+  とも、変換のキャンセルと caret、合成 J7 が成功。Ctrl と Cmd 各々で
+  変換中 0 件、確定直後と 500 ms 後に指定の日本語本文を各 1 件。
+  `readiness-persistence.py` で integrity_check、既存本文、追加行合計 4 件を確認。
+- `sh src/test/js/editor-probe.sh` は別リンクで Swift の WKWebView に装着。
+  親再描画中の焦点・選択、選択範囲の置換、execCommand undo、合成
+  insertFromPaste、blur、リスト継続と字下げ、変換中の待機、確定直後の
+  送信、名前と要約の再編集と破棄を確認。親の値を更新しない試験では
+  [React](step10-results/e1882b3d/10E-editor/checks/react.txt) は本文を 3 回、
+  [候補](step10-results/e1882b3d/10E-editor/checks/candidate.txt) は 1 回通知。
+  送信は両方 1 回。[初期失敗と修正](step10-results/e1882b3d/10E-editor/checks/attempts.txt)も保存。
+- 43b9f5da で編集 67 を通知し、68 を入力して 40 ms 後に 67 を親から
+  反映する試験を追加。両版で同じ textarea と focus を維持したが、
+  React は 67 に巻き戻り 68 の通知なし。候補は 68 を保持し、67、68 の
+  順に各 1 回通知した。候補で 68 の反映後に空文字へリセットし、次の
+  未通知編集を残して訪問を切り替えても旧タイマーは発火しなかった。
+  この試験では親の反映を故意に遅らせており、実際の 10B の失敗順序の
+  証明ではない。
+
+#### P6 と P7
+
+固定 React は `COTOAMI_VDOM_PATH=0`、候補は 10A と editor のみ。
+`readiness-release.sh` の replay と同じ 1 セットを順番に実行。
+最初の 110701 は検証用 WebView に既存の下書きを検出し、
+[計測前に停止](step10-results/e1882b3d/10E-editor/checks/react-preflight.json)。
+削除せず、以後は識別子に ID を付加。生成後の JS とビルド時の Rust
+許可リストとアプリ識別子を揃えた。React は同じフロントエンドの
+フォルダ参照も新 ID に更新した。計測中は caffeinate -di を使用。
+React の 20 件の途中に候補の Scala コンパイルが重なったため、
+数 ms の差の原因は断定しない。
+
+- [固定 React の記録](step10-results/e1882b3d/10E-editor/react/report.csv)
+  110702、`2027-01-01T15:12:09.591Z`。
+- [候補の記録](step10-results/e1882b3d/10E-editor/candidate/report.csv)
+  110703、`2027-01-01T15:23:11.218Z`。
+- `replay-report.py LOG_DIRECTORY RUN --sets 1`、
+  `python3 src/test/js/editor-timing.py ID OUT` と
+  `python3 src/test/js/readiness-bursts.py OUT` を使用。
+  各サイズで連続入力 20 文字 × 5 回と全文置換 95 回を分離。
+  P6 は先頭 100 入力の第 2 フレーム代理値。P7 は debounce 後の通知から
+  同じ revision の commit まで。連続入力後の P7 は 5 標本のみ。
+  以下は p95 ms、固定 React → 候補。1,000 件は参考値。
+
+| 指標 | 20 | 200 | 1,000 |
+| --- | --- | --- | --- |
+| P6 連続入力 | 34 → 34 | 33 → 33 | 33 → 33 |
+| P7 連続入力後 | 9 → 9 | 9 → 10 | 14 → 11 |
+| P7 全文置換 | 5 → 5 | 4 → 6 | 11 → 10 |
+
+両版とも全サイズで 195 入力と 100 同期、除外 0。P7 は全件で revision
+が一致し、20・200 件は 50 ms 以内。候補の待機 p95 は連続入力後 305 / 304 ms、
+全文置換 303 / 302 ms。[React](step10-results/e1882b3d/10E-editor/react/bursts.csv)
+と[候補](step10-results/e1882b3d/10E-editor/candidate/bursts.csv)
+とも各 15 組で 50 ms 超の区間は各 0 件、0%。P6 代理値は 20 件で
+33 ms を超えた。初回描画、割当、GC は未測定。過去の c0a4f673 と
+dfd872dd は上記 10A の履歴値（ともに P6 は 33 / 33 ms）を参照。
+通常の投稿以外の組合せや別機種への一般化はできない。
+
+#### 判定と引継ぎ
+
+- 候補、editor 指定かつ PATH=0、既定で sbt test は各 52 suites / 309 件。
+  fullLinkJS 成功。検証リンクは別出力、最後の通常リンクは 10A のみ、
+  editor と計測は false。通常 JS に EditorProbe と draft-host なし。
+- 物理日本語 IME の J1–J7 は両版とも未実施。日本語入力ソースで実際の
+  候補窓を操作する必要がある。webview-checks.md の手順でライブ変換の
+  入切、検索欄を含む各欄、確定時の caret、保存と再オープンを確認する。
+  実クリップボードからの貼付、長文折返しの位置精度、実際の画像選択、
+  プレビューやメディアによるツリー変更をまたぐ未通知下書きと focus、
+  メモリ解放のヒープ確認も残る。合成試験を代用しない。
+- 次は 10B。統合フッターは今回無効。以前の 68 回目の停止の原因は未確定。
+  既定 React エディタで 10B の有無を比較し、遅延したモデルの反映と
+  input 未受信の区別を優先する。10C、10D と BrowserShell の判定は変えない。

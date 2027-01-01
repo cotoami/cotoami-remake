@@ -1,0 +1,15 @@
+Preflight 110701 replay stopped before sampling on a non-empty WebView draft.
+The 110701 check database and check WebView are separate from replay.
+
+Initial editor candidate (before e1882b3d)
+EditorImeSpec.scala:122 expected AにほんごB, observed empty after parent render
+WK selection failed before undo. A boxed Long in the React dependency list
+restarted the visit. Switching to the stable decimal string passed both checks.
+
+Initial forced React WK delayed acknowledgement probe
+confirmation ["body 日本語","body 日本語","post","body 日本語"]
+After extending the run to summary, observed ["summary 日","body - item\n- "]
+because the harness never acknowledged the previous Markdown value.
+Final probe records the confirmation sequence, requires one post after the
+correct value, requires one publication on candidate, and separates visits
+between body and summary. Desktop persistence checks stayed unchanged.
