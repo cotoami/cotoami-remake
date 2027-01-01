@@ -48,7 +48,31 @@ object TimelineHeapProbe {
     }): js.Function0[Unit]
   }
 
+  // Keep one mounted list. Exclude mount, editor and model creation from P5.
+  private def selection(control: Boolean): Unit = {
+    val host = dom.document.createElement("div")
+    dom.document.body.appendChild(host)
+    val root = ReactDOMClient.createRoot(host)
+    val posts = Vector.tabulate(200)(post)
+    val ids = posts.map(_.id)
+    val keys = ids.map(_.uuid)
+    val initial = model(posts)
+    val selected = initial.copy(repo = initial.repo.copy(cotos = initial.repo.cotos.select(ids.head)))
+    global.toggleSelection = ((active: Boolean) => {
+      val m = if (active) selected else initial
+      Sync(() => root.render(
+        if (control) Frame(m, ids, send).control
+        else MotionList(view.posts(posts, Nil, false, SectionTimeline.Options(), day)(using m, send), keys)
+      ))
+    }): js.Function1[Boolean, Unit]
+    global.releaseVisit = (() => {
+      Sync(() => root.unmount())
+      host.remove()
+    }): js.Function0[Unit]
+  }
+
   def main(args: Array[String]): Unit = {
+    global.selectionVisit = ((control: Boolean) => selection(control)): js.Function1[Boolean, Unit]
     global.visit = (() => visit()): js.Function0[Unit]
     global.allocationVisit = ((control: Boolean) => visit(control, true)): js.Function1[Boolean, Unit]
     global.drain = (() => pending.dequeueAll(_ => true).map(_.run()).size): js.Function0[Int]
