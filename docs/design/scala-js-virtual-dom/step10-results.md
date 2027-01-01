@@ -2772,3 +2772,21 @@ OwnerPasswordSpec / InputPasswordSpec 各12件成功。Vite は内部で再リ�
 既定と候補を別々にビルドし、両方成功（大きい chunk の警告あり）。
 target/field-candidate の JS に ShellProbe / EditorProbe / FooterProbe /
 TimelineProbe の名前なし。既定 fullLinkJS を再実行し FooterBuild の true は10Aのみ。
+
+### 6c — ModalSetOwnerPassword
+
+360370ed で初回設定と変更の静的 HTML 検査を jsdom に移し、現行 React で
+OwnerPasswordSpec / InputPasswordSpec 計12件成功。入力イベントの模擬を共有。
+8557754a で COTOAMI_VDOM_DIALOGS=1 のときフォームと保存後の警告を
+VDomHost に移した。タイトル、閉じる操作、保存エラーは Modal.shell に残した。
+
+説明とラベル、各ボタンの種類、表示切替、空白を含む一致判定、保存中の
+二重送信抑止、認証失敗を模擬した後の入力保持・編集によるエラー解除・
+再送、警告への切替後の旧 form の無効化と確認通知を検証。
+実際の認証・保存、Desktop の物理キー、フォーカス、自動入力、P8 は未確認。
+Rust 変更なし。次は ModalWelcome。隔離用の識別子は110751から。
+
+候補の sbt test fullLinkJS 312件、JS 23件、Vite build --outDir target/setup-dist
+成功（大きい chunk の警告あり）。出力 JS に ShellProbe / EditorProbe /
+FooterProbe / TimelineProbe の名前なし。
+DIALOGS=1 + PATH=0 と既定で対象各12件成功。既定 fullLinkJS 成功、FooterBuild の true は10Aのみ。
