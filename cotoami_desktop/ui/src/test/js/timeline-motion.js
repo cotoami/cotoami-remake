@@ -5,6 +5,13 @@ async function test() {
   css.textContent = ".header{height:60px}.scroll-viewport{height:80px;overflow:auto}"
   document.head.appendChild(css)
   window.matchMedia = () => ({matches:false})
+  showPosts("_ab", 0)
+  showPosts("_cab", 0)
+  const saved = row("c")
+  showPosts("cab", 0)
+  check(row("c") === saved && !saved.getAnimations().length, "saved row behind pending post")
+  check(row("a").getAnimations().length, "siblings still move")
+  showReactPosts("xy")
   showPosts("ab", 0)
   const b = row("b")
   const box = document.querySelector(".expand")

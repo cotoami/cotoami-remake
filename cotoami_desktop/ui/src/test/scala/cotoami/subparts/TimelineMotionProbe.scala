@@ -18,7 +18,8 @@ object TimelineMotionProbe {
       import html.*
       val ids = order.toVector.map(_.toString)
       val rows = ids.map { id =>
-        section(key := id, attr("data-flip-id") := id)(
+        if (id == "_") section(key := id, style("height") := "84px")()
+        else section(key := id, attr("data-flip-id") := id)(
           div(style("height") := "40px")(),
           Option.when(id == "a")(
             expanded(false, w => queue.enqueue(w)) { (open, set) =>

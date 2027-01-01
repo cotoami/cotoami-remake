@@ -58,7 +58,16 @@ private class MotionHost(initial: MotionProps) extends MotionComponent(initial) 
     root.render(props.tree)
     if (previous.order != props.order) snapshot match {
       case Some((v, before)) if viewport.contains(v) =>
-        animator.play(list, before, Some(v))
+        // A pending prefix has order keys but no FLIP targets. The saved
+        // row can arrive before that prefix disappears. Place the leading
+        // row immediately in its slot in either delivery order.
+        val layout = (previous.order.headOption, props.order.headOption) match {
+          case (Some(pending), Some(first)) if !before.contains(pending) &&
+              previous.order.find(before.contains).contains(first) =>
+            before - first
+          case _ => before
+        }
+        animator.play(list, layout, Some(v))
       case _ => animator.cancel()
     }
   }
