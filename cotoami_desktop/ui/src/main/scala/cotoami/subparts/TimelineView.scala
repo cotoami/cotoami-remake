@@ -21,6 +21,7 @@ private[cotoami] final class TimelineView(
     onBody: () => Unit = () => (),
     onTools: () => Unit = () => ()
 ) {
+  private val flipId = attr("data-flip-id")
   private val markdown = new VMarkdown(enqueue)
   private val disclosure = Local.Kind[Boolean]()
   private val content = Memo.Kind[TimelineBody](TimelineArticle.sameBody)(body)
@@ -113,7 +114,7 @@ private[cotoami] final class TimelineView(
       val resolve = new TimelineArticle.Resolver(context, dispatch, options, day, editing, adding)
       def build(post: Coto, input: Option[TimelineArticle]): VNode = {
         val id = post.id.uuid
-        section(key := s"post:$id", className := "post flow-entry", attr("data-flip-id") := id)(
+        section(key := s"post:$id", className := "post flow-entry", flipId := id)(
           input.map(row => articleView(row, Some(row.body.coto.id.uuid)))
         )
       }
@@ -142,7 +143,7 @@ private[cotoami] final class TimelineView(
     }
     group()(
       waiting.map(p => waitingRow(p, context)), rows,
-      div(key := "more", className := "more", attr("aria-busy") := loading.toString)()
+      div(key := "more", className := "more", ariaBusy := loading.toString)()
     )
   }
 
@@ -153,7 +154,7 @@ private[cotoami] final class TimelineView(
       )
     }
     val browser = TimelineArticle.browser(ctx)
-    section(key := s"waiting:${post.postId}", className := "waiting-post flow-entry", attr("aria-busy") := "true")(
+    section(key := s"waiting:${post.postId}", className := "waiting-post flow-entry", ariaBusy := "true")(
       article(className := "coto")(
         post.error.map(e => section(className := "error")(e)),
         div(className := "body")(div(className := "content")(
@@ -172,7 +173,7 @@ private[cotoami] final class TimelineView(
     div(className := "content")(
       input.room.map { room =>
         section(className := "cotonoma-label")(
-          Tag("a")(className := "cotonoma", attr("title") := room.name,
+          a(className := "cotonoma", title := room.name,
             onClick := (e => { e.preventDefault(); send(Msg.FocusCotonoma(room)) }))(
             input.icon.map(PanelNodes.image(_)), room.name)
         )
@@ -214,14 +215,13 @@ private[cotoami] final class TimelineView(
   private final class Tool(name: String, icon: String) {
     private val children = Vector(PanelNodes.icon(icon))
     private val base = Seq(key := name, className := s"default tool $name",
-      attr("data-placement") := "left", onMouseOver := (_.stopPropagation()))
+      dataPlacement := "left", onMouseOver := (_.stopPropagation()))
       .foldLeft(VNode.Fields())((fields, mod) => mod(fields))
     private val inactive = (disabled := true)(base)
-    private val tooltip = attr("data-tooltip")
 
     def apply(label: String, busy: Boolean = false)(action: => Unit): VNode = {
       val fields = if (busy) inactive else base
-      val titled = if (busy && name != "pin-coto") fields else (tooltip := label)(fields)
+      val titled = if (busy && name != "pin-coto") fields else (dataTooltip := label)(fields)
       val click = onClick := (e => { e.stopPropagation(); if (!busy) action })
       VNode.Element("button", click(titled), children)
     }
@@ -315,14 +315,14 @@ private[cotoami] final class TimelineView(
       row.repeated.map { repost =>
         section(className := "repost-header")(
           Option.when(!repost.bySelf)(
-            Tag("address")(className := "reposter")(repost.author.map(n => PanelNodes.profile(n)(using send)))
+            address(className := "reposter")(repost.author.map(n => PanelNodes.profile(n)(using send)))
           ),
           span(className := "material-symbols repost-icon")("repeat"),
-          repost.room.map(r => Tag("a")(className := "reposted-in",
+          repost.room.map(r => a(className := "reposted-in",
             onClick := (e => { e.preventDefault(); send(Msg.FocusCotonoma(r)) }))(r.name)),
           Option.when(repost.editable)(
-            button(className := "default tool delete-repost", attr("data-tooltip") := "Undo repost",
-              attr("data-placement") := "right", onMouseOver := (_.stopPropagation()),
+            button(className := "default tool delete-repost", dataTooltip := "Undo repost",
+              dataPlacement := "right", onMouseOver := (_.stopPropagation()),
               onClick := (e => {
                 e.stopPropagation()
                 send(Modal.Msg.OpenModal(Modal.Confirm("Are you sure you want to undo the repost?",
@@ -331,22 +331,22 @@ private[cotoami] final class TimelineView(
           )
         )
       },
-      Option.when(row.parents.nonEmpty)(Tag("ul")(className := "parents")(
+      Option.when(row.parents.nonEmpty)(ul(className := "parents")(
         row.parents.map { (parent, ito, author) =>
-          Tag("li")(key := ito.id.uuid)(button(className := "parent default",
+          li(key := ito.id.uuid)(button(className := "parent default",
             onClick := (_ => send(Msg.FocusCoto(parent.id))))(
             author.map(PanelNodes.image(_, "author")), parent.abbreviate.getOrElse("")))
         })),
-      Tag("header")()(attributes(row), Option.when(!row.self)(
-        Tag("address")(className := "author")(row.author.map(n => PanelNodes.profile(n)(using send)))
+      header()(attributes(row), Option.when(!row.self)(
+        address(className := "author")(row.author.map(n => PanelNodes.profile(n)(using send)))
       )),
       div(className := "body")(content(row.body)),
-      Tag("footer")()(Tag("time")(className := "posted-at",
-        attr("title") := row.time.formatDateTime(c.createdAt), onClick := (_.stopPropagation()))(
+      footer()(time(className := "posted-at",
+        title := row.time.formatDateTime(c.createdAt), onClick := (_.stopPropagation()))(
         row.time.display(c.createdAt))),
       div(className := "padding-bottom")(
         Option.when(row.details)(div(className := "has-details")(
-          button(className := "default tool open-details", attr("data-placement") := "bottom",
+          button(className := "default tool open-details", dataPlacement := "bottom",
             onMouseOver := (_.stopPropagation()),
             onClick := (e => { e.stopPropagation(); send(Msg.FocusCoto(c.id)) }))(
             PanelNodes.icon("view_headline"))
@@ -358,8 +358,8 @@ private[cotoami] final class TimelineView(
     val send = row.body.dispatch
     val c = row.body.coto
     div(className := "attributes")(
-      Tag("ul")(className := "other-cotonomas")(row.rooms.map { room =>
-        Tag("li")(key := room.id.uuid)(Tag("a")(className := "also-posted-in",
+      ul(className := "other-cotonomas")(row.rooms.map { room =>
+        li(key := room.id.uuid)(a(className := "also-posted-in",
           onClick := (e => {
             e.preventDefault()
             e.stopPropagation()
@@ -367,7 +367,7 @@ private[cotoami] final class TimelineView(
           }))(room.name))
       }),
       c.dateTimeRange.map(range => button(className := "time-range default",
-        attr("title") := row.time.formatDateTime(range.start), onClick := (_.stopPropagation()))(
+        title := row.time.formatDateTime(range.start), onClick := (_.stopPropagation()))(
         PanelNodes.icon("calendar_month"), span(className := "date")(row.time.formatDate(range.start)))),
       c.geolocation.map { location =>
         button(className := ("geolocation default" + (if (row.focused) " focused" else "")),
@@ -377,9 +377,9 @@ private[cotoami] final class TimelineView(
             else send(PaneStock.Msg.FocusGeolocation(location))
           }))(PanelNodes.icon("location_on"))
       },
-      Option.when(row.pinned)(div(className := "pinned", attr("title") := "Pinned")(PanelNodes.icon("push_pin"))),
+      Option.when(row.pinned)(div(className := "pinned", title := "Pinned")(PanelNodes.icon("push_pin"))),
       row.remote.map(n => div(className := "remote-node-icon",
-        attr("title") := row.body.language.text.Coto_inRemoteNode(n.name),
+        title := row.body.language.text.Coto_inRemoteNode(n.name),
         onClick := (_ => send(ModelessNodeProfile.Msg.Open(n.id))))(PanelNodes.image(n)))
     )
   }

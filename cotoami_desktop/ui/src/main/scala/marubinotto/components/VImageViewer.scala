@@ -43,12 +43,12 @@ final class VImageViewer(enqueue: Local.Work => Unit) {
   def preview(url: String, text: ImageViewer.Labels): VNode =
     expansion(false, enqueue, Some(url)) { (open, set) =>
       group()(
-        button(attr("type") := "button", className := "zoomable-image",
-          attr("aria-haspopup") := "dialog", onMouseDown := (_.stopPropagation()),
+        button(`type` := "button", className := "zoomable-image",
+          ariaHasPopup := "dialog", onMouseDown := (_.stopPropagation()),
           onPointerDown := (_.stopPropagation()), onDoubleClick := (_.stopPropagation()),
           onClick := (e => { e.stopPropagation(); set(_ => true) }))(
-          Tag("img")(className := "media-image", attr("src") := url,
-            attr("alt") := "Image content", attr("draggable") := "false")()),
+          img(className := "media-image", src := url,
+            html.alt := "Image content", draggable := false)()),
         Option.when(open)(dialog(url, "Image content", text, () => set(_ => false)))
       )
     }
@@ -59,13 +59,13 @@ final class VImageViewer(enqueue: Local.Work => Unit) {
       def zoom(factor: Double): Unit = set(old =>
         if (old.fit > 0) old.copy(view = old.view.zoom(factor, old.fit)) else old)
       def mode(label: String, hint: String, target: Option[Double]) =
-        button(attr("type") := "button", attr("title") := hint,
-          attr("aria-pressed") := (s.view.scale == target).toString,
+        button(`type` := "button", html.title := hint,
+          ariaPressed := (s.view.scale == target).toString,
           onClick := (_ => set(_.copy(view = ImageViewer.View(scale = target)))))(label)
       def control(label: String, hint: String)(action: => Unit) =
-        button(attr("type") := "button", attr("title") := hint, attr("aria-label") := hint,
+        button(`type` := "button", html.title := hint, ariaLabel := hint,
           onClick := (_ => action))(label)
-      Tag("dialog")(className := "image-viewer", attr("aria-label") := alt,
+      html.dialog(className := "image-viewer", ariaLabel := alt,
         modal.bind(()) {
           case None => close()
           case Some(fit) => set(_.copy(fit = fit))
@@ -85,9 +85,9 @@ final class VImageViewer(enqueue: Local.Work => Unit) {
         ),
         div(className := "image-pan", pan.bind(()) { case (dx, dy) =>
           set(old => old.copy(view = old.view.copy(x = old.view.x + dx, y = old.view.y + dy)))
-        }, onWheel := (e => zoom(if (e.asInstanceOf[dom.WheelEvent].deltaY < 0) 1.1 else 1 / 1.1)))(
-          Tag("img")(attr("src") := url, attr("alt") := alt, attr("draggable") := "false",
-            style("transform") := s"translate(${s.view.x}px,${s.view.y}px) scale($scale)")()
+        }, onWheel := (e => zoom(if (e.deltaY < 0) 1.1 else 1 / 1.1)))(
+          img(src := url, html.alt := alt, draggable := false,
+            transform := s"translate(${s.view.x}px,${s.view.y}px) scale($scale)")()
         )
       )
     }

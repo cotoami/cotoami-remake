@@ -64,7 +64,7 @@ final class VMarkdown(enqueue: Local.Work => Unit) {
     state(Diagram(), enqueue, Some(id + ":" + source)) { (s, set) =>
       def control(label: String, hint: String = "")(action: => Unit) = {
         val title = if (hint.isEmpty) label else hint
-        button(attr("type") := "button", attr("title") := title, attr("aria-label") := title,
+        button(`type` := "button", html.title := title, ariaLabel := title,
           onClick := (_ => action))(label)
       }
       def action(task: => Future[Unit]): Unit = {
@@ -72,7 +72,7 @@ final class VMarkdown(enqueue: Local.Work => Unit) {
         Future.delegate(task).failed.foreach(e => set(_.copy(message = e.getMessage)))
       }
       def expand(): Unit = set(_.copy(expanded = true))
-      def code = Tag("pre")()(Tag("code")()(source))
+      def code = pre()(html.code()(source))
       val ready = s.result.flatMap(_.toOption)
       div(className := "mermaid-diagram", onClick := (_.stopPropagation()),
         onDoubleClick := (_.stopPropagation()), render.bind((source, dark))(set))(
@@ -88,14 +88,14 @@ final class VMarkdown(enqueue: Local.Work => Unit) {
             control("⛶", "Expand diagram")(expand())
           ))
         ),
-        Option.when(s.message.nonEmpty)(Tag("small")(attr("role") := "status")(s.message)),
+        Option.when(s.message.nonEmpty)(small(role := "status")(s.message)),
         s.result match {
-          case Some(Left(error)) => group()(Tag("pre")(attr("role") := "alert")(error), code)
+          case Some(Left(error)) => group()(pre(role := "alert")(error), code)
           case _ if s.code => code
-          case None => Tag("small")()("Mermaid…")
+          case None => small()("Mermaid…")
           case Some(Right(image)) =>
-            button(attr("type") := "button", className := "diagram-preview", onClick := (_ => expand()))(
-              Tag("img")(attr("src") := image.url, attr("alt") := "Mermaid diagram")())
+            button(`type` := "button", className := "diagram-preview", onClick := (_ => expand()))(
+              img(src := image.url, html.alt := "Mermaid diagram")())
         },
         ready.filter(_ => s.expanded).map(image =>
           viewer.dialog(image.url, "Mermaid diagram", labels, () => set(_.copy(expanded = false))))
@@ -125,12 +125,11 @@ final class VMarkdown(enqueue: Local.Work => Unit) {
                 tag match {
                   case "a" =>
                     val url = safeUrl(p.href)
-                    mods += (attr("href") := url)
-                    p.target.foreach(v => mods += (attr("target") := v))
-                    p.rel.foreach(v => mods += (attr("rel") := v.mkString(" ")))
-                    p.title.foreach(v => mods += (attr("title") := v))
-                    mods += (onClick := { event =>
-                      val e = event.asInstanceOf[dom.MouseEvent]
+                    mods += (href := url)
+                    p.target.foreach(v => mods += (html.target := v))
+                    p.rel.foreach(v => mods += (rel := v.mkString(" ")))
+                    p.title.foreach(v => mods += (html.title := v))
+                    mods += (onClick := { e =>
                       if (!e.defaultPrevented && e.button == 0 && !e.metaKey &&
                           !e.ctrlKey && !e.shiftKey && !e.altKey && tauri.isSupportedBrowserUrl(url)) {
                         e.preventDefault()
@@ -140,14 +139,14 @@ final class VMarkdown(enqueue: Local.Work => Unit) {
                     })
                   case "img" =>
                     val url = safeUrl(p.src)
-                    if (url.nonEmpty) mods += (attr("src") := url)
-                    mods += (attr("alt") := p.alt)
-                    p.title.foreach(v => mods += (attr("title") := v))
+                    if (url.nonEmpty) mods += (src := url)
+                    mods += (html.alt := p.alt)
+                    p.title.foreach(v => mods += (html.title := v))
                   case "input" =>
-                    mods += (attr("type") := "checkbox") += (disabled := true) += (checked := p.checked)
-                  case "ol" => p.start.foreach(v => mods += (attr("start") := v.toString))
-                  case "td" | "th" => p.align.foreach(v => mods += (style("text-align") := v))
-                  case "h2" | "li" => p.id.foreach(v => mods += (attr("id") := v))
+                    mods += (`type` := "checkbox") += (disabled := true) += (checked := p.checked)
+                  case "ol" => p.start.foreach(v => mods += (html.start := v.toString))
+                  case "td" | "th" => p.align.foreach(v => mods += (textAlign := v))
+                  case "h2" | "li" => p.id.foreach(v => mods += (html.id := v))
                   case "section" => p.dataFootnotes.foreach(_ => mods += (attr("data-footnotes") := ""))
                   case _ => ()
                 }
