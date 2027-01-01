@@ -2859,3 +2859,20 @@ TimelineProbe / ReadOnlyDialogProbe / PaneHeaderProbe の名前なし。
 DIALOGS=1 + PATH=0 と既定で PaneHeaderSpec / ReadOnlyDialogSpec /
 SelectionDialogSpec 各構成7件成功。既定 fullLinkJS 成功、FooterBuild の true は10Aのみ。
 実削除、Desktop 物理操作・P8 未確認。Rust 変更なし。次は6d ModalEditIto、識別子110751から。
+
+### 6d — ModalEditIto
+
+3af9f24a で NavigationChecks に Pin / Ito タイトル、両端のプレビュー、説明欄の
+未変更・長さ超過・有効状態、切断確認の文言と対象 ID、処理中の抑止を追加。
+現行 React で PaneHeaderSpec 4件成功。8言語の関連6キーを確認。モデルに ReactNode なし。
+f2dfc9fb で DIALOGS=1 の矢印・説明入力・検証を PanelNodes.sectionHost に移行。
+既存のボタン候補を維持し、再描画後の入力通知も確認。プレビューは ScrollArea
+と PartsCoto（6g・6h）、タイトルは共通枠（6k）に残る。
+
+候補 sbt test fullLinkJS 315件、JS 23件成功。Vite target/edit-ito-dist 成功
+（大きい chunk の警告あり）。JS に ShellProbe / EditorProbe / FooterProbe /
+TimelineProbe / ReadOnlyDialogProbe / PaneHeaderProbe の名前なし。
+DIALOGS=1 + PATH=0 と既定で PaneHeaderSpec 各4件成功。既定 fullLinkJS 成功。
+実保存・切断、Desktop 物理操作・IME・P8 未確認。Rust 変更なし。
+次は6d ModalNewIto。選択1件の場合のみ PartsIto.sectionDescription の入力を表示。
+識別子110751から。
