@@ -2997,3 +2997,18 @@ sbt test 各320件、DIALOGS=1 + PATH=0 で OwnerPasswordSpec / PaneHeaderSpec
 20件、JS 23件成功。結果は合成。Desktop 実権限の保存・再取得、物理操作、
 P8 は未確認。リリース再生成・Rust 変更なし。次は6e SectionAsClient。
 隔離識別子は110751から。
+
+### 6e — SectionAsClient
+
+2ce4ce1c から開始。DIALOGS=1 の取得後の sectionHost は既存。読込中は React。
+067a7a41 で両経路の再設定を local・未取得・対象違い・処理中に拒否し、
+再試行時にエラーをクリア。別ノードの取得成功と再設定結果を無視するため、
+処理中に別プロフィールへ移ると新パスワードは表示されない。同一 ID の
+世代判別、ID を持たない取得失敗は未対応。
+
+OwnerPasswordSpec で非表示・読込中・読み取り専用欄と接続元の着脱、
+確認通知、再送防止、失敗と再試行、成功時のコマンド生成を合成検証。
+DIALOGS=1 と既定復元で sbt test 各321件、DIALOGS=1 + PATH=0 で
+OwnerPasswordSpec / PaneHeaderSpec 21件、JS 23件成功。Desktop 実再設定、
+新パスワード表示、物理操作、P8 は未確認。リリース再生成・Rust 変更なし。
+次は6e SectionAsServer。隔離識別子は110751から。
