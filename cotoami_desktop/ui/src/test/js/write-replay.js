@@ -8,7 +8,7 @@ export function writeReplay(root, metrics, save) {
   // A separate latency-only protocol. No P6 bursts or frame calibration.
   const latency = import.meta.env.VITE_WRITE_LATENCY === "1"
   const sizes = latency ? [20, 200] : [20, 200, 1000]
-  const launches = latency ? 80 : 18
+  const launches = latency ? (import.meta.env.VITE_TIMELINE_SMOKE === "1" ? 4 : 80) : 18
   const key = "fixture:" + root
   const index = Number(localStorage.getItem(key))
   if (!Number.isInteger(index) || index < 0 || index >= launches) return

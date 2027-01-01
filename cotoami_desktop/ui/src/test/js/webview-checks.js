@@ -26,8 +26,9 @@ function key(field, key, options = {}) {
   field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...options }))
 }
 
-async function compare(metrics) {
-  const article = find(articles)
+async function compare(metrics, index = 0) {
+  const article = document.querySelectorAll(articles)[index]
+  require(article.textContent.includes(index ? "Post 0999" : "Post 1000"), "selection target")
   const times = []
   metrics?.start()
   for (let i = 0; i < 110; i++) {
@@ -39,6 +40,8 @@ async function compare(metrics) {
       await frame()
       const elapsed = performance.now() - start
       await frame()
+      const count = find("button.selected-cotos .count")
+      require(selected ? count?.textContent === "1" : !count, "selection count")
       if (i >= 10) times.push(elapsed)
     }
   }
@@ -231,6 +234,13 @@ async function markdown() {
     }
   }
   await reveal()
+  post.querySelector(".diagram-preview").click()
+  await until(() => find("dialog.image-viewer[open]"), "diagram viewer")
+  const tools = find("dialog.image-viewer .image-tools")
+  tools.querySelector("button:nth-child(2)").click()
+  await until(() => tools.querySelector(".zoom-level").textContent === "100%", "actual size")
+  tools.querySelector("button:last-child").click()
+  await until(() => !find("dialog.image-viewer"), "close viewer")
   const theme = find("button.toggle-dark-mode")
   theme.click()
   try {
@@ -654,6 +664,14 @@ async function restore() {
   view.scrollTop = 350
   await wait(500)
   const top = view.scrollTop
+  function anchor(viewport) {
+    const edge = viewport.getBoundingClientRect().top
+    const row = [...viewport.querySelectorAll(".post[data-flip-id]")].find(
+      el => el.getBoundingClientRect().bottom > edge)
+    require(row, "visible post")
+    return { id: row.dataset.flipId, offset: row.getBoundingClientRect().top - edge }
+  }
+  const before = anchor(view)
   require(top > 0, "initial offset")
   find(articles + " button.open-details").click()
   await until(() => !view.isConnected && find(".focused-coto button.close"), "focus")
@@ -661,6 +679,7 @@ async function restore() {
   await until(() => find(selector), "restore")
   await wait(600)
   const restored = find(selector).scrollTop
+  const after = anchor(find(selector))
   find('nav.cotonomas a[title="日本語"]').click()
   await until(() => find(".current-cotonoma")?.textContent.trim() === "日本語" &&
     find(articles)?.textContent.includes("Post 0997"), "other room")
@@ -670,7 +689,8 @@ async function restore() {
   await wait(500)
   find(selector).scrollTop = 0
   require(restored === top && other === 0, "offsets " + [top, restored, other])
-  return { top, restored, other }
+  require(before.id === after.id && Math.abs(before.offset - after.offset) < 1, "restored anchor")
+  return { top, restored, other, anchorOffset: before.offset, restoredOffset: after.offset }
 }
 
 async function inlineImage() {

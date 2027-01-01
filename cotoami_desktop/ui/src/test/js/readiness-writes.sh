@@ -7,7 +7,12 @@ case "$id" in ''|*[!0-9]*) exit 1;; esac
 export VITE_WRITE_FIXTURES="$base/writes-$id" VITE_RENDER_METRICS=1
 test ! -s "$base/baseline/cotoami.db-wal"
 mkdir "$VITE_WRITE_FIXTURES"
-for i in $(seq 0 17); do
+last=17
+if [ "${COTOAMI_CHECK_TIMELINE:-}" = 1 ]; then
+  export VITE_WRITE_LATENCY=1 VITE_TIMELINE_SMOKE=1
+  last=3
+fi
+for i in $(seq 0 "$last"); do
   mkdir "$VITE_WRITE_FIXTURES/$i"
   cp "$base/baseline/cotoami.db" "$VITE_WRITE_FIXTURES/$i/"
 done
