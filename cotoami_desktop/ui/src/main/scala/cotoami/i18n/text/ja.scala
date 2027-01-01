@@ -163,17 +163,8 @@ object ja extends Text {
   val ModalWelcome_update_updateNow = "アップデート"
 
   val ModalAppUpdate_title = "アプリケーションの更新"
-  def ModalAppUpdate_message(
-      newVersion: String,
-      currentVersion: String
-  ) = span()(
-    "新バージョン ",
-    span(className := "version")(newVersion),
-    " をインストール中",
-    " (現在のバージョン: ",
-    span(className := "version")(currentVersion),
-    ")"
-  )
+  val ModalAppUpdate_beforeNewVersion = "新バージョン "
+  val ModalAppUpdate_beforeCurrentVersion = " をインストール中 (現在のバージョン: "
   val ModalAppUpdate_restart = "再起動"
 
   val ModalInputOwnerPassword_title = "オーナーパスワードの入力"

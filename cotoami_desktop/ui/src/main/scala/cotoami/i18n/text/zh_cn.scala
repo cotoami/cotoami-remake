@@ -164,16 +164,8 @@ object zh_cn extends Text {
   val ModalWelcome_update_updateNow = "立即更新"
 
   val ModalAppUpdate_title = "更新应用程序"
-  def ModalAppUpdate_message(
-      newVersion: String,
-      currentVersion: String
-  ) = span()(
-    "正在下载并安装版本 ",
-    span(className := "version")(newVersion),
-    " (当前: ",
-    span(className := "version")(currentVersion),
-    ")"
-  )
+  val ModalAppUpdate_beforeNewVersion = "正在下载并安装版本 "
+  val ModalAppUpdate_beforeCurrentVersion = " (当前: "
   val ModalAppUpdate_restart = "重启应用"
 
   val ModalInputOwnerPassword_title = "需要所有者密码"

@@ -3,7 +3,8 @@ package cotoami.subparts.modals
 import scala.util.chaining._
 import scala.scalajs.js
 import cats.effect.{IO, Resource}
-import marubinotto.react.{Fragment, ReactNode}
+import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.vdom.html as v
 import marubinotto.react.html
 import marubinotto.react.html._
 
@@ -11,7 +12,7 @@ import marubinotto.fui.{Cmd, Sub}
 import marubinotto.libs.tauri
 
 import cotoami.{Context, Into, Msg => AppMsg}
-import cotoami.subparts.Modal
+import cotoami.subparts.{Modal, PanelBuild}
 
 object ModalAppUpdate {
 
@@ -120,20 +121,33 @@ object ModalAppUpdate {
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
-    Modal.view(
+    Modal.shell(
       dialogClasses = "app-update",
       closeButton = Some((classOf[Modal.AppUpdate], dispatch))
     )(
-      Fragment(
+      h1()(
         Modal.spanTitleIcon("system_update_alt"),
         context.i18n.text.ModalAppUpdate_title
       )
     )(
+      if (PanelBuild.dialogs) VDomHost("dialog-body", body(model))
+      else reactBody(model)
+    )
+  }
+
+  private def reactBody(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    val text = context.i18n.text
+    div(className := "dialog-body")(
       section(className := "update-details")(
         section(className := "message")(
-          context.i18n.text.ModalAppUpdate_message(
-            model.appUpdate.version,
-            model.appUpdate.currentVersion
+          span()(
+            text.ModalAppUpdate_beforeNewVersion,
+            span(className := "version")(model.appUpdate.version),
+            text.ModalAppUpdate_beforeCurrentVersion,
+            span(className := "version")(model.appUpdate.currentVersion),
+            ")"
           )
         ),
         div(className := "progress-bar")(
@@ -152,6 +166,40 @@ object ModalAppUpdate {
             onClick := (_ => dispatch(Msg.Restart))
           )(context.i18n.text.ModalAppUpdate_restart)
         }
+      )
+    )
+  }
+
+  private[subparts] def body(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    val text = context.i18n.text
+    v.group()(
+      v.section(v.className := "update-details")(
+        v.section(v.className := "message")(
+          v.span()(
+            text.ModalAppUpdate_beforeNewVersion,
+            v.span(v.className := "version")(model.appUpdate.version),
+            text.ModalAppUpdate_beforeCurrentVersion,
+            v.span(v.className := "version")(model.appUpdate.currentVersion),
+            ")"
+          )
+        ),
+        v.div(v.className := "progress-bar")(
+          v.progress(
+            v.valueAttr := model.downloaded.toString(),
+            v.attr("max") := model.contentLength.toString()
+          )()
+        )
+      ),
+      v.div(v.className := "buttons")(
+        Option.when(model.readyToRestart)(
+          v.button(
+            v.`type` := "button",
+            v.ariaBusy := model.restarting.toString(),
+            v.onClick := (_ => dispatch(Msg.Restart))
+          )(text.ModalAppUpdate_restart)
+        )
       )
     )
   }

@@ -164,16 +164,8 @@ object ko extends Text {
   val ModalWelcome_update_updateNow = "지금 업데이트"
 
   val ModalAppUpdate_title = "애플리케이션 업데이트"
-  def ModalAppUpdate_message(
-      newVersion: String,
-      currentVersion: String
-  ) = span()(
-    "버전 ",
-    span(className := "version")(newVersion),
-    " 다운로드 및 설치 중 (현재: ",
-    span(className := "version")(currentVersion),
-    ")"
-  )
+  val ModalAppUpdate_beforeNewVersion = "버전 "
+  val ModalAppUpdate_beforeCurrentVersion = " 다운로드 및 설치 중 (현재: "
   val ModalAppUpdate_restart = "앱 재시작"
 
   val ModalInputOwnerPassword_title = "소유자 비밀번호 필요"

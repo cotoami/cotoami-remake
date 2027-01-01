@@ -166,16 +166,8 @@ object de extends Text {
   val ModalWelcome_update_updateNow = "Jetzt aktualisieren"
 
   val ModalAppUpdate_title = "Anwendung wird aktualisiert"
-  def ModalAppUpdate_message(
-      newVersion: String,
-      currentVersion: String
-  ) = span()(
-    "Lade herunter und installiere Version ",
-    span(className := "version")(newVersion),
-    " (aktuell: ",
-    span(className := "version")(currentVersion),
-    ")"
-  )
+  val ModalAppUpdate_beforeNewVersion = "Lade herunter und installiere Version "
+  val ModalAppUpdate_beforeCurrentVersion = " (aktuell: "
   val ModalAppUpdate_restart = "Anwendung neu starten"
 
   val ModalInputOwnerPassword_title = "Eigentümer-Passwort erforderlich"

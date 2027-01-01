@@ -143,10 +143,8 @@ trait Text {
   val ModalWelcome_update_updateNow: String
 
   val ModalAppUpdate_title: String
-  def ModalAppUpdate_message(
-      newVersion: String,
-      currentVersion: String
-  ): ReactNode
+  val ModalAppUpdate_beforeNewVersion: String
+  val ModalAppUpdate_beforeCurrentVersion: String
   val ModalAppUpdate_restart: String
 
   val ModalInputOwnerPassword_title: String
