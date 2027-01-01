@@ -27,64 +27,6 @@ object VNode {
   )
 }
 
-object html {
-  import VNode.*
-  type Child = VNode | String | Int | Double | Option[VNode] | Seq[VNode]
-  private def children(items: Seq[Child]): Vector[VNode] = {
-    val out = Vector.newBuilder[VNode]
-    items.foreach {
-      case n: VNode     => out += n
-      case opt: Option[?] => out += opt.getOrElse(Empty).asInstanceOf[VNode]
-      case seq: Seq[?] => out ++= seq.asInstanceOf[Seq[VNode]]
-      case scalar => out += Text(scalar.toString)
-    }
-    out.result()
-  }
-
-  type Mod = Fields => Fields
-  final class Field[A](set: (Fields, A) => Fields) {
-    def :=(a: A): Mod = f => set(f, a)
-  }
-  val key = Field[String]((f, k) => f.copy(key = Some(k)))
-  def attr(name: String) = Field[String]((f, s) =>
-    f.copy(attrs = f.attrs.updated(name, s)))
-  val className = attr("class")
-  val disabled = Field[Boolean]((f, b) =>
-    f.copy(attrs = if (b) f.attrs.updated("disabled", "") else f.attrs - "disabled"))
-  def style(name: String) = Field[String]((f, s) =>
-    f.copy(styles = f.styles.updated(name, s)))
-  val value = Field[String]((f, s) => f.copy(value = Some(s)))
-  val checked = Field[Boolean]((f, b) => f.copy(checked = Some(b)))
-  private def handler(name: String) = Field[dom.Event => Unit]((f, h) =>
-    f.copy(events = f.events.updated(name, h)))
-  val onDoubleClick = handler("dblclick")
-  val onMouseDown = handler("mousedown")
-  val onPointerDown = handler("pointerdown")
-  val onWheel = handler("wheel")
-  val onKeyDown = handler("keydown")
-  val onClick = handler("click")
-  val onMouseOver = handler("mouseover")
-  val onInput = handler("input")
-  val onChange = handler("change")
-
-  def group(k: Option[String] = None)(items: Child*): VNode =
-    Group(k, children(items))
-  private def fields(mods: Seq[Mod]) = mods.foldLeft(Fields())((f, m) => m(f))
-  final class Tag(name: String) {
-    def apply(mods: Mod*)(items: Child*): VNode =
-      Element(name, fields(mods), children(items))
-  }
-  val div = Tag("div")
-  val section = Tag("section")
-  val article = Tag("article")
-  val button = Tag("button")
-  val span = Tag("span")
-  val textarea = Tag("textarea")
-  val select = Tag("select")
-  val option = Tag("option")
-  def input(mods: Mod*): VNode = Element("input", fields(mods), Vector.empty)
-}
-
 /** Presentation only. The caller supplies an enqueue-only destination. */
 object Local {
   type Submit[S] = (S => S) => Unit

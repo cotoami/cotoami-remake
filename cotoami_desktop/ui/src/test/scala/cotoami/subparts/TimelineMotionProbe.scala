@@ -14,7 +14,7 @@ object TimelineMotionProbe {
     val root = ReactDOMClient.createRoot(container)
     val expanded = Local.Kind[Boolean]()
     val queue = scala.collection.mutable.Queue.empty[Local.Work]
-    global.showPosts = ((order: String, header: Int) => {
+    global.showPosts = ((order: String, headerHeight: Int) => {
       import html.*
       val ids = order.toVector.map(_.toString)
       val rows = ids.map { id =>
@@ -28,7 +28,7 @@ object TimelineMotionProbe {
             })
         )
       }
-      TimelineReplay.Sync(() => root.render(frame(header, MotionList(group()(rows), ids))))
+      TimelineReplay.Sync(() => root.render(frame(headerHeight, MotionList(group()(rows), ids))))
     }): js.Function2[String, Int, Unit]
     global.showReactPosts = ((order: String) => {
       import marubinotto.react.html.*
