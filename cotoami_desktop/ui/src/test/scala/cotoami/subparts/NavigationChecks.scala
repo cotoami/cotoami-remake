@@ -310,6 +310,26 @@ object NavigationChecks {
       require(calls.takeRight(4).map(_._2) == Vector(ModalNewIto.Msg.Reverse.into,
         ModalNewIto.Msg.ClearSelectionToggled.into, ModalNewIto.Msg.Connect.into,
         Modal.Msg.OpenModal(Modal.Selection(false)).into))
+      val initial = ModalPromote.Model(source)._1
+      def promote(m: ModalPromote.Model): Unit = render(ModalPromote(m)(using pin, send(13)))
+      promote(initial)
+      require(el(".promote h1").textContent.contains(text.ModalPromote_title))
+      require(el(".cotonoma-form input") != null && el(".coto-form textarea") != null)
+      val promoteButton = button("button.promote")
+      val previewButton = button("button.preview")
+      require(promoteButton.disabled && promoteButton.textContent == text.Promote)
+      val ready = initial.copy(cotonomaForm = initial.cotonomaForm.copy(
+        nameInput = "room", validation = marubinotto.Validation.Result.validated),
+        cotoForm = initial.cotoForm.copy(contentInput = "body"))
+      promote(ready)
+      require(!promoteButton.disabled && !previewButton.disabled && previewButton.textContent == text.Preview)
+      previewButton.click()
+      promoteButton.click()
+      promote(ready.copy(promoting = true))
+      require(promoteButton.disabled && promoteButton.getAttribute("aria-busy") == "true")
+      require(calls.takeRight(2).map(_._2) == Vector(
+        ModalPromote.Msg.CotoFormMsg(EditorCoto.CotoForm.Msg.TogglePreview).into,
+        Modal.Msg.OpenModal(Modal.Confirm(text.ModalPromote_confirm, ModalPromote.Msg.Promote)).into))
     } finally {
       node.revokeIconUrl()
       other.revokeIconUrl()
