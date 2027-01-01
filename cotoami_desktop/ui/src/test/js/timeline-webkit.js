@@ -65,7 +65,13 @@ for (const op of ["add", "remove"]) {
   }
 }
 
-async function visit(finish) {
+// Hold just one object per visit during a diagnostic round. This tests
+// which detached owners keep other objects reachable, independent of GC timing.
+const held = []
+const controls = ["host", "row", "dialog", "animation", "dispatch", "dispose", "scope", "none"]
+async function visit(finish, hold = "none") {
+  const scope = {}
+  track("scope", scope)
   const host = document.body.appendChild(document.createElement("div"))
   const image = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>'],
     {type:"image/svg+xml"})
@@ -98,6 +104,11 @@ async function visit(finish) {
   changeRows(21)
   await until(() => find('[data-flip-id="201"]'), "prepend")
   const motion = row.getAnimations()
+  const owners = { host, row, dialog, animation: motion[0], dispatch: changeRows, dispose: disposeRows, scope }
+  for (const key of ["animation", "dispatch", "dispose"]) {
+    if (owners[key]) track(key, owners[key])
+  }
+  if (hold !== "none") held.push(owners[hold])
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
   check(reduced || motion.length, "in flight")
   if (finish) {
@@ -116,15 +127,16 @@ async function visit(finish) {
   check(!dialog.open && !host.childNodes.length && messages === before + 1 &&
     submitted === local, "stale event")
   check(motion.every(a => !a.onfinish && !a.oncancel &&
-    a.playState === (finish ? "finished" : "idle")), "animation leak")
+    !a.timeline && a.playState === "idle"), "animation leak")
   check(!active && !counts.ResizeObserver && !counts.IntersectionObserver && !urls.size,
     JSON.stringify({active, counts, urls: urls.size}))
-  return {finish, peak, active, motion: motion.length, ...counts, urls: urls.size}
+  return {hold, finish, peak, active, motion: motion.length, ...counts, urls: urls.size}
 }
 
 async function run() {
   const rounds = []
-  for (let i = 0; i < 8; i++) rounds.push(await visit(i % 2 === 1))
+  const diagnostic = globalThis.timelineOwnership === true
+  for (let i = 0; i < 8; i++) rounds.push(await visit(i % 2 === 1, diagnostic ? controls[i] : "none"))
   // Give the engine opportunities to collect, without assuming deterministic GC.
   async function sample() {
     for (let i = 0; i < 180; i++) {
@@ -136,6 +148,7 @@ async function run() {
       [key, refs.flatMap((ref, index) => ref.deref() ? [index] : [])]))
   }
   const first = await sample()
+  held.length = 0
   // Leave the deref job before checking the same visit IDs again.
   await new Promise(resolve => setTimeout(resolve, 1500))
   const later = await sample()

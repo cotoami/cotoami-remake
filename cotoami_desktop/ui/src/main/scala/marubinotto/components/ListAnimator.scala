@@ -15,16 +15,17 @@ private final class ListAnimator {
 
   // In WKWebView a cancelled animation with a closure pointing back to it
   // can retain its detached target. Disconnect before cancel queues an event.
-  private def disconnect(animation: js.Dynamic): Unit = {
+  private def release(animation: js.Dynamic): Unit = {
     animation.onfinish = null
     animation.oncancel = null
+    // WebKit retains animations on the document timeline. Reset the
+    // completed effect first, otherwise detaching can restart its clock.
+    animation.cancel()
+    if (!js.isUndefined(animation.timeline)) animation.timeline = null
   }
 
   def cancel(): Unit = {
-    running.foreach { animation =>
-      disconnect(animation)
-      animation.cancel()
-    }
+    running.foreach(release)
     running.clear()
   }
 
@@ -69,12 +70,12 @@ private final class ListAnimator {
             js.Dynamic.literal(duration = 250, easing = "ease-out")
           )
           running += animation
-          val release: js.Function0[Unit] = () => {
-            disconnect(animation)
+          val done: js.Function0[Unit] = () => {
+            release(animation)
             running -= animation
           }
-          animation.onfinish = release
-          animation.oncancel = release
+          animation.onfinish = done
+          animation.oncancel = done
         }
       }
     }

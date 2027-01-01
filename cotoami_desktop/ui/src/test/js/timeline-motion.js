@@ -34,7 +34,7 @@ async function test() {
   showPosts("abc", 60)
   const move = row("b").getAnimations()[0]
   check(move, "reorder")
-  const detached = animation => !animation.onfinish && !animation.oncancel
+  const detached = animation => !animation.onfinish && !animation.oncancel && !animation.timeline
   showReactPosts("ab")
   check(move.playState === "idle" && detached(move) && detached(motion), "dispose")
   css.textContent += ".react-post{height:40px}"
