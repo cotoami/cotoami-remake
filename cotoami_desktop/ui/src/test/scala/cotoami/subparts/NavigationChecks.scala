@@ -282,6 +282,34 @@ object NavigationChecks {
         ModalIncorporate.Msg.Incorporate.into,
         Modal.Msg.OpenModal(Modal.Confirm(pin.i18n.text.ModalEditIto_confirmDisconnect,
           ModalEditIto.Msg.Disconnect(edge.id))).into, ModalEditIto.Msg.Save.into))
+      val one = pin.copy(repo = pin.repo.copy(cotos = pin.repo.cotos.select(edge.targetCotoId)))
+      val create = ModalNewIto.Model(source.id)
+      val text = pin.i18n.text
+      def showNew(m: ModalNewIto.Model): Unit = render(ModalNewIto(m)(using one, send(11)))
+      showNew(create)
+      require(el(".new-ito h1").textContent.contains(text.ModalNewIto_title))
+      require(el(".source").textContent.contains("source") && el(".target").textContent.contains("target"))
+      val reverse = button("button.reverse")
+      val connect = button("button.connect")
+      val clear = el("#clear-selection").asInstanceOf[dom.html.Input]
+      require(reverse.textContent == text.ModalNewIto_reverse && connect.textContent == text.ModalNewIto_connect)
+      require(clear.checked && el("label.clear-selection").textContent == text.ModalNewIto_clearSelection)
+      reverse.click()
+      clear.click()
+      connect.click()
+      showNew(create.copy(toSelection = false, clearSelection = false,
+        descriptionInput = "x" * (Ito.DescriptionMaxLength + 1)))
+      require(el(".source .selection").textContent.contains("target"))
+      require(!clear.checked && connect.disabled && el(".ito .validation-error") != null)
+      showNew(create.copy(connecting = true))
+      require(clear.disabled && connect.disabled && connect.getAttribute("aria-busy") == "true")
+      val many = one.copy(repo = one.repo.copy(cotos = one.repo.cotos.select(Id("third"))))
+      render(ModalNewIto(create)(using many, send(12)))
+      require(el(".ito input") == null && button("button.selection").textContent == s"${text.ModalSelection_title} (2)")
+      button("button.selection").click()
+      require(calls.takeRight(4).map(_._2) == Vector(ModalNewIto.Msg.Reverse.into,
+        ModalNewIto.Msg.ClearSelectionToggled.into, ModalNewIto.Msg.Connect.into,
+        Modal.Msg.OpenModal(Modal.Selection(false)).into))
     } finally {
       node.revokeIconUrl()
       other.revokeIconUrl()
