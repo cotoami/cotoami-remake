@@ -281,23 +281,12 @@ object ModalClients {
       context: Context, dispatch: Into[AppMsg] => Unit
   ): ReactNode = {
     val text = context.i18n.text
-    val count = context.repo.nodes.activeClients.count
     marubinotto.react.VDomHost.header(v.group()(
       v.button(
         v.className := "add contrast outline",
         v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.NewClient())))
       )(PanelNodes.icon("add"), text.ModalClients_add),
-      v.section(v.className := "client-nodes-count")(
-        Option.when(count > 0)(
-          v.group()(
-            v.code(v.className := "connecting")(count),
-            text.ModalClients_connecting,
-            v.span(v.className := "separator")("/")
-          )
-        ),
-        v.code(v.className := "nodes")(model.clientNodes.totalItems),
-        text.ModalClients_nodes
-      )
+      PanelNodes.clientNodesCount(model.clientNodes.totalItems)
     ))
   }
 

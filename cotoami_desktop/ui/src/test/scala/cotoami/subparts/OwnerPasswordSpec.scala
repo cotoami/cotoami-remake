@@ -107,6 +107,74 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     assert(cancelled.nodeSession.isEmpty && onCancel == Cmd.none)
   }
 
+  test("anonymous read requires confirmation and unlocks on failure") {
+    import org.scalajs.dom
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      var events = List.empty[Msg]
+      import modeless.SectionSelfNodeServer as Server
+      import cotoami.backend.{LocalServer, ServerConfig, ServerConfigJson}
+      given Model = app()
+      def render(m: Server.Model, ctx: Model = summon[Model]): Unit =
+        FlushSync(() => root.render(Server(m)(using ctx, msg => events = msg.into :: events)))
+      def input(css: String) = container.querySelector(css + " input").asInstanceOf[dom.html.Input]
+      val config = ServerConfig(js.Dynamic.literal(
+        url_scheme = "https", url_host = "example.org", url_port = 8443
+      ).asInstanceOf[ServerConfigJson])
+      val empty = new Server.Model(local)
+      render(empty.copy(loading = true))
+      assert(container.querySelector(".self-node-server[aria-busy=true]") != null)
+      render(empty.copy(selfNodeServer = Some(LocalServer(None, 0))))
+      assert(container.firstChild == null)
+      val ready = empty.copy(selfNodeServer = Some(LocalServer(Some(config), 3)), clientCount = 7)
+      val enable = Server.Msg.EnableAnonymousRead(true)
+      val other = ready.copy(nodeId = parent)
+      render(other)
+      assert(container.firstChild == null && Server.update(enable, other)._3 == Cmd.none)
+      render(ready)
+      val url = input(".self-node-server-url")
+      assert(url.readOnly && url.value == "https://example.org:8443")
+      assert(container.querySelector(".client-nodes-count .nodes").textContent == "7")
+      container.querySelector("button.edit").asInstanceOf[dom.html.Button].click()
+      events.head match {
+        case Msg.ModalMsg(Modal.Msg.OpenModal(_: Modal.Clients, cmd)) => assert(cmd != Cmd.none)
+        case _ => fail("Expected client list")
+      }
+      val toggle = input(".anonymous-read")
+      toggle.click()
+      assert(!toggle.checked && events.head == Modal.Msg.OpenModal(Modal.Confirm(
+        summon[Model].i18n.text.SelfNodeServer_confirmEnableAnonymousRead, enable
+      )).into)
+      val (busy, _, request) = Server.update(enable, ready)
+      assert(request != Cmd.none && Server.update(enable, busy)._3 == Cmd.none)
+      render(busy)
+      assert(toggle.disabled && container.querySelector(".processing[aria-busy=true]") != null)
+      val (failed, _, error) = Server.update(Server.Msg.AnonymousReadEnabled(Left(failure("save"))), busy)
+      render(failed)
+      assert(error != Cmd.none && !toggle.disabled && !toggle.checked)
+      val retry = Server.update(enable, failed)._1
+      val saved = LocalNode(local, None, true, None)
+      val (done, nodes, _) = Server.update(Server.Msg.AnonymousReadEnabled(Right(saved)), retry)
+      assert(nodes.selfSettings.contains(saved) && !done.enablingAnonymousRead)
+      render(done, app().copy(repo = Root(nodes = nodes)))
+      assert(toggle.checked && container.querySelector(".anonymous-connections").textContent.endsWith("0)"))
+      toggle.click()
+      assert(toggle.checked && events.head == Server.Msg.EnableAnonymousRead(false).into)
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
+  }
+
   test("client reset requires confirmation and locks until completion") {
     import org.scalajs.dom
     import scala.concurrent.duration.DurationInt

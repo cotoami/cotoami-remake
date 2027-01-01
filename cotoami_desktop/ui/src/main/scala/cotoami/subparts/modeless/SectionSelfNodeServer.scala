@@ -3,6 +3,8 @@ package cotoami.subparts.modeless
 import marubinotto.fui.toCmd
 import scala.util.chaining._
 import com.softwaremill.quicklens._
+import marubinotto.vdom.html as v
+import cotoami.subparts.{PanelBuild, PanelNodes}
 import marubinotto.react.ReactNode
 import marubinotto.react.html._
 
@@ -91,6 +93,12 @@ object SectionSelfNodeServer {
       case Msg.ClientCountFetched(Left(e)) =>
         default.copy(_3 = cotoami.error("Couldn't fetch client count.", e))
 
+      case Msg.EnableAnonymousRead(enable)
+          if model.enablingAnonymousRead || !context.repo.nodes.isSelf(model.nodeId) ||
+            model.selfNodeServer.flatMap(_.activeConfig).isEmpty ||
+            context.repo.nodes.selfSettings.exists(_.anonymousReadEnabled == enable) =>
+        default
+
       case Msg.EnableAnonymousRead(enable) =>
         default.copy(
           _1 = model.copy(enablingAnonymousRead = true),
@@ -107,8 +115,9 @@ object SectionSelfNodeServer {
         )
 
       case Msg.AnonymousReadEnabled(Left(e)) =>
-        default.copy(_3 =
-          cotoami.error("Couldn't enable/disable anonymous read.", e)
+        default.copy(
+          _1 = model.copy(enablingAnonymousRead = false),
+          _3 = cotoami.error("Couldn't enable/disable anonymous read.", e)
         )
     }
   }
@@ -145,12 +154,63 @@ object SectionSelfNodeServer {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    section(className := "field-group self-node-server")(
+    if (PanelBuild.dialogs) serverFields(config, model)
+    else section(className := "field-group self-node-server")(
       h2()(context.i18n.text.SelfNodeServer_title),
       fieldServerUrl(config),
       fieldClientNodes(model),
       fieldAnonymousRead(model)
     )
+
+  private def toggleAnonymousRead(enabled: Boolean)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Unit =
+    if (enabled)
+      dispatch(Msg.EnableAnonymousRead(false))
+    else
+      dispatch(
+        Modal.Msg.OpenModal(
+          Modal.Confirm(
+            context.i18n.text.SelfNodeServer_confirmEnableAnonymousRead,
+            Msg.EnableAnonymousRead(true)
+          )
+        )
+      )
+
+  private def serverFields(config: ServerConfig, model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    val text = context.i18n.text
+    val enabled = context.repo.nodes.selfSettings.exists(_.anonymousReadEnabled)
+    PanelNodes.sectionHost(("field-group self-node-server", v.group()(
+      v.h2()(text.SelfNodeServer_title),
+      PanelNodes.field("self-node-server-url", text.SelfNodeServer_url)(
+        v.input(
+          v.`type` := "text", v.placeholder := "", v.readOnly := true,
+          v.ariaInvalid := "", v.value := config.url
+        )
+      ),
+      PanelNodes.field("client-nodes", text.SelfNodeServer_clientNodes)(
+        PanelNodes.clientNodesCount(model.clientCount),
+        v.div(v.className := "edit")(
+          PanelNodes.tool("edit", "edit", text.Edit)(
+            dispatch(Modal.Msg.OpenModal(Modal.Clients()))
+          )
+        )
+      ),
+      PanelNodes.field("anonymous-read", text.SelfNodeServer_anonymousRead)(
+        PanelNodes.switch(enabled, model.enablingAnonymousRead)(toggleAnonymousRead(enabled)),
+        Option.when(model.enablingAnonymousRead)(
+          v.span(v.className := "processing", v.ariaBusy := "true")()
+        ),
+        model.selfNodeServer.filter(_ => enabled).map(server =>
+          v.span(v.className := "anonymous-connections")(
+            s"(${text.SelfNodeServer_anonymousConnections}: ${server.anonymousConnections})"
+          )
+        )
+      )
+    )))
+  }
 
   private def fieldServerUrl(config: ServerConfig)(using
       context: Context
@@ -193,17 +253,7 @@ object SectionSelfNodeServer {
         checked := anonymousReadEnabled,
         disabled := model.enablingAnonymousRead,
         onChange := (_ =>
-          if (anonymousReadEnabled)
-            dispatch(Msg.EnableAnonymousRead(false))
-          else
-            dispatch(
-              Modal.Msg.OpenModal(
-                Modal.Confirm(
-                  context.i18n.text.SelfNodeServer_confirmEnableAnonymousRead,
-                  Msg.EnableAnonymousRead(true)
-                )
-              )
-            )
+          toggleAnonymousRead(anonymousReadEnabled)
         )
       ),
       Option.when(model.enablingAnonymousRead) {

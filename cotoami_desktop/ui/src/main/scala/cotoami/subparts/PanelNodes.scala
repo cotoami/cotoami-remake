@@ -88,6 +88,22 @@ private[subparts] object PanelNodes {
     )
   }
 
+  def clientNodesCount(total: Double)(using context: Context): VNode = {
+    val count = context.repo.nodes.activeClients.count
+    val text = context.i18n.text
+    v.section(v.className := "client-nodes-count")(
+      Option.when(count > 0)(
+        v.group()(
+          v.code(v.className := "connecting")(count),
+          text.ModalClients_connecting,
+          v.span(v.className := "separator")("/")
+        )
+      ),
+      v.code(v.className := "nodes")(total),
+      text.ModalClients_nodes
+    )
+  }
+
   def field(css: String, label: String)(content: v.Child*): VNode =
     v.div(v.className := s"field $css")(
       v.section(v.className := "field-name")(label),
