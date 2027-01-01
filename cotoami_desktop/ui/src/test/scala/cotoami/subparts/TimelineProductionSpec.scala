@@ -174,6 +174,40 @@ class TimelineProductionSpec extends MountedContent {
     }
   }
 
+  test("shared tool descriptions keep independent DOM, labels and current row actions") {
+    mounted { (_, host, _) =>
+      val view = new TimelineView(_ => fail("unexpected work"))
+      val posts = Vector(post(1), post(2))
+      val m = model(posts)
+      val root = Root(host)
+      var offered = Vector.empty[Msg]
+      def show(ctx: cotoami.Model, send: Into[Msg] => Unit): Unit =
+        root.render(view.posts(posts, Nil, false, SectionTimeline.Options(), day)(using ctx, send))
+      def button(i: Int) = host.querySelectorAll(".select-check-box")(i).asInstanceOf[dom.HTMLButtonElement]
+      try {
+        show(m, msg => offered :+= msg.into)
+        val first = button(0)
+        val second = button(1)
+        assert(first.firstChild != second.firstChild)
+        assert(first.getAttribute("data-tooltip") == m.i18n.text.Select)
+        second.click()
+        assert(offered == Vector(Msg.Select(posts(1).id)))
+        val ja = I18n.fromBcp47("ja")
+        val selected = m.repo.cotos.copy(selectedIds = Seq(posts.head.id))
+        var latest = Vector.empty[Msg]
+        show(m.copy(i18n = ja, repo = m.repo.copy(cotos = selected)), msg => latest :+= msg.into)
+        assert(button(0) == first && button(1) == second)
+        assert(first.getAttribute("data-tooltip") == ja.text.Deselect)
+        assert(second.getAttribute("data-tooltip") == ja.text.Select)
+        assert(first.textContent == "check_box" && second.textContent == "check_box_outline_blank")
+        first.click()
+        second.click()
+        assert(latest == Vector(Msg.Deselect(posts.head.id), Msg.Select(posts(1).id)))
+        assert(offered.size == 1)
+      } finally root.unmount()
+    }
+  }
+
   test("editor visibility changes only dependent controls across 200 rows") {
     mounted { (_, host, _) =>
       import modeless.ModelessEditCoto

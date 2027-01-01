@@ -209,12 +209,34 @@ private[cotoami] final class TimelineView(
     )
   }
 
-  private def tool(name: String, label: String, icon: String, busy: Boolean = false)(action: => Unit) =
-    button(key := name, className := s"default tool $name", disabled := busy,
-      attr("data-placement") := "left",
-      (if (busy && name != "pin-coto") identity[VNode.Fields] else attr("data-tooltip") := label),
-      onMouseOver := (_.stopPropagation()),
-      onClick := (e => { e.stopPropagation(); if (!busy) action }))(PanelNodes.icon(icon))
+  // Reuse only immutable, row-independent data. Labels and click actions
+  // belong to the current render, including when the language changes.
+  private final class Tool(name: String, icon: String) {
+    private val children = Vector(PanelNodes.icon(icon))
+    private val base = Seq(key := name, className := s"default tool $name",
+      attr("data-placement") := "left", onMouseOver := (_.stopPropagation()))
+      .foldLeft(VNode.Fields())((fields, mod) => mod(fields))
+    private val inactive = (disabled := true)(base)
+    private val tooltip = attr("data-tooltip")
+
+    def apply(label: String, busy: Boolean = false)(action: => Unit): VNode = {
+      val fields = if (busy) inactive else base
+      val titled = if (busy && name != "pin-coto") fields else (tooltip := label)(fields)
+      val click = onClick := (e => { e.stopPropagation(); if (!busy) action })
+      VNode.Element("button", click(titled), children)
+    }
+  }
+
+  private val newItoTool = new Tool("new-ito", Ito.NewIconName)
+  private val selectTool = new Tool("select-check-box", "check_box_outline_blank")
+  private val deselectTool = new Tool("select-check-box", "check_box")
+  private val pinTool = new Tool("pin-coto", "push_pin")
+  private val editTool = new Tool("edit-coto", "edit")
+  private val addTool = new Tool("add-sub-coto", "add")
+  private val repostTool = new Tool("repost-coto", Coto.RepostIconName)
+  private val promoteTool = new Tool("promote-to-cotonoma", "drive_folder_upload")
+  private val deleteTool = new Tool("delete-coto", "delete")
+  private val traverseTool = new Tool("traverse", "arrow_forward")
 
   private def toolbar(row: TimelineArticle, stable: TimelineArticle): VNode = {
     val c = row.body.coto
@@ -222,12 +244,12 @@ private[cotoami] final class TimelineView(
     val labels = row.body.language.text
     section(className := "coto-toolbar")(
       Option.when(row.newIto)(
-        tool("new-ito", labels.Ito, Ito.NewIconName)(
+        newItoTool(labels.Ito)(
           send(Modal.Msg.OpenModal(Modal.NewIto(c.id))))),
       leading(LeadingActions(row.body, row.pin, row.pinning, row.edit, row.editing), Some("leading")),
       tools(stable, Some("actions")),
-      if (row.selected) tool("select-check-box", labels.Deselect, "check_box")(send(Msg.Deselect(c.id)))
-      else tool("select-check-box", labels.Select, "check_box_outline_blank")(send(Msg.Select(c.id))))
+      if (row.selected) deselectTool(labels.Deselect)(send(Msg.Deselect(c.id)))
+      else selectTool(labels.Select)(send(Msg.Select(c.id))))
   }
 
   private def leadingActions(row: LeadingActions): VNode = {
@@ -236,9 +258,9 @@ private[cotoami] final class TimelineView(
     val labels = row.body.language.text
     group()(
       Option.when(row.pin)(
-        tool("pin-coto", labels.Pin, "push_pin", row.pinning)(send(Msg.Pin(c.id)))),
+        pinTool(labels.Pin, row.pinning)(send(Msg.Pin(c.id)))),
       Option.when(row.edit)(
-        tool("edit-coto", labels.Edit, "edit", row.editing)(
+        editTool(labels.Edit, row.editing)(
           send(ModelessEditCoto.Msg.Open(c))))
     )
   }
@@ -250,22 +272,22 @@ private[cotoami] final class TimelineView(
     val labels = row.body.language.text
     group()(
       Option.when(row.add)(
-        tool("add-sub-coto", labels.WriteSubcoto, "add", row.adding)(
+        addTool(labels.WriteSubcoto, row.adding)(
           send(ModelessSubcoto.Msg.Open(c.id, None, None)))),
       Option.when(row.repost)(
-        tool("repost-coto", labels.Repost, Coto.RepostIconName)(
+        repostTool(labels.Repost)(
           send(Modal.Msg.OpenRepost(c.id)))),
       Option.when(row.promote)(
-        tool("promote-to-cotonoma", labels.Promote, "drive_folder_upload")(
+        promoteTool(labels.Promote)(
           send(Modal.Msg.OpenModal(Modal.Promote(c))))),
       Option.when(row.delete)(
-        tool("delete-coto", labels.Delete, "delete")(
+        deleteTool(labels.Delete)(
           send(Modal.Msg.OpenModal(Modal.Confirm(
             if (row.self) labels.ConfirmDeleteCoto
             else labels.ConfirmDeleteOthersCoto(row.author.map(n => PartsNode.spanNode(n)(using send))),
             cotoami.repository.Root.Msg.DeleteCoto(c.id)))))),
       Option.when(row.traverse)(
-        tool("traverse", labels.Traverse, "arrow_forward")(
+        traverseTool(labels.Traverse)(
           send(SectionTraversals.Msg.OpenTraversal(c.id)))))
   }
 
