@@ -50,13 +50,13 @@ private[subparts] object PanelNodes {
     )())
   }
 
-  def tool(css: String, symbol: String, tip: String, disabled: Boolean = false)(
+  def tool(css: String, symbol: String, tip: String, disabled: Boolean = false, placement: String = "bottom")(
       action: => Unit
   ): VNode =
     v.button(
       v.className := s"default tool $css",
       v.dataTooltip := tip,
-      v.dataPlacement := "bottom",
+      v.dataPlacement := placement,
       v.disabled := disabled,
       v.onMouseOver := (_.stopPropagation()),
       v.onClick := (_ => if (!disabled) action)

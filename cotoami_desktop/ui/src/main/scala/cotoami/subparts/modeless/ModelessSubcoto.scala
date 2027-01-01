@@ -46,7 +46,7 @@ object ModelessSubcoto {
             ).toCmd
           )
           .getOrElse(Cmd.none)
-          .map(Msg.Posted(_).into)
+          .map(Msg.Posted(cotoForm.visit, _).into)
       )
   }
 
@@ -109,7 +109,7 @@ object ModelessSubcoto {
     case class TargetCotonomaSelected(dest: Option[ExistingCotonoma])
         extends Msg
     case object Post extends Msg
-    case class Posted(result: Either[ErrorJson, (Coto, Ito)]) extends Msg
+    case class Posted(visit: Long, result: Either[ErrorJson, (Coto, Ito)]) extends Msg
   }
 
   def dialogOrderAction(msg: Msg): Option[ModelessDialogOrder.Action] =
@@ -163,15 +163,21 @@ object ModelessSubcoto {
       case (Msg.TargetCotonomaSelected(target), Some(current)) =>
         default.copy(_1 = Some(current.copy(postTo = target)))
 
+      case (Msg.Post, Some(current)) if !current.readyToPost =>
+        default
+
       case (Msg.Post, Some(current)) =>
         current.post.pipe { case (updated, cmd) =>
           default.copy(_1 = Some(updated), _3 = cmd)
         }
 
-      case (Msg.Posted(Right(_)), Some(current)) =>
+      case (Msg.Posted(visit, _), Some(current)) if visit != current.cotoForm.visit =>
+        default
+
+      case (Msg.Posted(_, Right(_)), Some(current)) =>
         (Some(current.copy(posting = false)), context.geomap, close)
 
-      case (Msg.Posted(Left(e)), Some(current)) =>
+      case (Msg.Posted(_, Left(e)), Some(current)) =>
         default.copy(
           _1 =
             Some(current.copy(posting = false, error = Some(e.default_message)))
@@ -263,20 +269,10 @@ object ModelessSubcoto {
         ),
         div(className := "space")()
       ),
-      CotoForm.buttonPreview(model.cotoForm)(using
-        context,
-        (submsg: CotoForm.Msg) => dispatch(Msg.CotoFormMsg(submsg))
-      ),
-      button(
-        className := "post",
-        `type` := "button",
-        disabled := !model.readyToPost,
-        aria - "busy" := model.posting.toString(),
-        onClick := (_ => dispatch(Msg.Post))
-      )(
-        context.i18n.text.Post,
-        span(className := "shortcut-help")("(Ctrl + Enter)")
-      )
+      CotoForm.actions(
+        model.cotoForm, model.readyToPost, model.posting,
+        "post", context.i18n.text.Post, () => dispatch(Msg.Post), inline = true
+      )(using context, submsg => dispatch(Msg.CotoFormMsg(submsg)))
     )
 
 }

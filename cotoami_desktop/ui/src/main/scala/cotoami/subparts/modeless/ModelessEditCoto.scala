@@ -5,7 +5,6 @@ import scala.util.chaining._
 import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
-import marubinotto.Validation
 import cats.effect.IO
 import marubinotto.fui.{toCmd, Browser, Cmd}
 import marubinotto.components.materialSymbol
@@ -183,6 +182,9 @@ object ModelessEditCoto {
           subcmd.map(Msg.CotonomaFormMsg.apply).map(_.into)
         )
 
+      case (Msg.Save, Some(current)) if !current.readyToSave =>
+        default
+
       case (Msg.Save, Some(current)) =>
         current.save(context.repo.cotonomas).pipe { case (updated, cmd) =>
           default.copy(_1 = Some(updated), _3 = cmd)
@@ -229,7 +231,7 @@ object ModelessEditCoto {
             context,
             (submsg: CotonomaForm.Msg) => dispatch(Msg.CotonomaFormMsg(submsg))
           ),
-          Validation.sectionValidationError(model.cotonomaForm.validation)
+          CotoForm.validationError(model.cotonomaForm.validation)
         )
       },
       CotoForm(
@@ -239,21 +241,10 @@ object ModelessEditCoto {
         context,
         (submsg: CotoForm.Msg) => dispatch(Msg.CotoFormMsg(submsg))
       ),
-      div(className := "buttons")(
-        CotoForm.buttonPreview(model.cotoForm)(using
-          context,
-          (submsg: CotoForm.Msg) => dispatch(Msg.CotoFormMsg(submsg))
-        ),
-        button(
-          className := "save",
-          disabled := !model.readyToSave,
-          aria - "busy" := model.saving.toString(),
-          onClick := (_ => dispatch(Msg.Save))
-        )(
-          context.i18n.text.Save,
-          span(className := "shortcut-help")("(Ctrl + Enter)")
-        )
-      )
+      CotoForm.actions(
+        model.cotoForm, model.readyToSave, model.saving,
+        "save", context.i18n.text.Save, () => dispatch(Msg.Save)
+      )(using context, submsg => dispatch(Msg.CotoFormMsg(submsg)))
     )
 
   private def dialogTitle(

@@ -109,4 +109,18 @@ class EditorVisitSpec extends AnyFunSuite {
       ModelessNewCoto.update(Msg.Posted(old.visit, Left(null)), next)._1 == next
     )
   }
+
+  test("a subcoto needs a destination and ignores completion after reopening") {
+    import modeless.ModelessSubcoto.*
+    import cotoami.models.{Coto, Id}
+    val form = CotoForm.Model(contentInput = "日本語")
+    val current = Model(Id[Coto]("source"), Seq.empty, None, cotoForm = form)
+    assert(update(Msg.Post, Some(current))._1.contains(current))
+    val waiting = Some(current.copy(posting = true))
+    val failure = js.Dynamic.literal(default_message = "retry").asInstanceOf[ErrorJson]
+    def complete(id: Long) = update(Msg.Posted(id, Left(failure)), waiting)._1.get
+    assert(complete(CotoForm.Model().visit) == waiting.get)
+    val retry = complete(form.visit)
+    assert(!retry.posting && retry.error.contains("retry") && retry.cotoForm == form)
+  }
 }

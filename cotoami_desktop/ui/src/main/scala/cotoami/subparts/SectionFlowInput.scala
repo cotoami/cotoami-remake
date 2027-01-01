@@ -13,7 +13,6 @@ import com.softwaremill.quicklens._
 
 import marubinotto.optionalClasses
 import marubinotto.fui._
-import marubinotto.Validation
 import marubinotto.components.{materialSymbol, SplitPane}
 
 import cotoami.{Context, Into, Msg => AppMsg}
@@ -671,7 +670,7 @@ object SectionFlowInput {
         )(using context, submsg => dispatch(Msg.CotonomaFormMsg(submsg)))
       ),
       div(className := "post")(
-        Validation.sectionValidationError(form.validation),
+        CotoForm.validationError(form.validation),
         section(className := "post")(
           buttons(model, None)
         )
@@ -752,19 +751,26 @@ object SectionFlowInput {
       model: Model,
       classes: String
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    button(
+    if (PanelBuild.editor)
+      VDomHost("inline-editor-actions", v.button(
+        v.className := classes,
+        v.title := context.i18n.text.ModelessNewCoto_title,
+        v.disabled := model.posting,
+        v.onMouseDown := (e => {
+          val editor = e.currentTarget.asInstanceOf[dom.Element].closest(".flow-input-editor-shell")
+          val active = dom.document.activeElement
+          if (editor != null && editor.contains(active))
+            active.asInstanceOf[dom.HTMLElement].blur()
+          e.preventDefault()
+          e.stopPropagation()
+        }),
+        v.onClick := (_ => dispatch(Msg.OpenNewCotoModal))
+      )(PanelNodes.icon("open_in_new")))
+    else button(
       className := classes,
       title := context.i18n.text.ModelessNewCoto_title,
       disabled := model.posting,
       onMouseDown := (e => {
-        if (PanelBuild.editor) {
-          val editor = e.currentTarget.asInstanceOf[dom.Element].closest(
-            ".flow-input-editor-shell"
-          )
-          val active = dom.document.activeElement
-          if (editor != null && editor.contains(active))
-            active.asInstanceOf[dom.HTMLElement].blur()
-        }
         e.preventDefault()
         e.stopPropagation()
       }),

@@ -160,6 +160,9 @@ object ModelessNewCoto {
       case (Msg.ContentRestored(_, None), Some(_)) =>
         default
 
+      case (Msg.Post, Some(current)) if !current.readyToPost =>
+        default
+
       case (Msg.Post, Some(current)) =>
         context.repo.currentCotonoma match {
           case Some(cotonoma) =>
@@ -214,27 +217,22 @@ object ModelessNewCoto {
         context,
         (submsg: CotoForm.Msg) => dispatch(Msg.CotoFormMsg(submsg))
       ),
-      div(className := "buttons")(
-        CotoForm.buttonPreview(model.cotoForm)(using
-          context,
-          (submsg: CotoForm.Msg) => dispatch(Msg.CotoFormMsg(submsg))
-        ),
-        button(
-          className := "post",
-          disabled := !model.readyToPost,
-          aria - "busy" := model.posting.toString(),
-          onClick := (_ => dispatch(Msg.Post))
-        )(
-          context.i18n.text.Post,
-          span(className := "shortcut-help")("(Ctrl + Enter)")
-        )
-      )
+      CotoForm.actions(
+        model.cotoForm, model.readyToPost, model.posting,
+        "post", context.i18n.text.Post, () => dispatch(Msg.Post)
+      )(using context, submsg => dispatch(Msg.CotoFormMsg(submsg)))
     )
 
   private def sectionPostTo(cotonoma: Cotonoma)(using
       context: Context
   ): ReactNode =
-    section(className := "post-to")(
+    if (cotoami.subparts.PanelBuild.editor) {
+      import marubinotto.vdom.html as v
+      cotoami.subparts.PanelNodes.sectionHost(("post-to", v.group()(
+        v.span(v.className := "label")(s"${context.i18n.text.PostTo}:"),
+        v.span(v.className := "name")(cotonoma.name)
+      )))
+    } else section(className := "post-to")(
       span(className := "label")(s"${context.i18n.text.PostTo}:"),
       span(className := "name")(cotonoma.name)
     )

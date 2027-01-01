@@ -591,33 +591,94 @@ object EditorCoto {
           context.i18n.text.Preview
       )
 
+    private[subparts] def actions(
+        form: Model, ready: Boolean, busy: Boolean,
+        css: String, label: String, submit: () => Unit, inline: Boolean = false
+    )(using context: Context, dispatch: Msg => Unit): ReactNode = {
+      val shortcut = "(Ctrl + Enter)"
+      if (PanelBuild.editor) {
+        import marubinotto.vdom.html as v
+        VDomHost(if (inline) "inline-editor-actions" else "buttons", v.group()(
+          previewButtonView(form),
+          v.button(
+            v.className := css, v.`type` := "button",
+            v.disabled := !ready, v.ariaBusy := busy.toString,
+            v.onClick := (_ => if (ready) submit())
+          )(label, v.span(v.className := "shortcut-help")(shortcut))
+        ))
+      } else {
+        val controls = Fragment(
+          buttonPreview(form),
+          button(
+            className := css, `type` := "button",
+            disabled := !ready, aria - "busy" := busy.toString,
+            onClick := (_ => submit())
+          )(label, span(className := "shortcut-help")(shortcut))
+        )
+        if (inline) controls else div(className := "buttons")(controls)
+      }
+    }
+
+    private case class Media(blob: dom.Blob, delete: Boolean, encoding: Boolean, send: Msg => Unit)
+
+    private lazy val media = FunctionalComponent[Media] { p =>
+      import marubinotto.vdom.html as v
+      val (url, setUrl) = useState(Option.empty[String])
+      useLayoutEffect(() => {
+        val preview = dom.URL.createObjectURL(p.blob)
+        setUrl(Some(preview))
+        () => dom.URL.revokeObjectURL(preview)
+      }, Seq(p.blob))
+      PanelNodes.sectionHost(("media-preview fill", v.div(v.className := "media-content")(
+        url.map(src => v.img(v.src := src)()),
+        Option.when(p.delete)(
+          PanelNodes.tool("delete", "close", "Delete", p.encoding)(
+            p.send(Msg.DeleteMediaContent)
+          )
+        )
+      )))
+    }
+
     def sectionMediaPreview(
         form: Model,
         enableDelete: Boolean = true
     )(using dispatch: Msg => Unit): Option[ReactNode] =
       form.mediaBlob.map { blob =>
-        val url = dom.URL.createObjectURL(blob)
-        section(className := "media-preview fill")(
-          div(className := "media-content")(
-            img(
-              src := url,
-              onLoad := (_ => dom.URL.revokeObjectURL(url))
-            ),
-            Option.when(enableDelete) {
-              toolButton(
-                symbol = "close",
-                tip = Some("Delete"),
-                classes = "delete",
-                disabled = form.encodingMedia,
-                onClick = _ => dispatch(Msg.DeleteMediaContent)
-              )
-            }
-          )
-        )
+        if (PanelBuild.editor) media(Media(blob, enableDelete, form.encodingMedia, dispatch))
+        else reactMedia(blob, enableDelete, form.encodingMedia)
       }
 
+    private def reactMedia(blob: dom.Blob, enableDelete: Boolean, encoding: Boolean)(
+        using dispatch: Msg => Unit
+    ): ReactNode = {
+      val url = dom.URL.createObjectURL(blob)
+      section(className := "media-preview fill")(
+        div(className := "media-content")(
+          img(
+            src := url,
+            onLoad := (_ => dom.URL.revokeObjectURL(url))
+          ),
+          Option.when(enableDelete) {
+            toolButton(
+              symbol = "close",
+              tip = Some("Delete"),
+              classes = "delete",
+              disabled = encoding,
+              onClick = _ => dispatch(Msg.DeleteMediaContent)
+            )
+          }
+        )
+      )
+    }
     def sectionValidationError(form: Model): ReactNode =
-      Validation.sectionValidationError(form.validate)
+      validationError(form.validate)
+
+    private[subparts] def validationError(result: Validation.Result): ReactNode =
+      if (PanelBuild.editor)
+        result.firstError.map(e => PanelNodes.sectionHost((
+          "validation-error", marubinotto.vdom.VNode.Text(e.defaultMessage)
+        )))
+      else Validation.sectionValidationError(result)
 
     def ulAttributes(
         form: Model
@@ -625,7 +686,8 @@ object EditorCoto {
         context: Context,
         dispatch: CotoForm.Msg => Unit
     ): Option[ReactNode] =
-      Seq(
+      if (PanelBuild.editor) attributeView(form).map(attributeHost(_))
+      else Seq(
         liAttributeDateTimeRange(form),
         liAttributeGeolocation(form)
       ).flatten match {
@@ -633,6 +695,63 @@ object EditorCoto {
         case attributes =>
           Some(ul(className := "attributes")(attributes*))
       }
+
+    private lazy val attributeHost = FunctionalComponent[marubinotto.vdom.VNode] { view =>
+      ul(className := "attributes", ref := VDomHost.useHost[dom.HTMLElement](view))()
+    }
+
+    private def attributeView(form: Model)(using
+        context: Context, dispatch: Msg => Unit
+    ): Option[marubinotto.vdom.VNode] = {
+      import marubinotto.vdom.{VNode, html as v}
+      val text = context.i18n.text
+      val mapOpen = context.uiState.exists(_.geomapOpened)
+      val focused = context.geomap.focusedLocation
+      def action(css: String, icon: String, tip: String, msg: Msg) =
+        PanelNodes.tool(css, icon, tip, placement = "left")(dispatch(msg))
+      def row(css: String, icon: String, label: String, content: Option[VNode],
+          remove: Option[Msg])(buttons: v.Child*) =
+        v.li(v.className := s"attribute $css")(
+          v.div(v.className := "attribute-name")(PanelNodes.icon(icon), label),
+          v.div(v.className := "attribute-value")(content),
+          v.div(v.className := "from-buttons")(buttons*),
+          remove.map(msg => v.div(v.className := "attribute-delete")(
+            action("delete", "close", text.Delete, msg)
+          ))
+        )
+      def coordinate(name: String, value: Double) =
+        v.div(v.className := name)(
+          v.span(v.className := "label")(s"$name:"),
+          v.span(v.className := s"value $name")(value.toString)
+        )
+      val date = Option.when(form.dateTimeRange.isDefined || form.mediaDateTime.isDefined) {
+        row("time-range", "calendar_month", text.EditorCoto_date,
+          form.dateTimeRange.map(r => VNode.Text(context.time.formatDateTime(r.start))),
+          form.dateTimeRange.map(_ => Msg.DeleteDateTimeRange))(
+          Option.when(form.isMediaDateTimeNotUsed)(
+            action("from-image", "image", "From Image", Msg.UseMediaDateTime)
+          )
+        )
+      }
+      val location = Option.when(mapOpen || focused.isDefined ||
+          form.geolocation.isDefined || form.mediaLocation.isDefined) {
+        val content = form.geolocation.map(g => v.group()(
+          coordinate("longitude", g.longitude), coordinate("latitude", g.latitude)
+        )).orElse(Option.when(mapOpen && focused.isEmpty)(
+          v.span(v.className := "help")(text.EditorCoto_help_selectLocation)
+        ))
+        row("geolocation", "location_on", text.EditorCoto_location, content,
+          form.geolocation.map(_ => Msg.DeleteGeolocation))(
+          Option.when(form.isGeomapLocationNotUsed(context.geomap))(
+            action("from-map", "public", "From Map", Msg.UseGeomapLocation)
+          ),
+          Option.when(form.isMediaLocationNotUsed)(
+            action("from-image", "image", "From Image", Msg.UseMediaLocation)
+          )
+        )
+      }
+      Option.when(date.isDefined || location.isDefined)(v.group()(date, location))
+    }
 
     private def liAttributeDateTimeRange(form: Model)(using
         context: Context,
