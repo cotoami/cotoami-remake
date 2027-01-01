@@ -18,11 +18,16 @@ private class WeakBatch[A <: AnyRef](@scala.annotation.unused value: A) extends 
 private[cotoami] final class TimelineView(
     enqueue: Local.Work => Unit,
     onShell: () => Unit = () => (),
-    onBody: () => Unit = () => ()
+    onBody: () => Unit = () => (),
+    onTools: () => Unit = () => ()
 ) {
   private val markdown = new VMarkdown(enqueue)
   private val disclosure = Local.Kind[Boolean]()
   private val content = Memo.Kind[TimelineBody](TimelineArticle.sameBody)(body)
+  // Selection toggles New Ito on every other post. Keep the rest of
+  // the toolbar and article stable without weakening entity comparisons.
+  private val tools = Memo.Kind[TimelineArticle](TimelineArticle.same)(stableTools)
+  private val details = Memo.Kind[TimelineArticle](TimelineArticle.same)(articleDetails)
   private val articleView = Memo.Kind[TimelineArticle](TimelineArticle.same)(shell)
 
   // Keep at most one weak lookup. The mounted tree has no back-reference
@@ -146,21 +151,32 @@ private[cotoami] final class TimelineView(
     )
   }
 
-  private def toolbar(row: TimelineArticle): VNode = {
+  private def tool(name: String, label: String, icon: String, busy: Boolean = false)(action: => Unit) =
+    button(key := name, className := s"default tool $name", disabled := busy,
+      attr("data-placement") := "left",
+      (if (busy && name != "pin-coto") identity[VNode.Fields] else attr("data-tooltip") := label),
+      onMouseOver := (_.stopPropagation()),
+      onClick := (e => { e.stopPropagation(); if (!busy) action }))(PanelNodes.icon(icon))
+
+  private def toolbar(row: TimelineArticle, stable: TimelineArticle): VNode = {
     val c = row.body.coto
     val send = row.body.dispatch
     val labels = row.body.language.text
-    def tool(name: String, label: String, icon: String, busy: Boolean = false)(action: => Unit) =
-      button(key := name, className := s"default tool $name", disabled := busy,
-        attr("data-placement") := "left",
-        (if (busy && name != "pin-coto") identity[VNode.Fields] else attr("data-tooltip") := label),
-        onMouseOver := (_.stopPropagation()),
-        onClick := (e => { e.stopPropagation(); if (!busy) action }))(PanelNodes.icon(icon))
-
     section(className := "coto-toolbar")(
       Option.when(row.newIto)(
         tool("new-ito", labels.Ito, Ito.NewIconName)(
           send(Modal.Msg.OpenModal(Modal.NewIto(c.id))))),
+      tools(stable, Some("actions")),
+      if (row.selected) tool("select-check-box", labels.Deselect, "check_box")(send(Msg.Deselect(c.id)))
+      else tool("select-check-box", labels.Select, "check_box_outline_blank")(send(Msg.Select(c.id))))
+  }
+
+  private def stableTools(row: TimelineArticle): VNode = {
+    onTools()
+    val c = row.body.coto
+    val send = row.body.dispatch
+    val labels = row.body.language.text
+    group()(
       Option.when(row.pin)(
         tool("pin-coto", labels.Pin, "push_pin", row.pinning)(send(Msg.Pin(c.id)))),
       Option.when(row.edit)(
@@ -183,9 +199,7 @@ private[cotoami] final class TimelineView(
             cotoami.repository.Root.Msg.DeleteCoto(c.id)))))),
       Option.when(row.traverse)(
         tool("traverse", labels.Traverse, "arrow_forward")(
-          send(SectionTraversals.Msg.OpenTraversal(c.id)))),
-      if (row.selected) tool("select-check-box", labels.Deselect, "check_box")(send(Msg.Deselect(c.id)))
-      else tool("select-check-box", labels.Select, "check_box_outline_blank")(send(Msg.Select(c.id))))
+          send(SectionTraversals.Msg.OpenTraversal(c.id)))))
   }
 
   private def shell(row: TimelineArticle): VNode = {
@@ -195,9 +209,18 @@ private[cotoami] final class TimelineView(
     val send = row.body.dispatch
     val css = marubinotto.optionalClasses(Seq(
       ("coto selectable", true), ("selected", row.selected), ("being-deleted", row.deleting)))
+    val stable = if (row.newIto || row.selected) row.copy(newIto = false, selected = false) else row
     article(className := css, onDoubleClick := (_ => send(ModelessCoto.Msg.Open(c))))(
       Option.when(row.unread)(span(className := "material-symbols font-fill unread-mark")("brightness_1")),
-      Option.when(!c.isRepost)(toolbar(row)),
+      Option.when(!c.isRepost)(toolbar(row, stable)),
+      details(stable)
+    )
+  }
+
+  private def articleDetails(row: TimelineArticle): VNode = {
+    val c = row.body.coto
+    val send = row.body.dispatch
+    group()(
       row.repeated.map { repost =>
         section(className := "repost-header")(
           Option.when(!repost.bySelf)(

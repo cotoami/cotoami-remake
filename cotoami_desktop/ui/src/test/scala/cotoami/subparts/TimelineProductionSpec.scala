@@ -68,8 +68,8 @@ class TimelineProductionSpec extends MountedContent {
 
   test("200 posts: isolated edits, selection, pending prepend and filtered page") {
     mounted { (_, host, _) =>
-      var shells, bodies = 0
-      val view = new TimelineView(_ => fail("unexpected work"), () => shells += 1, () => bodies += 1)
+      var shells, bodies, tools = 0
+      val view = new TimelineView(_ => fail("unexpected work"), () => shells += 1, () => bodies += 1, () => tools += 1)
       val send: Into[Msg] => Unit = _ => ()
       val initial = Vector.tabulate(200)(post)
       val m = model(initial)
@@ -88,7 +88,11 @@ class TimelineProductionSpec extends MountedContent {
         val edited = initial.updated(88, post(88).copy(content = Some("replacement")))
         show(edited)
         assert((shells, bodies) == (201, 201))
+        val actions = tools
         show(edited, Seq(initial.head.id))
+        assert(host.querySelectorAll(".new-ito").length == 199)
+        assert(tools == actions && actions > 0)
+        assert(dom.document.activeElement == button)
         assert(bodies == 201 && host.querySelectorAll(".selected").length == 1)
         val pending = WaitingPost("0", Some("incoming"), None, None, false,
           m.repo.cotonomas.map.values.head)
