@@ -51,9 +51,13 @@ object EditorProbe {
       })
     }
     win.draw = render
-    val acknowledge: js.Function1[String, Unit] = value => {
-      text = text.copy(contentInput = value)
-      render("text", false)
+    val acknowledge: js.Function2[String, String, Unit] = (field, value) => {
+      field match {
+        case "name"    => name = name.copy(nameInput = value)
+        case "summary" => text = text.copy(summaryInput = value)
+        case "body"    => text = text.copy(contentInput = value)
+      }
+      render(if (field == "name") "name" else "text", false)
     }
     win.acknowledge = acknowledge
   }

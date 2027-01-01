@@ -1,4 +1,12 @@
 // Diagnostic Desktop only. Replay never submits or edits a post.
+export function replayInput(win, field, value) {
+  const setter = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set
+  setter.call(field, value)
+  if (field.value !== value) throw new Error("Draft mismatch before input dispatch")
+  field.dispatchEvent(new win.Event("input", { bubbles: true }))
+  if (field.value !== value) throw new Error("Draft mismatch during input dispatch")
+}
+
 export function installReplay(win, metrics, save) {
   const doc = win.document
   const find = selector => doc.querySelector(selector)
@@ -21,11 +29,7 @@ export function installReplay(win, metrics, save) {
     }
   }
 
-  function input(field, value) {
-    const setter = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value").set
-    setter.call(field, value)
-    field.dispatchEvent(new win.Event("input", { bubbles: true }))
-  }
+  const input = (field, value) => replayInput(win, field, value)
 
   async function perform(action, trigger) {
     const previous = metrics.last

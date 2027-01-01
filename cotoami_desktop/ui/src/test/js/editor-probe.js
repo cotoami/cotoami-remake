@@ -44,10 +44,10 @@ async function run() {
   await wait(350)
   const confirmation = events.slice()
   // The reference fixture deliberately withholds parent acknowledgement.
-  // Report duplicate publications independently of shortcut count and order.
+  // Composition end, shortcut and timer must share one publication.
   check(confirmation[0] === 'body 日本語' && confirmation.filter(s => s === 'post').length === 1 &&
     confirmation.every(s => s === 'post' || s === 'body 日本語'), 'confirmation')
-  if (candidate) check(confirmation.length === 2, 'duplicate publication')
+  check(confirmation.length === 2, 'duplicate publication')
   input(f, '- item')
   await wait(50)
   f.setSelectionRange(6,6)
@@ -84,6 +84,11 @@ async function run() {
     input(field,'日本')
     await wait(370)
     check(events.join() === label+' 日本','debounce')
+    input(field,'日本語')
+    await wait(40)
+    acknowledge(label,'日本')
+    await wait(370)
+    check(field.value === '日本語' && events.join() === label+' 日本,'+label+' 日本語','late '+label)
     input(field,'obsolete')
     await wait(40)
     draw('off',false)
@@ -103,23 +108,21 @@ async function run() {
   check(events.join() === 'body 67','first publication')
   input(body,'68')
   await wait(40)
-  acknowledge('67')
+  acknowledge('body','67')
   await wait(380)
   const delayed = [body.value, ...events]
   check(body === find('textarea') && document.activeElement === body, 'delayed identity')
-  if (candidate) {
-    check(delayed.join() === '68,body 67,body 68','rewound')
-    acknowledge('68')
-    await wait(60)
-    acknowledge('')
-    await wait(80)
-    check(body === find('textarea') && !body.value,'clean reset')
-    input(body,'unpublished')
-    draw('text',true)
-    await wait(380)
-    check(!body.isConnected && !find('textarea').value &&
-      !events.some(s => s.includes('unpublished')), 'visit replacement')
-  }
+  check(delayed.join() === '68,body 67,body 68','rewound')
+  acknowledge('body','68')
+  await wait(60)
+  acknowledge('body','')
+  await wait(80)
+  check(body === find('textarea') && !body.value,'clean reset')
+  input(body,'unpublished')
+  draw('text',true)
+  await wait(380)
+  check((candidate ? !body.isConnected : body === find('textarea')) && !find('textarea').value &&
+    !events.some(s => s.includes('unpublished')), 'visit replacement')
   document.body.setAttribute('result','bridge editor candidate='+candidate+' confirmation='+JSON.stringify(confirmation)+' delayed='+JSON.stringify(delayed)+' ok')
 }
 run().catch(e=>document.body.setAttribute('result',String(e)+' '+e.stack?.slice(0,140)))

@@ -2,6 +2,27 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { JSDOM } from "jsdom"
 import { installMetrics, summarize } from "../../../assets/js/render-metrics.js"
+import { replayInput } from "../../../assets/js/metrics-replay.js"
+
+test("replay distinguishes failed writes from synchronous draft resets without logging text", t => {
+  const { window } = new JSDOM("<textarea></textarea>")
+  t.after(() => window.close())
+  const field = window.document.querySelector("textarea")
+  let dispatched = 0
+  field.addEventListener("input", () => { dispatched++ })
+  replayInput(window, field, "first")
+  assert.equal(field.value, "first")
+  // A textarea normalizes CR to LF before any listener can run.
+  assert.throws(() => replayInput(window, field, "second\r"), {
+    message: "Draft mismatch before input dispatch"
+  })
+  assert.equal(dispatched, 1)
+  field.addEventListener("input", () => { field.value = "first" })
+  assert.throws(() => replayInput(window, field, "third"), {
+    message: "Draft mismatch during input dispatch"
+  })
+  assert.equal(dispatched, 2)
+})
 
 function fixture(t) {
   const { window } = new JSDOM(`
