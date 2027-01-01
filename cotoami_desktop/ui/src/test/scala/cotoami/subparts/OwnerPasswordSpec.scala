@@ -157,6 +157,88 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     }).unsafeToFuture()
   }
 
+  test("client registration keeps privileges on failure and locks the result") {
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      import modals.ModalNewClient as Client
+      import cotoami.backend.{ClientAdded, ClientAddedJson}
+      import Client.Msg as P
+      val context = app()
+      var model = Client.Model()
+      var events = List.empty[Msg]
+      def render(): Unit = FlushSync(() => root.render(
+        Client(model)(using context, msg => events = msg.into :: events)
+      ))
+      def update(msg: Client.Msg): Unit = {
+        model = Client.update(msg, model)(using context)._1
+        render()
+      }
+      def find(css: String) = container.querySelector(css)
+      render()
+      def input(css: String) = find(css).asInstanceOf[dom.html.Input]
+      def submit = find(".buttons button").asInstanceOf[dom.html.Button]
+      val id = "00000000-0000-0000-0000-000000000001"
+      val field = input(".node-id input")
+      assert(submit.disabled && !field.readOnly && find(".notice") == null)
+      assert(input("#can-post-cotos").disabled && input("#can-post-cotos").checked)
+      PasswordInputTest.edit(win, field, "invalid")
+      assert(events.head == P.NodeIdInput("invalid").into)
+      update(P.NodeIdInput("invalid"))
+      assert(field.getAttribute("aria-invalid") == "true" && find(".validation-error") != null)
+      update(P.NodeIdInput(id))
+      update(P.ClientNodeFetched(id, Left(failure("not-found"))))
+      assert(!submit.disabled && find(".validation-error") == null)
+      for ((css, msg) <- Seq(
+        "#as-owner" -> P.AsOwnerToggled,
+        "#can-edit-itos" -> P.CanEditItosToggled,
+        "#can-post-cotonomas" -> P.CanPostCotonomasToggled
+      )) {
+        val before = input(css).checked
+        input(css).click()
+        assert(events.head == msg.into)
+        update(msg)
+        assert(input(css).checked != before)
+      }
+      def register(): Unit = {
+        events = Nil
+        submit.click()
+        assert(events == List(P.Register.into))
+        update(P.Register)
+        assert(submit.disabled && submit.getAttribute("aria-busy") == "true")
+      }
+      val privileges = model.childInput
+      register()
+      val (failed, _, report) = Client.update(
+        P.Registered(Left(failure("authentication-failed"))), model
+      )(using context)
+      model = failed
+      render()
+      assert(report != Cmd.none && !submit.disabled && field.value == id && model.childInput == privileges)
+      register()
+      val json = js.Dynamic.literal(password = "generated").asInstanceOf[ClientAddedJson]
+      update(P.Registered(Right(ClientAdded(json, Node(Id(id), null, "client", None, 1, "")))))
+      assert(find(".notice").textContent.contains(context.i18n.text.ModalNewClient_registered))
+      val password = input(".field:not(.node-id):not(.privileges) input")
+      assert(password.readOnly && password.value == "generated" && input(".node-id input").readOnly)
+      assert(find(".privileges input:enabled") == null && submit.textContent == "OK")
+      submit.click()
+      assert(events.head == Modal.Msg.CloseModal(classOf[Modal.NewClient]).into)
+      succeed
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
+  }
+
   test("server preview validates URL and retains credentials for retry") {
     import scala.concurrent.duration.DurationInt
     val globals = js.Dynamic.global.globalThis
