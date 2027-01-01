@@ -1,6 +1,6 @@
 package cotoami.subparts
 
-import marubinotto.components.MotionList
+import marubinotto.components.{Flipped, Flipper, MotionList}
 import marubinotto.react.{ReactDOMClient, ReactNode}
 import marubinotto.vdom.{Local, html}
 import org.scalajs.dom
@@ -29,6 +29,14 @@ object TimelineMotionProbe {
       }
       TimelineReplay.Sync(() => root.render(frame(header, MotionList(group()(rows), ids))))
     }): js.Function2[String, Int, Unit]
+    global.showReactPosts = ((order: String) => {
+      import marubinotto.react.html.*
+      val rows = order.toVector.map { letter =>
+        val id = letter.toString
+        Flipped(id, id)(section(className := "react-post")())
+      }
+      TimelineReplay.Sync(() => root.render(frame(0, Flipper("div", "posts", order)(rows*))))
+    }): js.Function1[String, Unit]
     global.flushPosts = (() => queue.dequeue().run()): js.Function0[Unit]
     global.stopPosts = (() => TimelineReplay.Sync(() => root.unmount())): js.Function0[Unit]
   }

@@ -27,8 +27,18 @@ async function test() {
   showPosts("abc", 60)
   const move = row("b").getAnimations()[0]
   check(move, "reorder")
+  const detached = animation => !animation.onfinish && !animation.oncancel
+  showReactPosts("ab")
+  check(move.playState === "idle" && detached(move) && detached(motion), "dispose")
+  css.textContent += ".react-post{height:40px}"
+  showReactPosts("cab")
+  const react = row("b").getAnimations()[0]
+  check(react && react.onfinish && react.oncancel, "React prepend")
+  showReactPosts("bca")
+  check(react.playState === "idle" && detached(react), "React interrupt")
+  const final = row("b").getAnimations()[0]
   stopPosts()
-  check(move.playState === "idle", "dispose")
+  check(final.playState === "idle" && detached(final), "React dispose")
   return "events=timeline-motion"
 }
 test().then(result => document.body.setAttribute("result", result),

@@ -13,8 +13,18 @@ private final class ListAnimator {
 
   private val running = scala.collection.mutable.Set.empty[js.Dynamic]
 
+  // In WKWebView a cancelled animation with a closure pointing back to it
+  // can retain its detached target. Disconnect before cancel queues an event.
+  private def disconnect(animation: js.Dynamic): Unit = {
+    animation.onfinish = null
+    animation.oncancel = null
+  }
+
   def cancel(): Unit = {
-    running.foreach(_.cancel())
+    running.foreach { animation =>
+      disconnect(animation)
+      animation.cancel()
+    }
     running.clear()
   }
 
@@ -59,7 +69,10 @@ private final class ListAnimator {
             js.Dynamic.literal(duration = 250, easing = "ease-out")
           )
           running += animation
-          val release: js.Function0[Unit] = () => running -= animation
+          val release: js.Function0[Unit] = () => {
+            disconnect(animation)
+            running -= animation
+          }
           animation.onfinish = release
           animation.oncancel = release
         }
