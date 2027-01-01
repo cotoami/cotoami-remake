@@ -3037,3 +3037,34 @@ DIALOGS=1 と既定復元の sbt test 各322件、DIALOGS=1 + PATH=0 の
 OwnerPasswordSpec / PaneHeaderSpec 22件、JS 23件成功。Desktop 実保存・再取得、
 実接続数、共通エラー表示、物理操作、P8、プロフィール切替をまたぐ旧応答は未確認。
 リリース再生成・Rust 変更なし。次は6e ModelessNodeProfile。隔離識別子は110751から。
+
+### 6e ModelessNodeProfile と 6f エディター群
+
+36a04ff1 から開始。以降はユーザー指定で対象ごとの分割をまとめ、6g、6h、
+6i＋6j、6k の順に各1セッション。10D(5) 未達のまま一覧へ広げない。
+
+- 7bd434bb で DIALOGS=1 の既存 sidebar に加え、読み取り専用 ID・名前と
+  自ノードの名前欄からの編集を接続。NavigationChecks でプロフィールを
+  切り替えたときの両入力の値を確認。説明本文・ノード切替は PartsCoto /
+  PartsNode、スクロールと外枠は 6g / 6k に依存。実編集と権限別表示は未確認。
+- EDITOR=1 で既存 DraftEditor、InputFile、Flow ヘッダー・投稿操作を再利用。
+  EditorCoto の画像、日時・位置属性、検証エラー、Flow の別枠起動、
+  ModelessNewCoto の投稿先表示、EditCoto / NewCoto / Subcoto の
+  プレビュー・保存・投稿操作を接続。画像 URL は候補で同一 Blob の間保持し、
+  差し替え・破棄で解放。React 切戻しは従来の load 時解放。
+- 両経路で3画面の update でも送信条件を照合。子投稿の投稿先未選択での
+  busy 固着を防ぎ、完了通知に visit を付与。EditorVisitSpec は未選択、
+  再オープン後の旧応答、失敗時の編集保持を確認。EditorControlsSpec は
+  busy、再描画後のクリック、位置削除、画像差し替えと候補 URL 解放を確認。
+- React が引き続き Flow のフォーカス・折り畳み境界、SplitPane、
+  ScrollArea、プレビュー本文、子投稿元と SelectCotonoma、タイトル・外枠、
+  各入れ子のマウントを所有。fui は既存の Cmd と update を使用。
+  DraftEditor.Session の未確定入力と 300 ms 待機を移すには、blur / shortcut
+  直前の同期 flush と IME の順序を保つ必要がある。移管と親統合は未完。
+  この差分の Desktop 合成 J7 再測定、物理 J1–7、実ファイル選択・ペースト、
+  実投稿・保存、レイアウト、初回描画・GC、P6–8 は未確認。以前の測定を
+  この差分の合格根拠にしない。既定化なし。Rust・リリース生成物は変更なし。
+
+44ebb597 で EDITOR=1 と DIALOGS=1 併用、既定復元の sbt test 各324件成功。
+同フラグ＋PATH=0 の Editor*Spec / SectionFlowInputSpec / PaneHeaderSpec 15件、
+JS 23件、style.scss の Sass コンパイル成功。次は6g全体。隔離識別子110751から。
