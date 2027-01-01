@@ -2907,3 +2907,18 @@ ShellProbe / EditorProbe / FooterProbe / TimelineProbe / ReadOnlyDialogProbe /
 PaneHeaderProbe の名前なし。両候補 + PATH=0 と既定で PaneHeaderSpec 各4件成功。
 既定 fullLinkJS 成功。実変換・プレビュー実表示・メディア・Desktop 物理操作・IME・P8
 未確認。Rust 変更なし。次は6d ParentSync。識別子110751から。
+
+### 6d — ModalParentSync
+
+0c84aa94 で NavigationChecks を補強。同期のみ → 完了と混在 → エラーで終了の順に
+進捗要素の維持と値更新、未登録ノード、範囲と件数、OK の無効化と Close 通知を確認。
+既存 DIALOGS=1 本文候補では同じ親の再完了を先頭に追加しても前の行を維持。
+モデルに ReactNode なし。タイトル・本文は英語固定で専用訳文キーなし。
+既存表示を維持し、本番コードは変更せず。タイトルと共通枠は6k。
+
+現行 React、DIALOGS=1 + EDITOR=1 + PATH=0、既定で PaneHeaderSpec 各4件成功。
+両候補で sbt test fullLinkJS 315件成功、JS 23件成功。Vite target/parent-sync-dist
+成功（大きい chunk の警告あり）。JS に ShellProbe / EditorProbe / FooterProbe /
+TimelineProbe / ReadOnlyDialogProbe / PaneHeaderProbe の名前なし。既定 fullLinkJS 成功。
+実親同期、Close 後の実リロード、Desktop 物理操作・P8 未確認。Rust 変更なし。
+次は6d SwitchNode。識別子110751から。
