@@ -2922,3 +2922,16 @@ PaneHeaderProbe の名前なし。両候補 + PATH=0 と既定で PaneHeaderSpec
 TimelineProbe / ReadOnlyDialogProbe / PaneHeaderProbe の名前なし。既定 fullLinkJS 成功。
 実親同期、Close 後の実リロード、Desktop 物理操作・P8 未確認。Rust 変更なし。
 次は6d SwitchNode。識別子110751から。
+
+### 6d — ModalSwitchNode
+
+d7bf2c5b で NavigationChecks を補強。既存 DIALOGS=1 本文と PanelNodes.profile
+を再利用。モデルに ReactNode なし。タイトル・本文・切替ボタンは8言語の String、
+(local) は両経路とも固定。英語→日本語でタイトル・本文・両ボタン、現在と切替先の名前、
+ローカル表示、処理中の同一ボタンと二重通知抑止、失敗時のエラーと再有効化、
+プロフィールとキャンセルの通知、破棄後の無通知を確認。タイトルと共通枠は6k。
+
+既定、DIALOGS=1 + EDITOR=1 + PATH=0、既定復元で PaneHeaderSpec 各4件成功。
+DIALOGS=1 + EDITOR=1 の sbt test 315件、JS 23件成功。本番変更なし、
+リリース再生成なし。実切替・データセット更新・Desktop 実表示と物理操作・P8 未確認。
+Rust 変更なし。次は6e InputFile（ModalNodeIcon と EditorCoto が利用）。識別子110751から。
