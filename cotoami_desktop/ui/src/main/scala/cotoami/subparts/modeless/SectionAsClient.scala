@@ -70,6 +70,9 @@ object SectionAsClient {
       context: Context
   ): (Model, Cmd[AppMsg]) =
     msg match {
+      case Msg.ClientNodeFetched(Right(clientNode)) if clientNode.nodeId != model.nodeId =>
+        (model, Cmd.none)
+
       case Msg.ClientNodeFetched(Right(clientNode)) =>
         (
           model.copy(
@@ -82,12 +85,20 @@ object SectionAsClient {
       case Msg.ClientNodeFetched(Left(_)) =>
         (model.copy(loading = false), Cmd.none)
 
+      case Msg.ResetClientPassword(node)
+          if model.isLocal || model.resettingPassword || node.id != model.nodeId ||
+            !model.client.exists(_.node.id == node.id) =>
+        (model, Cmd.none)
+
       case Msg.ResetClientPassword(node) =>
         (
-          model.copy(resettingPassword = true),
+          model.copy(resettingPassword = true, resettingPasswordError = None),
           ClientNodeBackend.resetPassword(node.id).toCmd
             .map(Msg.ClientPasswordReset(node, _).into)
         )
+
+      case Msg.ClientPasswordReset(node, _) if node.id != model.nodeId =>
+        (model, Cmd.none)
 
       case Msg.ClientPasswordReset(node, Right(password)) =>
         (

@@ -107,6 +107,71 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     assert(cancelled.nodeSession.isEmpty && onCancel == Cmd.none)
   }
 
+  test("client reset requires confirmation and locks until completion") {
+    import org.scalajs.dom
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      var events = List.empty[Msg]
+      import modeless.SectionAsClient as ClientSection
+      import cotoami.models.{ActiveClient, Client, ClientNode}
+      given Model = app()
+      def render(m: ClientSection.Model): Unit =
+        FlushSync(() => root.render(ClientSection(m)(using summon[Model], msg => events = msg.into :: events)))
+      def button = container.querySelector(".reset-password").asInstanceOf[dom.html.Button]
+      def input(css: String) = container.querySelector(css + " input").asInstanceOf[dom.html.Input]
+      val empty = new ClientSection.Model(parent)
+      render(empty.copy(loading = true))
+      assert(container.querySelector(".as-client[aria-busy=true]") != null)
+      render(empty)
+      assert(container.firstChild == null)
+      val node = Node(parent, null, "parent", None, 1, "")
+      val info = ClientNode(parent, "", None, false, None)
+      val client = Client(node, info, None)
+      val ready = empty.copy(client = Some(client))
+      val reset = ClientSection.Msg.ResetClientPassword(node)
+      val blocked = ready.copy(nodeId = local)
+      render(blocked)
+      assert(button.disabled)
+      assert(ClientSection.update(reset, blocked)._2 == Cmd.none)
+      assert(ClientSection.update(reset, empty)._2 == Cmd.none)
+      assert(ClientSection.update(reset.copy(node = node.copy(id = local)), ready)._2 == Cmd.none)
+      render(ready.copy(client = Some(client.copy(active = Some(ActiveClient(parent, "127.0.0.1"))))))
+      assert(input(".remote-address").readOnly && input(".remote-address").value == "127.0.0.1")
+      render(ready)
+      assert(input(".remote-address") == null)
+      assert(input(".last-login").readOnly && input(".last-login").value == "-")
+      button.click()
+      assert(events == List(Modal.Msg.OpenModal(Modal.Confirm(
+        summon[Model].i18n.text.AsClient_confirmResetPassword, reset
+      )).into))
+      val (busy, request) = ClientSection.update(reset, ready)
+      assert(request != Cmd.none && ClientSection.update(reset, busy)._2 == Cmd.none)
+      render(busy)
+      assert(button.disabled && button.getAttribute("aria-busy") == "true")
+      val failed = ClientSection.update(ClientSection.Msg.ClientPasswordReset(node, Left(failure("reset"))), busy)._1
+      render(failed)
+      assert(!button.disabled && container.querySelector(".error").textContent == "failure")
+      val retry = ClientSection.update(reset, failed)._1
+      render(retry)
+      assert(container.querySelector(".error") == null)
+      val (done, show) = ClientSection.update(ClientSection.Msg.ClientPasswordReset(node, Right("example")), retry)
+      render(done)
+      assert(!button.disabled && done == ready && show != Cmd.none)
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
+  }
+
   test("child privileges lock during save and allow retry or cancellation") {
     import org.scalajs.dom
     import scala.concurrent.duration.DurationInt
