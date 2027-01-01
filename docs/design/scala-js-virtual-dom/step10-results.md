@@ -2843,3 +2843,19 @@ TimelineProbe の名前なし。DIALOGS=1 + PATH=0 と既定で対象各15件成
 
 実認証・登録、共通エラー通知の実表示、Desktop 物理操作と P8 は未確認。
 Rust 変更なし。次は6d ModalConfirm の message と呼出元。識別子110751から。
+
+### 6d — ModalConfirm
+
+f210da8b で現行 React の PaneHeaderSpec 4件成功。NavigationChecks に通常文、
+英語・日本語の投稿者位置、アイコン、プロフィールを開く通知、投稿者不明の表示を追加。
+db1ef642 で message を String | DeleteOthersPrompt に限定。ToolbarCoto と
+TimelineView は投稿者データを渡し、開く時の訳文を保持。全8言語の原文と
+投稿者位置を変更前と照合。再投稿取消の英語固定文は従来どおり。
+DIALOGS=1 の本文は PanelNodes.sectionHost / profile を再利用。タイトルは6kの共通枠に残る。
+
+候補 sbt test fullLinkJS 315件、JS 23件成功。Vite target/confirm-dist 成功
+（大きい chunk の警告あり）。JS に ShellProbe / EditorProbe / FooterProbe /
+TimelineProbe / ReadOnlyDialogProbe / PaneHeaderProbe の名前なし。
+DIALOGS=1 + PATH=0 と既定で PaneHeaderSpec / ReadOnlyDialogSpec /
+SelectionDialogSpec 各構成7件成功。既定 fullLinkJS 成功、FooterBuild の true は10Aのみ。
+実削除、Desktop 物理操作・P8 未確認。Rust 変更なし。次は6d ModalEditIto、識別子110751から。
