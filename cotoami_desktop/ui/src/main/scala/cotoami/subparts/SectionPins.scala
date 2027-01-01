@@ -234,8 +234,8 @@ object SectionPins {
     Option.when(!ofFocused.isEmpty || !ofPinned.isEmpty) {
       if (PanelBuild.navigation) {
         def list(css: String, rooms: Seq[Cotonoma]) =
-          v.Tag("ul")(v.className := css)(
-            rooms.map(room => v.Tag("li")(v.key := room.id.uuid)(PanelNodes.link(room)))
+          v.ul(v.className := css)(
+            rooms.map(room => v.li(v.key := room.id.uuid)(PanelNodes.link(room)))
           )
         PanelNodes.sectionHost(("super-cotonomas", v.group()(
           list("of-focused", ofFocused), list("of-pinned", ofPinned)

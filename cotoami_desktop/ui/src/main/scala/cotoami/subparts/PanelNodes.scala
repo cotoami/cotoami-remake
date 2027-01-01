@@ -16,10 +16,10 @@ private[subparts] object PanelNodes {
   def icon(name: String): VNode = v.span(v.className := "material-symbols")(name)
 
   def image(node: Node, css: String = ""): VNode =
-    v.Tag("img")(
+    v.img(
       v.className := s"node-icon $css",
-      v.attr("alt") := node.name,
-      v.attr("src") := node.iconUrl
+      v.alt := node.name,
+      v.src := node.iconUrl
     )()
 
   def profile(node: Node)(using dispatch: Into[Msg] => Unit): VNode =
@@ -32,9 +32,9 @@ private[subparts] object PanelNodes {
     v.group()(context.repo.nodes.get(room.nodeId).map(image(_)), room.name)
 
   def link(room: Cotonoma)(using context: Context, dispatch: Into[Msg] => Unit): VNode =
-    v.Tag("a")(
+    v.a(
       v.className := "cotonoma",
-      v.attr("title") := room.name,
+      v.title := room.name,
       v.onClick := (e => {
         e.preventDefault()
         dispatch(Msg.FocusCotonoma(room))
@@ -55,8 +55,8 @@ private[subparts] object PanelNodes {
   ): VNode =
     v.button(
       v.className := s"default tool $css",
-      v.attr("data-tooltip") := tip,
-      v.attr("data-placement") := "bottom",
+      v.dataTooltip := tip,
+      v.dataPlacement := "bottom",
       v.disabled := disabled,
       v.onMouseOver := (_.stopPropagation()),
       v.onClick := (_ => if (!disabled) action)
@@ -65,8 +65,8 @@ private[subparts] object PanelNodes {
   // The repository owns the committed value until the command succeeds.
   def switch(checked: Boolean, disabled: Boolean)(action: => Unit): VNode =
     v.input(
-      v.attr("type") := "checkbox",
-      v.attr("role") := "switch",
+      v.`type` := "checkbox",
+      v.role := "switch",
       v.checked := checked,
       v.disabled := disabled,
       v.onChange := (event => {
@@ -79,7 +79,7 @@ private[subparts] object PanelNodes {
     def toggle(css: String, label: String, arrow: String, open: Boolean) =
       v.button(
         v.className := s"$css default",
-        v.attr("title") := label,
+        v.title := label,
         v.onClick := (_ => setOpen(open))
       )(icon(arrow))
     v.group()(

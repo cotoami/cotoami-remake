@@ -276,9 +276,9 @@ object NavCotonomas {
       if (context.repo.cotonomas.focused.isEmpty)
         v.div(v.className := "cotonoma home focused")(home)
       else
-        v.Tag("a")(
+        v.a(
           v.className := "cotonoma home",
-          v.attr("title") := s"${node.name} home",
+          v.title := s"${node.name} home",
           v.onClick := (e => {
             e.preventDefault()
             dispatch(AppMsg.UnfocusCotonoma)
@@ -293,15 +293,12 @@ object NavCotonomas {
   ): VNode = {
     val repo = context.repo
     val rooms = repo.cotonomas
-    val li = v.Tag("li")
-    val ul = v.Tag("ul")
-    val h2 = v.Tag("h2")
     def item(room: Cotonoma) = {
       val focused = rooms.isFocusing(room.id)
       val css = optionalClasses(Seq(
         ("focused", focused), ("being-deleted", repo.beingDeleted(room.cotoId))
       ))
-      li(v.key := room.id.uuid, v.className := css)(
+      v.li(v.key := room.id.uuid, v.className := css)(
         if (focused) v.span(v.className := "cotonoma")(PanelNodes.label(room))
         else PanelNodes.link(room)
       )
@@ -309,19 +306,19 @@ object NavCotonomas {
     v.group()(
       rooms.focused.map { room =>
         v.section(v.className := "current")(
-          h2()(context.i18n.text.NavCotonomas_current),
-          ul(v.className := (if (repo.superCotonomas.nonEmpty) "has-super-cotonomas" else ""))(
-            li(v.key := "super")(
-              ul(v.className := "super-cotonomas")(repo.superCotonomas.map(item))
+          v.h2()(context.i18n.text.NavCotonomas_current),
+          v.ul(v.className := (if (repo.superCotonomas.nonEmpty) "has-super-cotonomas" else ""))(
+            v.li(v.key := "super")(
+              v.ul(v.className := "super-cotonomas")(repo.superCotonomas.map(item))
             ),
-            li(v.key := "current", v.className := "current-cotonoma cotonoma focused")(
+            v.li(v.key := "current", v.className := "current-cotonoma cotonoma focused")(
               PanelNodes.label(room)
             ),
-            li(v.key := "sub")(
-              ul(v.className := "sub-cotonomas")(
+            v.li(v.key := "sub")(
+              v.ul(v.className := "sub-cotonomas")(
                 rooms.subs.map(item),
                 Option.when(rooms.subIds.nextPageIndex.isDefined)(
-                  li(v.key := "more-button")(
+                  v.li(v.key := "more-button")(
                     v.button(
                       v.className := "more-sub-cotonomas default",
                       v.onClick := (_ => dispatch(Msg.FetchMoreSubs))
@@ -329,7 +326,7 @@ object NavCotonomas {
                   )
                 ),
                 Option.when(model.loadingSubs)(
-                  li(v.key := "more-loading", v.className := "more", v.attr("aria-busy") := "true")()
+                  v.li(v.key := "more-loading", v.className := "more", v.ariaBusy := "true")()
                 )
               )
             )
@@ -338,11 +335,11 @@ object NavCotonomas {
       },
       Option.when(recent.nonEmpty)(
         v.section(v.className := "recent")(
-          h2()(context.i18n.text.NavCotonomas_recent),
-          ul()(recent.map(item))
+          v.h2()(context.i18n.text.NavCotonomas_recent),
+          v.ul()(recent.map(item))
         )
       ),
-      v.div(v.className := "more", v.attr("aria-busy") := model.loadingRecent.toString)()
+      v.div(v.className := "more", v.ariaBusy := model.loadingRecent.toString)()
     )
   }
 }

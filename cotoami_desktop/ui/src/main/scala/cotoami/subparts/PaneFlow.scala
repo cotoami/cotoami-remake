@@ -89,14 +89,14 @@ object PaneFlow {
     VDomHost.header(v.group()(
       v.button(
         v.className := "default tool back",
-        v.attr("data-tooltip") := backLabel,
-        v.attr("data-placement") := "right",
+        v.dataTooltip := backLabel,
+        v.dataPlacement := "right",
         v.onMouseOver := (_.stopPropagation()),
         v.onClick := (_ => dom.window.history.back())
       )(v.span(v.className := "material-symbols")("arrow_back")),
       v.button(
         v.className := "default tool close",
-        v.attr("data-placement") := "bottom",
+        v.dataPlacement := "bottom",
         v.onMouseOver := (_.stopPropagation()),
         v.onClick := (_ => dispatch(AppMsg.UnfocusCoto))
       )(v.span(v.className := "material-symbols")("close"))

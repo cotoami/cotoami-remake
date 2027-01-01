@@ -117,8 +117,8 @@ object SectionNodeTools {
           v.group()(
             v.span(
               v.className := "sync-switch",
-              v.attr("data-tooltip") := tip,
-              v.attr("data-placement") := "bottom"
+              v.dataTooltip := tip,
+              v.dataPlacement := "bottom"
             )(PanelNodes.switch(!s.disabled, model.togglingSync)(
               dispatch(Msg.SetSyncDisabled(node.id, !s.disabled))
             )),

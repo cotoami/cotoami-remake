@@ -262,9 +262,9 @@ object SectionTraversals {
       if (PanelBuild.navigation) {
         import marubinotto.vdom.html as v
         marubinotto.react.VDomHost("parents", v.group()(
-          v.Tag("ul")(v.className := "traverse-to-parents")(
+          v.ul(v.className := "traverse-to-parents")(
             parents.map { case (parent, ito) =>
-              v.Tag("li")(v.key := ito.id.uuid)(
+              v.li(v.key := ito.id.uuid)(
                 v.button(
                   v.className := "parent default",
                   v.onClick := (_ => dispatch(Msg.StepToParent(traversalIndex, parent.id)))
