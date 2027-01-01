@@ -35,7 +35,7 @@ private[subparts] object TimelineArticle {
       ctx.repo.nodes.focusedId.map(_.uuid), ctx.repo.cotonomas.focusedId.map(_.uuid),
       ctx.uiState.map(_.theme))
 
-  private def identical[A <: AnyRef](a: Option[A], b: Option[A]): Boolean =
+  def identical[A <: AnyRef](a: Option[A], b: Option[A]): Boolean =
     a.size == b.size && a.forall(x => b.exists(_ eq x))
 
   def sameBody(a: TimelineBody, b: TimelineBody): Boolean =

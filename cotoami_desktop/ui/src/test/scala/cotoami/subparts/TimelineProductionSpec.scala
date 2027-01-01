@@ -24,7 +24,7 @@ private class TimelineObserver extends js.Object {
 class TimelineProductionSpec extends MountedContent {
   import TimelineReplay.*
 
-  test("reuse descriptors only for identical ordered inputs and destination") {
+  test("reuse unchanged positions and invalidate changed inputs or destination") {
     mounted { (_, _, _) =>
       val view = new TimelineView(_ => ())
       val posts = Vector(post(1), post(2))
@@ -42,13 +42,46 @@ class TimelineProductionSpec extends MountedContent {
         val original = draw()
         assert(!(original.head eq next.head))
       }
-      invalidates(draw(items = posts.updated(1, posts.last.copy(content = Some("same date")))))
+      val revised = draw(items = posts.updated(1, posts.last.copy(content = Some("same date"))))
+      assert(first.head eq revised.head)
+      assert(!(first(1) eq revised(1)))
       invalidates(draw(items = posts.reverse))
-      invalidates(draw(items = posts.take(1)))
+      assert(draw().head eq draw(items = posts.take(1)).head)
       invalidates(draw(m.copy(databaseFolder = Some("new"))))
       invalidates(draw(m.copy(i18n = I18n.fromBcp47("ja"))))
       invalidates(draw(m.copy(repo = m.repo.copy(deleting = m.repo.deleting + posts.head.id))))
       invalidates(draw(handler = _ => fail("different destination")))
+    }
+  }
+
+  test("re-resolve only changed posts, their reposts and incoming parent references") {
+    mounted { (_, _, _) =>
+      val view = new TimelineView(_ => ())
+      val parent = post(5)
+      val child = post(6)
+      val repost = post(7).copy(repostOfId = Some(parent.id))
+      val all = Vector.tabulate(200)(post).updated(5, parent).updated(6, child).updated(7, repost)
+      val m = model(all)
+      val edge = Ito(Id("e"), parent.nodeId, parent.nodeId, parent.id, child.id, None, None, 0, date, date)
+      val r = m.repo.copy(itos = m.repo.itos.put(edge))
+      val send: Into[Msg] => Unit = _ => ()
+      def draw(items: Vector[Coto], value: Option[Coto]) = {
+        val rest = r.cotos.map - parent.id
+        val cs = r.cotos.copy(map = value.fold(rest)(c => rest.updated(c.id, c)))
+        view.posts(items, Nil, false, SectionTimeline.Options(), day)(
+          using m.copy(repo = r.copy(cotos = cs)), send)
+          .asInstanceOf[marubinotto.vdom.VNode.Group].children.take(200)
+      }
+      def changed(a: Vector[marubinotto.vdom.VNode], b: Vector[marubinotto.vdom.VNode]) =
+        a.indices.filter(i => !(a(i) eq b(i)))
+      val before = draw(all, Some(parent))
+      val edited = parent.copy(content = Some("same timestamp"))
+      val updated = all.updated(5, edited)
+      val after = draw(updated, Some(edited))
+      assert(changed(before, after) == Seq(5, 6, 7))
+      val missing = draw(updated, None)
+      assert(changed(after, missing) == Seq(6, 7))
+      assert(changed(missing, draw(updated, Some(edited))) == Seq(6, 7))
     }
   }
 
@@ -63,6 +96,37 @@ class TimelineProductionSpec extends MountedContent {
       val loaded = missing.copy(cotos = repo.cotos)
       assert(!loaded.canRepost(root.id) && !loaded.canPin(root.id))
       assert(loaded.copy(cotos = missing.cotos).canRepost(root.id))
+      val view = new TimelineView(_ => ())
+      val m = model(Vector(root))
+      val send: Into[Msg] => Unit = _ => ()
+      def draw(r: cotoami.repository.Root) =
+        view.posts(Vector(root), Nil, false, SectionTimeline.Options(), day)(
+          using m.copy(repo = r), send).asInstanceOf[marubinotto.vdom.VNode.Group].children.head
+      val before = draw(missing)
+      val current = draw(loaded)
+      assert(!(before eq current) && !(current eq draw(missing)))
+    }
+  }
+
+  test("refresh hidden rooms without hiding changes to visible labels") {
+    mounted { (_, _, _) =>
+      val other = Cotonoma(Id("other"), Id("n"), Id("outside"), "Outside", date, date)
+      val posts = Vector(post(1).copy(postedInId = Some(Id("room"))),
+        post(2).copy(postedInId = Some(other.id)))
+      val view = new TimelineView(_ => ())
+      val m = model(posts)
+      val focused = m.repo.cotonomas.focused.get
+      val send: Into[Msg] => Unit = _ => ()
+      def draw(here: Cotonoma, there: Cotonoma) = {
+        val rooms = m.repo.cotonomas.copy(map = Map(here.id -> here, there.id -> there))
+        view.posts(posts, Nil, false, SectionTimeline.Options(), day)(
+          using m.copy(repo = m.repo.copy(cotonomas = rooms)), send)
+          .asInstanceOf[marubinotto.vdom.VNode.Group].children
+      }
+      val before = draw(focused, other)
+      val refreshed = draw(focused.copy(name = "Hidden"), other.copy(name = "Changed"))
+      assert(before.head eq refreshed.head)
+      assert(!(before(1) eq refreshed(1)))
     }
   }
 

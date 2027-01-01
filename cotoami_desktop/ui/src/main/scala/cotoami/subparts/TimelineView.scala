@@ -43,7 +43,8 @@ private[cotoami] final class TimelineView(
       val options: SectionTimeline.Options, val day: java.time.LocalDate,
       val dispatch: Into[Msg] => Unit, val language: I18n, val time: Time,
       val theme: Option[String], val folder: Option[String], val focus: Option[Geolocation],
-      val editing: Boolean, val adding: Boolean, val rows: Seq[VNode]
+      val editing: Boolean, val adding: Boolean,
+      val inputs: Vector[Option[TimelineArticle]], val rows: Vector[VNode]
   ) {
     val nodes = repo.nodes
     val cotonomas = repo.cotonomas
@@ -51,6 +52,29 @@ private[cotoami] final class TimelineView(
     val itos = repo.itos
     val pinning = repo.pinning
     val deleting = repo.deleting
+    // Loading a root or room post can change Repost and Pin permissions.
+    val scope = repo.currentCotonoma.map(r => (r.nodeId, r.cotoId))
+    val hidden = cotonomas.focusedId.orElse(nodes.currentNodeRootCotonomaId)
+    val rootPost = repo.currentNodeRoot.map(_._2.id)
+    val roomPost = repo.currentCotonomaCoto.map(_.id)
+
+    // Same post reference and shared inputs are checked by the caller.
+    // Check the edges, not just previously loaded parents: a missing source
+    // can appear without changing the Ito index.
+    def unchanged(input: TimelineArticle, current: cotoami.repository.Root): Boolean = {
+      val c = input.body.coto
+      def samePost(id: Id[Coto]): Boolean =
+        TimelineArticle.identical(cotos.get(id), current.cotos.get(id))
+      // A refreshed focused room is hidden in the labels. Cotonoma bodies
+      // and repost headers can read other room data, so resolve those anew.
+      val roomsMatch = (cotonomas eq current.cotonomas) ||
+        (!c.isCotonoma && input.repeated.isEmpty && c.postedInIds.forall(id =>
+          hidden.contains(id) || TimelineArticle.identical(cotonomas.get(id), current.cotonomas.get(id))))
+      roomsMatch && ((cotos.map eq current.cotos.map) ||
+        ((input.repeated.isEmpty || samePost(c.id)) &&
+          (!options.showItoTraversalParts || !itos.anyTo(c.id) ||
+            itos.to(c.id).forall(edge => samePost(edge.sourceCotoId)))))
+    }
   }
   private var recent = Option.empty[WeakBatch[Batch]]
 
@@ -65,27 +89,55 @@ private[cotoami] final class TimelineView(
     val focus = context.geomap.focused
     // Compare immutable branches by identity. Entity equality omits content
     // at equal timestamps. Posting state and the loader are built separately.
-    val hit = recent.flatMap(_.deref().toOption).filter { prev =>
-      (repo.nodes eq prev.nodes) && (repo.cotonomas eq prev.cotonomas) &&
-      (repo.cotos eq prev.cotos) && (repo.itos eq prev.itos) &&
+    val previous = recent.flatMap(_.deref().toOption).filter { prev =>
+      (repo.nodes eq prev.nodes) &&
+      (repo.itos eq prev.itos) &&
       (repo.pinning eq prev.pinning) && (repo.deleting eq prev.deleting) &&
-      prev.editing == editing && prev.adding == adding &&
+      prev.adding == adding &&
       (prev.language eq context.i18n) && prev.time == context.time &&
       prev.theme == theme && prev.folder == context.databaseFolder && prev.focus == focus &&
-      prev.day == day && prev.options == options && prev.dispatch == dispatch &&
-      prev.posts.corresponds(posts)(_ eq _)
+      prev.day == day && prev.options == options && prev.dispatch == dispatch
     }
+    val hit = previous.filter(prev => (prev.cotos eq repo.cotos) && (prev.cotonomas eq repo.cotonomas) &&
+      prev.editing == editing && prev.posts.corresponds(posts)(_ eq _))
     val rows = hit.map(_.rows).getOrElse {
+      val compatible = previous.filter { prev =>
+        prev.cotonomas.focusedId == repo.cotonomas.focusedId &&
+        prev.scope == repo.currentCotonoma.map(r => (r.nodeId, r.cotoId)) &&
+        prev.cotos.selectedIds == repo.cotos.selectedIds &&
+        prev.rootPost == repo.currentNodeRoot.map(_._2.id) &&
+        prev.roomPost == repo.currentCotonomaCoto.map(_.id)
+      }
+      val prior = compatible.iterator.flatMap(_.posts.iterator)
+      val inputs = Vector.newBuilder[Option[TimelineArticle]]
       val resolve = new TimelineArticle.Resolver(context, dispatch, options, day, editing, adding)
-      val built = posts.iterator.map { post =>
+      def build(post: Coto, input: Option[TimelineArticle]): VNode = {
         val id = post.id.uuid
         section(key := s"post:$id", className := "post flow-entry", attr("data-flip-id") := id)(
-          repo.cotos.getOriginal(post).map(coto => articleView(resolve(coto, post), Some(coto.id.uuid)))
+          input.map(row => articleView(row, Some(row.body.coto.id.uuid)))
         )
+      }
+      val built = posts.iterator.zipWithIndex.map { (post, i) =>
+        val samePosition = prior.hasNext && (prior.next() eq post)
+        compatible match {
+          case Some(prev) if samePosition && prev.inputs(i).exists(prev.unchanged(_, repo)) =>
+            if (prev.editing == editing) {
+              inputs += prev.inputs(i)
+              prev.rows(i)
+            } else {
+              val next = prev.inputs(i).map(_.copy(editing = editing))
+              inputs += next
+              build(post, next)
+            }
+          case _ =>
+            val next = repo.cotos.getOriginal(post).map(resolve(_, post))
+            inputs += next
+            build(post, next)
+        }
       }.toVector
       if (js.typeOf(js.Dynamic.global.WeakRef) != "undefined")
         recent = Some(new WeakBatch(new Batch(posts, repo, options, day, dispatch,
-          context.i18n, context.time, theme, context.databaseFolder, focus, editing, adding, built)))
+          context.i18n, context.time, theme, context.databaseFolder, focus, editing, adding, inputs.result(), built)))
       built
     }
     group()(
