@@ -126,14 +126,28 @@ async function run() {
   const rounds = []
   for (let i = 0; i < 8; i++) rounds.push(await visit(i % 2 === 1))
   // Give the engine opportunities to collect, without assuming deterministic GC.
-  for (let i = 0; i < 180; i++) {
-    const pressure = Array.from({length: 90000}, (_, index) => ({index}))
-    await frame()
-    check(pressure.length === 90000, "allocation")
+  async function sample() {
+    for (let i = 0; i < 180; i++) {
+      const pressure = Array.from({length: 90000}, (_, index) => ({index}))
+      await frame()
+      check(pressure.length === 90000, "allocation")
+    }
+    return Object.fromEntries(Object.entries(watched).map(([key, refs]) =>
+      [key, refs.flatMap((ref, index) => ref.deref() ? [index] : [])]))
   }
-  const survivors = Object.fromEntries(Object.entries(watched).map(([key, refs]) =>
-    [key, refs.filter(ref => ref.deref()).length]))
-  return {rounds, survivors, messages, local}
+  const first = await sample()
+  // Leave the deref job before checking the same visit IDs again.
+  await new Promise(resolve => setTimeout(resolve, 1500))
+  const later = await sample()
+  // If a graph is still reachable, check whether it survives another
+  // set of visits or whether only the most recent mount remains.
+  let revisited
+  if (Object.values(later).some(ids => ids.length)) {
+    for (let i = 0; i < 8; i++) rounds.push(await visit(i % 2 === 1))
+    revisited = await sample()
+  }
+  const survivors = Object.fromEntries(Object.entries(revisited ?? later).map(([key, ids]) => [key, ids.length]))
+  return {rounds, first, later, revisited, survivors, messages, local}
 }
 run().then(data => document.body.setAttribute("result", "events=" + JSON.stringify(data)),
   error => document.body.setAttribute("result", String(error)))
