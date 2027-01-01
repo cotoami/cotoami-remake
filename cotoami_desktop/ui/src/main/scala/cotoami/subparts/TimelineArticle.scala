@@ -16,7 +16,7 @@ private[subparts] final case class TimelineArticle(
     body: TimelineBody, selected: Boolean, deleting: Boolean, unread: Boolean,
     parents: Vector[(Coto, Ito, Option[Node])], rooms: Vector[Cotonoma],
     newIto: Boolean, pin: Boolean, pinning: Boolean, edit: Boolean, editing: Boolean,
-    add: Boolean, adding: Boolean, repost: Boolean, dialog: Option[Modal.Repost],
+    add: Boolean, adding: Boolean, repost: Boolean,
     promote: Boolean, delete: Boolean, traverse: Boolean, repeated: Option[TimelineArticle.Repost],
     focused: Boolean, pinned: Boolean, self: Boolean, author: Option[Node], remote: Option[Node],
     details: Boolean, time: Time, day: java.time.LocalDate
@@ -42,20 +42,8 @@ private[subparts] object TimelineArticle {
   def sameBody(a: TimelineBody, b: TimelineBody): Boolean =
     (a.coto eq b.coto) && a == b && identical(a.room, b.room) && identical(a.icon, b.icon)
 
-  private def sameDialog(a: Option[Modal.Repost], b: Option[Modal.Repost]): Boolean =
-    (a, b) match {
-      case (Some(left), Some(right)) =>
-        val x = left.model
-        val y = right.model
-        (x.coto eq y.coto) && (x.originalCoto eq y.originalCoto) &&
-          x.alreadyPostedIn.size == y.alreadyPostedIn.size &&
-          x.alreadyPostedIn.lazyZip(y.alreadyPostedIn).forall(_ eq _)
-      case (None, None) => true
-      case _ => false
-    }
-
   def same(a: TimelineArticle, b: TimelineArticle): Boolean =
-    sameBody(a.body, b.body) && a == b && sameDialog(a.dialog, b.dialog) &&
+    sameBody(a.body, b.body) && a == b &&
       a.parents.lazyZip(b.parents).forall { (x, y) =>
         (x._1 eq y._1) && (x._2 eq y._2) && identical(x._3, y._3)
       } &&
@@ -89,7 +77,6 @@ private[subparts] object TimelineArticle {
       ctx.modeless.isOpen(ModelessEditCoto.DialogId),
       repo.canEditItos || nodes.canEditItosIn(c.nodeId),
       ctx.modeless.isOpen(ModelessSubcoto.DialogId), repost,
-      if (repost) Modal.Repost(c, repo) else None,
       nodes.canPromote(c), nodes.canDelete(c) && !c.isCotonoma,
       repo.itos.anyIto(c.id), Option.when(post.isRepost)(
         Repost(post, nodes.isSelf(post.postedById), nodes.get(post.postedById),

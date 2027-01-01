@@ -123,7 +123,7 @@ private[cotoami] final class TimelineView(
           send(ModelessSubcoto.Msg.Open(c.id, None, None)))),
       Option.when(row.repost)(
         tool("repost-coto", labels.Repost, Coto.RepostIconName)(
-          row.dialog.foreach(m => send(Modal.Msg.OpenModal(m))))),
+          send(Modal.Msg.OpenRepost(c.id)))),
       Option.when(row.promote)(
         tool("promote-to-cotonoma", labels.Promote, "drive_folder_upload")(
           send(Modal.Msg.OpenModal(Modal.Promote(c))))),

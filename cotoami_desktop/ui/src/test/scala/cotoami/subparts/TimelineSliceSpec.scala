@@ -135,6 +135,11 @@ class TimelineSliceSpec extends MountedContent {
             q(".repost-coto").click()
             assert(offered.size == previous + 1)
             offered.last match {
+              case Msg.ModalMsg(action: Modal.Msg.OpenRepost) if lane == "production" =>
+                val latest = m.copy(repo = r.copy(cotos = items, cotonomas = rooms))
+                val dialog = Modal.update(action, latest)(using latest)._1.modalStack.get[Modal.Repost].get.model
+                assert(dialog.originalCoto eq here)
+                assert(dialog.alreadyPostedIn.head eq room)
               case Msg.ModalMsg(Modal.Msg.OpenModal(Modal.Repost(dialog), _)) =>
                 assert(dialog.originalCoto eq here)
                 assert(dialog.alreadyPostedIn.head eq room)

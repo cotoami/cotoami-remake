@@ -185,6 +185,7 @@ object Modal {
   }
 
   object Msg {
+    case class OpenRepost(id: Id[Coto]) extends Msg
     case class OpenModal(modal: Modal, cmd: Cmd[AppMsg] = Cmd.none) extends Msg
     object OpenModal {
       def apply(pair: (Modal, Cmd[AppMsg])): OpenModal =
@@ -232,6 +233,14 @@ object Modal {
 
       case Msg.CloseModal(t) if t == classOf[SetOwnerPassword] && stack.get[SetOwnerPassword].exists(_.model.busy) =>
         Some((model, Cmd.none))
+
+      // Room records can be refreshed by any post. Resolve hidden destinations
+      // only when opening, against the repository current at delivery.
+      case Msg.OpenRepost(id) =>
+        val repo = model.repo
+        repo.cotos.get(id).filter(_ => repo.canRepost(id))
+          .flatMap(coto => Repost(coto, repo))
+          .map(modal => update(Msg.OpenModal(modal), model))
 
       case Msg.OpenModal(modal, cmd) =>
         Some((model.modify(_.modalStack).using(_.open(modal)), cmd))

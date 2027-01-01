@@ -36,6 +36,8 @@ private object MeasuredProgram {
           )) => RenderMetrics.publishedField("name")
       case Msg.Select(id) => RenderMetrics.clicked(token, "select", id.uuid)
       case Msg.Deselect(id) => RenderMetrics.clicked(token, "deselect", id.uuid)
+      case Msg.ModalMsg(Modal.Msg.OpenRepost(id)) =>
+        RenderMetrics.clicked(token, "open", id.uuid)
       case Msg.ModalMsg(Modal.Msg.OpenModal(Modal.Repost(form), _)) =>
         RenderMetrics.clicked(token, "open", form.coto.id.uuid)
       case Msg.ModalMsg(Modal.Msg.CloseModal(t)) if t == classOf[Modal.Repost] =>
@@ -50,6 +52,8 @@ private object MeasuredProgram {
   private def matches(msg: Msg, model: Model): Boolean = msg match {
     case Msg.Select(id)   => model.repo.cotos.isSelecting(id)
     case Msg.Deselect(id) => !model.repo.cotos.isSelecting(id)
+    case Msg.ModalMsg(Modal.Msg.OpenRepost(id)) =>
+      model.modalStack.get[Modal.Repost].exists(_.model.coto.id == id)
     case Msg.ModalMsg(Modal.Msg.OpenModal(Modal.Repost(form), _)) =>
       model.modalStack.get[Modal.Repost].exists(_.model.coto.id == form.coto.id)
     case Msg.ModalMsg(Modal.Msg.CloseModal(t)) if t == classOf[Modal.Repost] =>

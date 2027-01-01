@@ -106,4 +106,62 @@ class TimelineProductionSpec extends MountedContent {
       }
     }
   }
+
+  test("prepend with refreshed room: reuse 200 shells and resolve the current repost target") {
+    mounted { (_, host, _) =>
+      var shells, bodies = 0
+      val view = new TimelineView(_ => fail("unexpected work"), () => shells += 1, () => bodies += 1)
+      val posts = Vector.tabulate(201)(i => post(i).copy(postedInId = Some(Id("room"))))
+      val initial = model(posts)
+      val room = initial.repo.cotonomas.focused.get
+      var current = initial
+      var deliveries = 0
+      val send: Into[Msg] => Unit = msg => {
+        deliveries += 1
+        current = cotoami.Main.update(msg.into, current)._1
+      }
+      val root = Root(host)
+      def show(items: Seq[Coto]): Unit =
+        root.render(view.posts(items, Nil, false, SectionTimeline.Options(), day)(using current, send))
+      def replace(next: Cotonoma): Unit = {
+        val r = current.repo
+        current = current.copy(repo = r.copy(cotonomas = r.cotonomas.copy(map = Map(next.id -> next))))
+      }
+      try {
+        show(posts.tail)
+        val trigger = host.querySelector(".repost-coto").asInstanceOf[dom.HTMLElement]
+        replace(room.copy())
+        show(posts)
+        assert((shells, bodies) == (201, 201))
+        val renamed = room.copy(name = "latest")
+        replace(renamed)
+        show(posts)
+        assert((shells, bodies) == (201, 201))
+        trigger.click()
+        val dialog = current.modalStack.get[Modal.Repost].get.model
+        assert(deliveries == 1 && (dialog.coto eq posts(1)) && (dialog.alreadyPostedIn.head eq renamed))
+      } finally root.unmount()
+    }
+  }
+
+  test("queued repost rechecks deletion, root permission and same-ID edits at delivery") {
+    mounted { (_, _, _) =>
+      val original = post(1)
+      val action = Modal.Msg.OpenRepost(original.id)
+      val removed = model(Nil)
+      assert(Modal.update(action, removed)(using removed)._1 eq removed)
+      val latest = original.copy(content = Some("replacement"))
+      val ready = model(Seq(latest))
+      val opened = Modal.update(action, ready)(using ready)._1
+      assert(opened.modalStack.get[Modal.Repost].get.model.coto eq latest)
+      val r = ready.repo
+      val room = r.cotonomas.focused.get.copy(cotoId = original.id)
+      val node = Node(original.nodeId, new dom.Blob(js.Array("icon")), "self", Some(room.id), 1, date)
+      val restricted = ready.copy(repo = r.copy(
+        nodes = r.nodes.copy(map = Map(node.id -> node)),
+        cotonomas = r.cotonomas.copy(map = Map(room.id -> room))))
+      assert(!restricted.repo.canRepost(original.id))
+      assert(Modal.update(action, restricted)(using restricted)._1 eq restricted)
+    }
+  }
 }
