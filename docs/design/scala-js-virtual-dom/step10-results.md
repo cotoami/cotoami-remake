@@ -2891,3 +2891,19 @@ TimelineProbe / ReadOnlyDialogProbe / PaneHeaderProbe の名前なし。
 DIALOGS=1 + PATH=0 と既定で PaneHeaderSpec 各4件成功。既定 fullLinkJS 成功。
 実接続・Desktop 物理操作・IME・P8 未確認。Rust 変更なし。
 次は6d ModalPromote の CotonomaForm / CotoForm と操作。識別子110751から。
+
+### 6d — ModalPromote
+
+2c36f86d で NavigationChecks に日本語タイトル、名前・本文欄、名前検証待ちから
+有効化、プレビュー通知、確認文と変換通知、処理中の無効化を追加。現行 React 4件成功。
+8言語のタイトル・確認文・操作名を確認。モデルに ReactNode なし。
+0b9ab2ee で DIALOGS=1 の操作を VDomHost にし、SectionFlowInput と
+CotoForm.previewButtonView を共有。名前・本文は既存 EDITOR=1 候補を再利用。
+検証表示とフォーム外枠は6f、メディアの SplitPane は6g、タイトルと共通枠は6k。
+
+DIALOGS=1 + EDITOR=1 で sbt test fullLinkJS 315件成功、JS 23件成功。
+同条件の Vite target/promote-dist 成功（大きい chunk の警告あり）。JS に
+ShellProbe / EditorProbe / FooterProbe / TimelineProbe / ReadOnlyDialogProbe /
+PaneHeaderProbe の名前なし。両候補 + PATH=0 と既定で PaneHeaderSpec 各4件成功。
+既定 fullLinkJS 成功。実変換・プレビュー実表示・メディア・Desktop 物理操作・IME・P8
+未確認。Rust 変更なし。次は6d ParentSync。識別子110751から。
