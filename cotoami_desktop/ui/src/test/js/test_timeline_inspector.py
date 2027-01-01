@@ -2,6 +2,7 @@
 from pathlib import Path
 from runpy import run_path
 import unittest
+import json
 
 summarize = run_path(str(Path(__file__).with_name("timeline-inspector.py")))["summarize"]
 
@@ -29,6 +30,14 @@ class Inspector(unittest.TestCase):
         self.assertEqual(summarize(edits, no_snapshots=True, edits=True), result)
         with self.assertRaises(ValueError):
             summarize(edits, no_snapshots=True)
+        snapshots = [
+            dict(type="timeline-record-type-heap-allocations", timestamp=t,
+                 snapshotStringData=json.dumps(dict(version=3, type="Inspector",
+                     nodeClassNames=["FunctionCodeBlock", "Object"], nodes=nodes)))
+            for t, nodes in [(1, [1, 20, 0, 0]), (444, [1, 20, 0, 0, 2, 15, 0, 0, 3, 9, 1, 0])]]
+        heap = summarize(dict(edits, records=records+snapshots), edits=True)
+        self.assertEqual(heap["snapshots"][1][-1], 24)
+        self.assertEqual(heap["newCodeBlocks"], [None, dict(FunctionCodeBlock=15, UnlinkedFunctionCodeBlock=0)])
         run["instrumentTypes"].append("timeline-record-type-heap-allocations")
         with self.assertRaises(ValueError):
             summarize(run, no_snapshots=True)

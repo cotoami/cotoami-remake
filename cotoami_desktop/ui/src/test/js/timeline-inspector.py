@@ -15,6 +15,7 @@ def summarize(recording, *, no_snapshots=False, edits=False):
     if no_snapshots and "timeline-record-type-heap-allocations" in recording["instrumentTypes"]:
         raise ValueError("disable JavaScript Allocations for this comparison")
     events, samples, heaps = [], [], []
+    code_blocks = []
     previous = set()
     for row in recording["records"]:
         if row.get("eventType") == "garbage-collected":
@@ -39,6 +40,14 @@ def summarize(recording, *, no_snapshots=False, edits=False):
                 raise ValueError("duplicate heap node")
             added = sum(nodes[i+1] for i in range(0, len(nodes), 4)
                         if nodes[i] not in previous) if previous else None
+            if edits:
+                # Keep JSC code storage separate from application data.
+                names = heap["nodeClassNames"]
+                code_blocks.append({
+                    name: sum(nodes[i+1] for i in range(0, len(nodes), 4)
+                              if nodes[i] not in previous and names[nodes[i+2]] == name)
+                    for name in ("FunctionCodeBlock", "UnlinkedFunctionCodeBlock")
+                } if previous else None)
             heaps.append([row["timestamp"] - start, len(ids), sum(nodes[1::4]), added])
             previous = ids
     if no_snapshots:
@@ -62,6 +71,8 @@ def summarize(recording, *, no_snapshots=False, edits=False):
             [a, (b - a) * 1000, any(t < b and t + ms / 1000 > a for t, _, ms in events)]
             for a, b in zip(frames, frames[1:])
         ]
+    if code_blocks:
+        result["newCodeBlocks"] = code_blocks
     return result
 
 
