@@ -35,3 +35,11 @@ class Publications(unittest.TestCase):
         self.block["samples"].pop(0)
         with self.assertRaises(ValueError):
             validate(self.block, 2)
+
+    def test_timer_roundoff_only(self):
+        row = self.block["samples"][-1]
+        row["debounceMs"] += 1e-10
+        validate(self.block, 2)
+        row["debounceMs"] += 1
+        with self.assertRaises(ValueError):
+            validate(self.block, 2)

@@ -27,7 +27,8 @@ def validate(block, count):
             if (row["mounted"] != size or row["revision"] <= previous
                     or row["committedRevision"] != row["revision"]
                     or row["durationMs"] != row["commitMs"]
-                    or row["debounceMs"] != row["startMs"] - samples[i-1]["startMs"]):
+                    or not math.isclose(row["debounceMs"], row["startMs"] - samples[i-1]["startMs"],
+                                        rel_tol=0, abs_tol=1e-8)):
                 raise ValueError(f"Unmatched publication at {size} rows, sample {i + 1}")
             previous = row["revision"]
     return samples[20::21]
