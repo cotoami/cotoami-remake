@@ -29,6 +29,19 @@ class Breakdown(unittest.TestCase):
         snapshot = summarize(self.recording, self.native, True)["heaps"][0]
         self.assertEqual((snapshot["shallow"], snapshot["code"]), (90, 40))
 
+    def test_appended_snapshot_uses_only_the_last_segment(self):
+        self.recording["discontinuities"].append(dict(startTime=1, endTime=2))
+        self.recording["markers"].insert(0, dict(type="timestamp", details="Footprint 500", time=0))
+        self.recording["records"].insert(0, dict(type="timeline-record-type-memory", timestamp=0))
+        heap = dict(type="Inspector", version=3, nodeClassNames=["Object"], nodes=[1, 10, 0, 0])
+        self.recording["records"].append(dict(type="timeline-record-type-heap-allocations",
+                                              timestamp=3, snapshotStringData=json.dumps(heap)))
+        with self.assertRaises(ValueError):
+            summarize(self.recording, self.native)
+        result = summarize(self.recording, self.native, snapshots=True)
+        self.assertEqual(len(result["memory"]), 4)
+        self.assertEqual(result["markers"], 1)
+
     def test_reject_mismatched_clocks_and_missing_samples(self):
         with self.assertRaises(ValueError):
             summarize(self.recording, self.native[:4])

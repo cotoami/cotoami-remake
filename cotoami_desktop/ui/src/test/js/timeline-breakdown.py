@@ -18,11 +18,15 @@ def heap_summary(raw):
 
 
 def summarize(recording, native, snapshots=False):
-    if recording["discontinuities"]:
+    # Web Inspector can append the second recording to the first export.
+    # Use only the last contiguous segment, including its own clock marks.
+    gaps = recording["discontinuities"]
+    if gaps and not snapshots:
         raise ValueError("discontinuous recording")
+    start = gaps[-1]["endTime"] if gaps else recording.get("startTime", 0)
     offsets = [int(m["details"].split()[1]) - m["time"] * 1000
                for m in recording["markers"]
-               if m.get("type") == "timestamp" and m.get("details", "").startswith("Footprint ")]
+               if m["time"] >= start and m.get("type") == "timestamp" and m.get("details", "").startswith("Footprint ")]
     if not offsets or max(offsets) - min(offsets) > 10:
         raise ValueError("missing or inconsistent clock markers")
     offset = median(offsets)
@@ -40,6 +44,8 @@ def summarize(recording, native, snapshots=False):
 
     memory, heaps, gc = [], [], []
     for r in recording["records"]:
+        if r.get("timestamp", r.get("startTime", -1)) < start:
+            continue
         if r["type"] == "timeline-record-type-memory":
             categories = {c["type"]: c["size"] for c in r["categories"]}
             if set(categories) != {"javascript", "jit", "images", "layers", "page", "other"}:
