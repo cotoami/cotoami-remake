@@ -2971,3 +2971,15 @@ DIALOGS=1 + EDITOR=1 と既定復元で sbt test 各318件、同フラグ + PATH
 で PaneHeaderSpec / ReactSpec / IconUrlSpec 22件、JS 23件成功。
 Desktop A1/A2、C1/C2（実画像の切り抜き・保存・再表示）、P8 未確認。
 リリース再生成・Rust 変更なし。次は6e FieldImageMaxSize。識別子110751から。
+
+### 6e — FieldImageMaxSize
+
+fffa37f9 で self の画像サイズ上限欄を DIALOGS=1 で VDomHost に接続。
+既定は React。両経路で保存中の編集と重複送信を抑止し、保存失敗時に
+入力を残して再試行可能にした。空欄は上限解除、整数の判定は従来どおり。
+
+OwnerPasswordSpec で self 以外の非表示、編集・取消・保存通知、不正入力、
+処理中表示、失敗時の復帰、成功時の設定反映を確認。DIALOGS=1 と既定復元で
+sbt test 各319件、DIALOGS=1 + PATH=0 で同 Spec 15件、JS 23件成功。
+保存結果は合成。Desktop 実保存・共通エラー表示・物理操作・P8 は未確認。
+リリース再生成・Rust 変更なし。次は6e SectionAsChild。識別子110751から。
