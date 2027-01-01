@@ -187,6 +187,16 @@ change. Limit P6 burst statistics to the first 100 input events. Keep P7
 burst and replacement populations distinguishable. The input source is
 synthetic. No physical typing or IME latency can be inferred.
 
+For the P7 budget, set `VITE_P7_BURSTS=1` when building the isolated
+automatic replay below. This runs only pagination and draft blocks at
+20 and 200 rows, with 10 warm-up and 100 measured full bursts each.
+Use three fresh launches per build. After each launch run
+`python3 p7-bursts.py LOG_DIRECTORY NEW_OUTPUT_DIRECTORY` from this
+directory with the dedicated render-metrics log for that launch.
+It checks event order, debounce origin and revision identity and saves
+compressed traces and a P7 report. Keep these runs separate from the
+mixed replay. The ordinary report expects the mixed event counts.
+
 Run `node --test src/test/js/render-metrics.test.js` in the UI directory
 to check the collector independently of the Scala tests.
 

@@ -19,7 +19,7 @@ if (import.meta.env.VITE_RENDER_METRICS === "1") {
       clearInterval(timer)
       if (await getIdentifier() !== "app.cotoami.webviewreplay") return
       link.click()
-      setTimeout(() => replay(false, 1), 2500)
+      setTimeout(() => replay(false, 1, import.meta.env.VITE_P7_BURSTS === "1"), 2500)
     }, 250)
   }
   if (import.meta.env.VITE_WRITE_FIXTURES) {

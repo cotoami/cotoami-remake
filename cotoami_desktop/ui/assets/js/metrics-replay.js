@@ -39,7 +39,7 @@ export function installReplay(win, metrics, save) {
     check(["ok", "batched"].includes(metrics.last.status), action + ": " + metrics.last.status)
   }
 
-  async function run(short, sets = 3) {
+  async function run(short, sets = 3, burstsOnly = false) {
     if (running || metrics.recording) return
     running = true
     cancelled = false
@@ -57,7 +57,7 @@ export function installReplay(win, metrics, save) {
         !find("dialog[open], .timeline article.selected"), "Open clean Timeline 1000 first")
       field = find(".flow-input textarea")
       check(field && !field.value, "Expected an empty inline draft")
-      for (size of short ? [20] : [20, 200, 1000]) {
+      for (size of short ? [20] : burstsOnly ? [20, 200] : [20, 200, 1000]) {
         phase = "load"
         metrics.start()
         await wait(5200)
@@ -72,19 +72,21 @@ export function installReplay(win, metrics, save) {
         for (set = 1; set <= (short ? 1 : sets); set++) {
           for (phase of ["warmup", "measure"]) {
             const trials = phase === "warmup" ? (short ? 1 : 10) : count
-            metrics.start()
-            await wait(5200)
-            for (let i = 0; i < trials; ++i) {
-              for (const n of [0, 1]) {
-                await perform("select", () => button(n, "select-check-box").click())
-                await perform("deselect", () => button(n, "select-check-box").click())
+            if (!burstsOnly) {
+              metrics.start()
+              await wait(5200)
+              for (let i = 0; i < trials; ++i) {
+                for (const n of [0, 1]) {
+                  await perform("select", () => button(n, "select-check-box").click())
+                  await perform("deselect", () => button(n, "select-check-box").click())
+                }
+                await perform("open", () => button(3, "repost-coto").click())
+                await perform("close", () => find("dialog.repost button.close").click())
+                await perform("noop", () => metrics.dispatchNoop())
               }
-              await perform("open", () => button(3, "repost-coto").click())
-              await perform("close", () => find("dialog.repost button.close").click())
-              await perform("noop", () => metrics.dispatchNoop())
+              await output()
             }
-            await output()
-            phase += "-typing"
+            phase += burstsOnly ? "-bursts" : "-typing"
             field = find(".flow-input textarea")
             check(field && !field.value, "Draft changed")
             field.focus()
@@ -93,7 +95,7 @@ export function installReplay(win, metrics, save) {
             for (let i = 0; i < trials; ++i) {
               const value = i % 2 ? "ABCDEFGHIJKLMNOPQRST" : "abcdefghijklmnopqrst"
               // Five complete bursts give 100 edits. Other trials isolate publication.
-              if (i < (short ? 1 : 5)) {
+              if (burstsOnly || i < (short ? 1 : 5)) {
                 for (let j = 1; j < value.length; ++j) {
                   input(field, value.slice(0, j))
                   await wait(100)
@@ -114,7 +116,6 @@ export function installReplay(win, metrics, save) {
             await wait(650)
             field.blur()
             await wait(500)
-            phase = phase.replace("-typing", "")
           }
         }
       }
