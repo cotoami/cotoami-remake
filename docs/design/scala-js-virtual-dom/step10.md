@@ -124,7 +124,7 @@ migration boundaries and default switches. Record both DSL batches in
 `step10-results.md`.
 
 1. Compare `marubinotto/react/html.scala` with `marubinotto.vdom.html` in
-   `marubinotto/vdom/VNode.scala` under `src/main/scala/`. Inventory tags,
+   `marubinotto/vdom/html.scala` under `src/main/scala/`. Inventory tags,
    modifiers, events and child forms used by the application. Document
    deliberate differences and missing renderer support before 10G removes
    the reference. Preserve the familiar `tag(modifiers)(children)` and

@@ -2108,3 +2108,129 @@ PaneSearch は ScrollArea の FetchMore、結果の差し替え、親・詳細�
 ModelessCoto への配送を持つため、移行時はこの境界で別に確認する。
 COTOAMI_VDOM_TIMELINE=1 で候補、未設定で React 一覧、
 COTOAMI_VDOM_PATH=0 で全 React。Search の見出しと検索入力は変更なし。
+
+## DSL-1
+
+基準は `69305f8f`、適用後は `56aba9d4`。Step 10 の既定設定と所有境界は維持。
+対象は Desktop UI の main Scala 全体。React の
+[html.scala](../../../cotoami_desktop/ui/src/main/scala/marubinotto/react/html.scala)
+と VNode、Root、Controller を照合し、VDOM の公開名を保ったまま
+[html.scala](../../../cotoami_desktop/ui/src/main/scala/marubinotto/vdom/html.scala)
+に DSL を分離した。以下の出現数は静的な記述箇所で、実行回数とは異なる。
+
+### 差分と採用範囲
+
+| 項目 | 調査と判断 |
+| --- | --- |
+| HTML | React の名前付きタグ55種のうち、VDOM は既存9種と追加27種。input は引き続き子なし。cotoami 配下で ul と li は直接生成が各11か所。リスト、リンク、見出し、記事、details / summary、form、dialog、progress、画像、コードなどを共有。静的呼び出しの見当たらない abbr、aside、b、canvas、em、fieldset、figcaption、figure、h3–6、hr、table とその行・セル等は保留。Markdown の動的要素とは区別。 |
+| 属性 | className は class、htmlFor は for。id、title、href、src、alt、name、type、role、placeholder、accept、リンク先、リスト開始値などを共有。tabIndex は整数、min / max は文字列または数値。disabled、readOnly、hidden、open、autoFocus は真なら存在、偽なら削除。draggable と spellCheck は false も文字列で残す。aria-busy、aria-label、data-tooltip、data-placement などは共有し、個別の aria-* / data-* は attr でも指定できる。 |
+| ライブ値 | 既存の value と checked は Root が再描画時に DOM を照合。select は子の後。progress の valueAttr は文字列属性。React の defaultValue は AppHeader と SectionTimeline の検索入力で使用。初回だけの初期化・再マウント・編集保持をコントローラーまたはレンダラーで検証してから移行。autofocus 属性だけで React のマウント時 focus を保証しない。 |
+| スタイル | CSS クラスは既存の文字列。React の JS オブジェクトは使わず、style("text-align") のように CSS 名と単位を明示し、Root が個別に更新・削除。textAlign、transform、zIndex、left、top を共有。 |
+| イベント | React の SyntheticEvent とタグ別 currentTarget、引数なし形式に対し、VDOM はネイティブイベントを1引数で受ける。MouseEvent、PointerEvent、WheelEvent、KeyboardEvent、FocusEvent、CompositionEvent、DragEvent と汎用 Event を名前に対応付け、既存のイベント表へ同じ関数を格納。InputFile 固有だった drag/drop も利用可能。dblclick、input と change の区別、focus / blur の非バブリングを維持。未使用の pointer 境界イベント等は追加せず。IME、ポインター捕捉、フォーカス復元は 10E 等で実機検証。 |
+| 修飾子 | React の Option 変換、属性と子の混在、withKey に対し、VDOM は別々の引数列。既存どおり左から順に適用し key は照合専用。field.optional(None) と when(false)(mod) は何もせず、以前の修飾子を消さない。新しい描画で省略した属性は差分で削除。 |
+| 子とグループ | 既存の VNode、String、Int、Double、Option[VNode]、Seq[VNode]（Vector を含む）で対応。None は位置を保つ Empty、空の列は0個。Option.when、map と group(Some(key)) で条件分岐・複数ノードの移動を表現。文字は Text ノードで扱い、React の未使用の dangerouslySetInnerHTML や汎用暗黙変換は導入しない。 |
+| 所有と名前空間 | ref / cleanup は Controller の bind、Part、dispose、React 境界は VDomHost。SVG 画像の URL 表示とインライン SVG は別。Root は createElement のみであり、createElementNS、名前空間を含む照合、foreignObject の HTML 復帰と属性のテストが必要。共通 SVG タグは公開しない。 |
+
+### 適用箇所
+
+最初に NavNodes の `v.Tag("ul")(v.className := "nodes")` を
+`v.ul(v.className := "nodes")` に変更し、行の key とイベントを保持。
+NAVIGATION 有効で PaneHeaderSpec、RootSpec、HtmlSpec の14件成功。
+初回コンパイルで header と衝突した TimelineMotionProbe の引数を
+headerHeight に改名した。計測用ソース生成も html.scala に追従させた。
+
+- ナビゲーションとパネルは NavNodes、NavCotonomas、PaneFlow、PanelNodes、
+  PartsNode、SectionNodeTools、SectionPins、SectionTraversals。
+- ダイアログは ModalClients、ModalConfirm、ModalEditIto、ModalIncorporate、
+  ModalNewPassword、ModalParentSync、ModalRepost、ModalSelection、
+  ModalSwitchNode、ModalWelcome、ModelessNodeProfile、SectionAsClient、SectionAsServer。
+- 記事とメディアは TimelineView、VMarkdown、VImageViewer。
+- ViewMessages、PaneSearch と AppFooter の既存 DSL は維持。単一のパスには
+  VNode.Text が必要で、要素や group のアンカーを追加しない。PaneStock と
+  ViewConnectionStatus に直接変換する VDOM 記述はなく、子のビューで適用。
+
+静的な Tag("…") はビューから解消。VMarkdown は解析したタグ名と可変の
+修飾子列を使うため Tag(tag) を維持。data-footnotes、data-tauri-drag-region、
+data-flip-id は用途固有で、毎行使う flipId はビューで1回だけ作る。
+TimelineView.Tool の Fields と Element は共有アイコンの Vector、通常・無効時の
+フィールドを直接再利用するために残す。翻訳ラベルとクリック処理は毎回更新。
+記事本体と外枠の Memo、入力解決、Root.close、モデル、配送、購読に変更なし。
+
+### WKWebView 比較
+
+macOS 26.7.1 arm64、WebKit 21624.5.1.11.3。各版で
+`sh src/test/js/timeline-webkit.sh` を実行。8訪問後のリスナー、監視対象、
+URL、弱参照の残存は両版とも0。
+[変更前](step10-results/56aba9d4/DSL-1/webkit/before.json) と
+[変更後](step10-results/56aba9d4/DSL-1/webkit/after.json) の runs は別の短時間測定。
+
+fullLinkJS 結果のコピーで html$Tag、html$Field、VNode$Fields、VNode$Element
+の各コンストラクター入口だけにカウンターを入れ、同じ esbuild と BrowserProbe
+で前・後・後・前の順に実行。各回200行×8訪問。各訪問20回の changeRows 直前から
+既存の until が対応する revision を DOM で確認するまでを performance.now で測定。
+8訪問後に集計し、短時間測定から GC 用負荷は除外。生成数は初期化を含む1実行分、
+両反復で一致。時刻は各版320件、ウォームアップ除外なし。別ビルドの実行と
+一部重なったため最大値の差は参考値。
+
+|版|Tag|Field|Fields|Element|中央値 / p95 / 最大 ms|
+|---|---:|---:|---:|---:|---:|
+|前|12,117|42,573|277,456|74,488|17 / 18 / 31|
+|後|4,969|92|277,456|74,488|17 / 18 / 38|
+
+共有により記述子の生成が減り、DOM 観測までの中央値と p95 に悪化なし。
+総割当バイト、インライン化された割当、GC 停止時間、実画面への反映は
+この比較から判断できない。10D の既存の未測定項目を引き継ぐ。
+
+### 回帰検証
+
+Desktop UI から各設定で新しい sbt プロセスを起動。候補は
+COTOAMI_VDOM_ に続く NAVIGATION、DIALOGS、FOOTER、MESSAGES、FLOW_HEADER、
+SEARCH_HEADER、SELECTION、NEW_PASSWORD、STATUS、TIMELINE の10個をすべて1にした。
+強制 React はそのまま COTOAMI_VDOM_PATH=0 を追加。
+
+|検証|結果|
+|---|---|
+|sbt test|通常、全候補、強制 React で各301件・50スイート成功。新規 HtmlSpec は低レベル記述との等価性、修飾子順、遅延評価、キー付きリスト、エスケープ、属性・入力値、KeyboardEvent の更新と解除、再マウントを検証。スタイルの差分、checked、グループ、最終破棄は既存テストも使用。|
+|node --test src/test/js/*.test.js、python3 -B -m unittest discover -s src/test/js|22件、11件成功。|
+|node_modules/.bin/vite build|通常、全候補、強制 React 成功。Sass の非推奨とチャンクサイズの警告あり。3構成の配布 JS に fixtureRun、render-metrics、timelineTrace、timelineOwnership、今回の生成カウンターなし。posts motion-list は全候補のみ。|
+|sh src/test/js/footer-probe.sh|全候補と強制 React で引数なしと panes が成功。全候補で dialog、selection 成功。選択、フォーカス、画面サイズ変更、操作配送、破棄を確認。|
+|その他の WKWebView|interactions.sh、widget-probe.sh の direct と bridge、timeline-motion.sh 成功。共有アダプター、レンダラーは変更なし。|
+
+### Desktop リリース
+
+各設定で新しい ID を用いて `sh src/test/js/readiness-release.sh "$id" prepare`
+でオフラインの合成 DB を複製し、`COTOAMI_CHECK_TIMELINE=1 COTOAMI_CHECK_NO_OPEN=1 sh src/test/js/readiness-release.sh "$id" check`
+で専用識別子の署名済み Tauri リリースを作成。各アプリを順番に前面で実行し、
+エクスポート後に終了。通常 DB と配布用アプリは使用していない。公証は未実施。
+
+[候補 115001](step10-results/56aba9d4/DSL-1/desktop/check-115001.json)、
+[強制 React 115002](step10-results/56aba9d4/DSL-1/desktop/check-115002.json)
+とも11項目成功。別の部屋で0、復帰時350 px、アンカー位置保持、トラック比0.5、
+選択の割り込み、メニュー、再投稿、Markdown、通常250 ms・動きの軽減時0本を確認。
+
+選択・解除から DOM 状態を確認した次のフレームまでの中央値 / p95 / 最大値（ms）。
+列ごとに最初の10往復を除外した200操作。各条件1回の回帰確認であり、
+publication から一致する commit までの P5 やディスプレイ計測とは分ける。
+
+|設定|20行の先頭|20行の2行目|200行の先頭|200行の2行目|
+|---|---:|---:|---:|---:|
+|候補|34 / 34 / 35|33 / 34 / 39|33 / 34 / 48|33 / 34 / 35|
+|強制 React|33 / 34 / 35|33 / 34 / 39|33 / 34 / 35|33.5 / 34 / 44|
+
+### 判定と次の作業
+
+計測用コピーでも `sh src/test/js/renderer-count.sh stable target/dsl-renderer-count`
+が成功。stable-fields 生成版で HtmlSpec と RootSpec の10件も成功した。
+配布用の Root は変更していない。
+
+**DSL-1 完了。** 10A のみ既定。10B の下書き同期、10C・10D の既定化、
+Search への展開は引き続き保留。全 React に戻す場合は
+COTOAMI_VDOM_PATH=0 で再ビルド。ソース単位の切り戻しは 56aba9d4、
+5fd799a6、648ddaa5、d91108e2 の対象面を個別に戻せる。共通定義を戻す場合は
+全利用箇所と計測スクリプト e882788c を戻してから 5379fc89 を戻す。
+
+次は独立して進められる 10E の BrowserShell の既存動作を記録する。
+ネイティブ子ウィンドウの境界、フォーカス、再表示、破棄後のコールバックを
+比較できるようにする。エディタの実機 IME と P6・P7、一覧展開前の
+10D(5) の P7 は個別に扱う。10G 後の DSL-2 で import と接頭辞を整理し、
+実際の名前衝突と低レベル構築の再監査、両エントリの依存確認、10G との比較を行う。
