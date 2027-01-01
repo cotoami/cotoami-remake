@@ -8,6 +8,12 @@
     }
   }
 
+  // Keep the new post visible while older siblings translate down over it.
+  // The existing positioned toolbar on the next post still stacks above it.
+  .motion-list > .post:first-child > article.coto {
+    z-index: 1;
+  }
+
   .flow-entry {
     border-bottom: 1px solid var(--pane-border-color);
 

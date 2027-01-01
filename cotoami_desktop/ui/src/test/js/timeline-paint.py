@@ -7,7 +7,9 @@ from pathlib import Path
 import struct
 import sys
 
-_, batch, export = sys.argv
+_, batch, export, *options = sys.argv
+if options not in ([], ["--check-front"]):
+    raise ValueError("expected ID session.json [--check-front]")
 root = Path("target") / ("display-" + batch)
 width, height, count, calibrated, drift = map(float, (root / "meta").read_text().split())
 data = json.loads(Path(export).read_text())
@@ -37,6 +39,10 @@ def measure(run):
     before, target = tiles(first - 1), tiles(last)
     # Dotted selection border and dialog center for the fixed desktop fixture.
     action = run["action"]
+    if action == "prepend" and options:
+        samples = run.get("motion", [])
+        if not samples or not all(row[2] for row in samples):
+            raise ValueError("persisted post obscured during prepend")
     x, y, w, h = run["rect"]
     if action in ("select", "clear"):
         x, y, w, h = 304, 192, 496, 16

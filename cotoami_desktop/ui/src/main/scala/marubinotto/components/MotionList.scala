@@ -37,7 +37,7 @@ private class MotionHost(initial: MotionProps) extends MotionComponent(initial) 
     .filter(_ => list.ownerDocument.contains(list))
 
   def render(): js.Any = ReactNode.toJs(
-    React.createElement("div", js.Dynamic.literal(className = "posts", ref = ref))
+    React.createElement("div", js.Dynamic.literal(className = "posts motion-list", ref = ref))
   )
 
   def componentDidMount(): Unit = {
