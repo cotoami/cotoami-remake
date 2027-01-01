@@ -2809,3 +2809,21 @@ FooterProbe / TimelineProbe の名前なし。DIALOGS=1 + PATH=0 と既定で
 
 実フォルダー選択、DB 作成・認証・更新、Desktop 物理操作、IME、P8 は未確認。
 Rust 変更なし。次は ModalIncorporate の既存ボタン候補以外。隔離用識別子は110751から。
+
+### 6c — ModalIncorporate
+
+6f248146 で現行 React の OwnerPasswordSpec / InputPasswordSpec 計14件成功。
+jsdom で初期状態、URL エラー、接続中の入力ロックと二重送信抑止、
+模擬認証失敗後の入力保持、URL の trim とパスワードの空白を保った再試行、
+模擬成功後の読み取り権限表示、プロフィール通知、取消後の URL を確認。
+
+812315d2 で COTOAMI_VDOM_DIALOGS=1 の接続フォーム、ノード表示と権限を移行。
+PanelNodes.profile と既存の登録・取消ボタン候補を再利用。説明は6h の
+PartsCoto、タイトルとエラーは6k の Modal 外枠に残る。実接続・認証・登録、
+Desktop 物理操作と P8 は未確認。Rust 変更なし。次は ModalNewClient。
+隔離用識別子は110751から。
+
+候補 sbt test fullLinkJS 314件、node --test src/test/js/*.test.js 23件成功。
+候補 Vite target/inc-dist 成功（大きい chunk 等の警告あり）。JS に ShellProbe /
+EditorProbe / FooterProbe / TimelineProbe の名前なし。DIALOGS=1 + PATH=0 と
+既定で対象各14件成功。既定 fullLinkJS 成功、FooterBuild の true は10Aのみ。
