@@ -11,7 +11,12 @@
 extern pid_t responsibility_get_pid_responsible_for_pid(pid_t) __attribute__((weak_import));
 
 int main(int argc, char **argv) {
-    if (argc != 3 || !responsibility_get_pid_responsible_for_pid) return 1;
+    if ((argc != 3 && argc != 4) || !responsibility_get_pid_responsible_for_pid) return 1;
+    int limit = 1800;
+    if (argc == 4) {
+        if (strcmp(argv[3], "--soak")) return 1;
+        limit = 9000; // 15 minutes at 10 Hz, including idle and pressure controls.
+    }
     pid_t host = atoi(argv[1]), pid = atoi(argv[2]);
     char path[PROC_PIDPATHINFO_MAXSIZE];
     if (host <= 0 || pid <= 0 ||
@@ -21,7 +26,7 @@ int main(int argc, char **argv) {
         !strrchr(path, '/') || strcmp(strrchr(path, '/'), "/com.apple.WebKit.WebContent"))
         return 2;
     puts("timeMs,footprint,lifetimePeak");
-    for (int i = 0; i < 1800; i++) {
+    for (int i = 0; i < limit; i++) {
         struct rusage_info_v4 usage;
         struct timeval time;
         if (responsibility_get_pid_responsible_for_pid(pid) != host ||

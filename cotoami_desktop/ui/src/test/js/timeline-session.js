@@ -1,6 +1,6 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
-export async function exercise({folder, articles, find, wait, until, input, require}, profile, repeat = false, census = false, retain = false) {
+export async function exercise({folder, articles, find, wait, until, input, require}, profile, repeat = false, census = false, retain = false, soak = false) {
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
   const first = () => find(articles)
@@ -92,7 +92,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     input(field, text)
     await wait(profile ? 350 : 800)
     // The save control may still be disabled after the debounce under load.
-    if (retain) await until(() => find(".modeless-edit-coto button.save:enabled"), "save enabled")
+    if (retain || soak) await until(() => find(".modeless-edit-coto button.save:enabled"), "save enabled")
     await measure("edit", find(".modeless-edit-coto button.save"),
       () => !find(selector) && post.textContent.includes(text),
       () => post.querySelector(".text-content p"))
@@ -115,7 +115,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     const post = first()
     const box = () => post.querySelector(".select-check-box")
     const source = rows().find(row => row.textContent.includes("Post 0997"))
-    for (let i = 0; i < (profile ? 12 : 10); i++) {
+    for (let i = 0; i < (soak ? 2 : profile ? 12 : 10); i++) {
       for (const selected of [true,false])
         await measure(selected ? "select" : "clear", box(),
           () => post.classList.contains("selected") === selected, box)
@@ -170,16 +170,24 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       await wait(5000)
     }
     // Re-enter the room to reset pagination after each saved prepend.
-    const sizes = repeat ? Array(20).fill([20, 200]).flat() :
+    const sizes = repeat || soak ? Array(20).fill([20, 200]).flat() :
       profile ? [20, 200, 200, 200] : [20, 200]
     for (const [index,n] of sizes.entries()) {
       size = n
       if (index) await back()
       await load()
       if (!repeat || index < 2) await interactions()
-      for (let i=0; i<(profile && size===200 ? 20 : 1); i++) await edit(20*index + i)
+      for (let i=0; i<(soak ? 3 : profile && size===200 ? 20 : 1); i++) await edit(20*index + i)
       if (!profile) await prepend(index)
       await leave()
+      if (soak) {
+        // Compare equal post-exit phases, before inducing any allocation pressure.
+        const left = Date.now()
+        await wait(1000)
+        const live = living()
+        const dom = Object.fromEntries(["viewport", "list", "article", "button"].map(k => [k, live[k]]))
+        ;(result.exits ??= []).push({size, left, time: Date.now(), dom, counts: record()})
+      }
       if (profile) (result.visits ??= []).push(sample())
     }
     if (profile) {
@@ -205,12 +213,15 @@ export async function exercise({folder, articles, find, wait, until, input, requ
           start.textContent = "Sampling"
           console.timeStamp?.("Timeline detached")
         }
-        await wait(retain ? 12500 : 5000)
+        await wait(soak ? 15000 : retain ? 12500 : 5000)
         result.indices.idle = living()
-        size = 20
-        await back()
-        await leave()
-        result.indices.revisited = living()
+        if (soak) result.idleEnd = Date.now()
+        else {
+          size = 20
+          await back()
+          await leave()
+          result.indices.revisited = living()
+        }
       }
       // Separate from the timing and allocation observation windows.
       for (let i=0; i<180; i++) {
@@ -219,14 +230,19 @@ export async function exercise({folder, articles, find, wait, until, input, requ
         require(batch.length === 90000, "allocation")
       }
       result.pressure = sample()
+      if (soak) {
+        await wait(15000)
+        result.settled = Date.now()
+        result.indices.settled = living()
+      }
       if (retain) {
         console.timeStamp?.("Timeline pressure")
         await wait(12500)
         document.getElementById("timeline-sampling").textContent = "Retention complete"
         delete globalThis.timelinePositive
       }
-      if (census) result.indices.pressure = living()
-      else result.total = record()
+      if (census && !soak) result.indices.pressure = living()
+      if (!census) result.total = record()
       if (!census) require(count > 0 && allocations.Article > 0 && allocations.Model > 0, "missing instrumentation")
     }
   } finally {
