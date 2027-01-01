@@ -47,7 +47,7 @@ class ReadOnlyDialogSpec extends ReactMount {
         principal.click()
         first.click()
         assert(calls == Vector(2 -> profile.into, 2 -> close.into))
-        val covered = stack.open(Modal.Confirm(html.span()("fixture"), close))
+        val covered = stack.open(Modal.Confirm("fixture", close))
         show(covered, 3)
         assert(field == null && element("dialog.confirm") != null)
         first.click()

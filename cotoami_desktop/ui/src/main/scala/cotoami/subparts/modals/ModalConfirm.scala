@@ -6,9 +6,8 @@ import marubinotto.react.html._
 
 import marubinotto.fui.{Browser, Cmd}
 import cotoami.{Context, Into, Msg => AppMsg}
-import cotoami.subparts.Modal
-
-import cotoami.subparts.PanelBuild
+import cotoami.i18n.DeleteOthersPrompt
+import cotoami.subparts.{Modal, PanelBuild, PanelNodes}
 import marubinotto.vdom.html as v
 
 object ModalConfirm {
@@ -17,8 +16,10 @@ object ModalConfirm {
   // Model
   /////////////////////////////////////////////////////////////////////////////
 
+  type Message = String | DeleteOthersPrompt
+
   case class Model(
-      message: ReactNode,
+      message: Message,
       msgOnConfirm: AppMsg
   )
 
@@ -64,7 +65,7 @@ object ModalConfirm {
         context.i18n.text.ModalConfirm_title
       )
     )(
-      section(className := "confirmation-message")(model.message),
+      messageSection(model.message),
       if (PanelBuild.dialogs)
         marubinotto.react.VDomHost("buttons", v.group()(
           v.button(
@@ -90,4 +91,22 @@ object ModalConfirm {
       )
     )
   }
+
+  private def messageSection(message: Message)(using dispatch: Into[AppMsg] => Unit): ReactNode =
+    if (PanelBuild.dialogs)
+      PanelNodes.sectionHost(("confirmation-message", message match {
+        case text: String => v.group()(text)
+        case DeleteOthersPrompt(author, before, after) =>
+          v.span(v.className := "delete-others-coto")(
+            before, author.map(PanelNodes.profile), after
+          )
+      }))
+    else
+      section(className := "confirmation-message")(message match {
+        case text: String => text
+        case DeleteOthersPrompt(author, before, after) =>
+          span(className := "delete-others-coto")(
+            before, author.map(cotoami.subparts.PartsNode.spanNode), after
+          )
+      })
 }

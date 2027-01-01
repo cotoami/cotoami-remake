@@ -123,7 +123,7 @@ object ToolbarCoto {
                     context.i18n.text.ConfirmDeleteCoto
                   else
                     context.i18n.text.ConfirmDeleteOthersCoto(
-                      repo.nodes.get(coto.postedById).map(PartsNode.spanNode)
+                      repo.nodes.get(coto.postedById)
                     ),
                   Root.Msg.DeleteCoto(coto.id)
                 )

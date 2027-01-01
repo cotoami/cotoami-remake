@@ -61,7 +61,7 @@ object Modal {
 
   case class Confirm(model: ModalConfirm.Model) extends Modal
   object Confirm {
-    def apply(message: ReactNode, msgOnConfirm: Into[AppMsg]): Confirm =
+    def apply(message: ModalConfirm.Message, msgOnConfirm: Into[AppMsg]): Confirm =
       Confirm(ModalConfirm.Model(message, msgOnConfirm.into))
   }
 

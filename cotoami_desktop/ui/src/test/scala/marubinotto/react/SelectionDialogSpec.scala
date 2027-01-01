@@ -69,7 +69,7 @@ class SelectionDialogSpec extends ReactMount {
         x.click()
         assert(calls.size == 4 && calls.last == (3 -> close.into))
         x.focus()
-        show(opened.copy(modalStack = stack.open(Modal.Confirm(html.span()("test"), close))), 4)
+        show(opened.copy(modalStack = stack.open(Modal.Confirm("test", close))), 4)
         assert((el("dialog.confirm header button.close") eq x) && (dom.document.activeElement eq x))
         x.click()
         second.click()

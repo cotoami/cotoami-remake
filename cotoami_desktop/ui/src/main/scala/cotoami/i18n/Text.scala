@@ -3,6 +3,12 @@ package cotoami.i18n
 import marubinotto.components.{FixedAspectCrop, ImageViewer}
 import marubinotto.react.ReactNode
 
+final case class DeleteOthersPrompt(
+    author: Option[cotoami.models.Node],
+    before: String = "",
+    after: String = ""
+)
+
 trait Text {
   val Coto: String
   val Cotonoma: String
@@ -94,7 +100,7 @@ trait Text {
   val ChildPrivileges_readOnly: String
 
   val ConfirmDeleteCoto: String
-  def ConfirmDeleteOthersCoto(someoneElse: ReactNode): ReactNode
+  def ConfirmDeleteOthersCoto(author: Option[cotoami.models.Node]): DeleteOthersPrompt
   val ConfirmDeleteCotonoma: String
 
   val NavNodes_allNodes: String

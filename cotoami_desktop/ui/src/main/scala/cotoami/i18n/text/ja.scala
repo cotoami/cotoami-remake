@@ -1,10 +1,10 @@
 package cotoami.i18n.text
 
 import marubinotto.components.{FixedAspectCrop, ImageViewer}
-import marubinotto.react.{Fragment, ReactNode}
+import marubinotto.react.Fragment
 import marubinotto.react.html._
 
-import cotoami.i18n.Text
+import cotoami.i18n.{DeleteOthersPrompt, Text}
 
 object ja extends Text {
   val Coto = "コト"
@@ -104,11 +104,8 @@ object ja extends Text {
   val ChildPrivileges_readOnly = "閲覧のみ"
 
   val ConfirmDeleteCoto = "このコトを削除してもよろしいですか？"
-  def ConfirmDeleteOthersCoto(someoneElse: ReactNode): ReactNode =
-    span(className := "delete-others-coto")(
-      someoneElse,
-      " さんの投稿をオーナーとして削除してもよろしいですか？"
-    )
+  def ConfirmDeleteOthersCoto(author: Option[cotoami.models.Node]): DeleteOthersPrompt =
+    DeleteOthersPrompt(author, after = " さんの投稿をオーナーとして削除してもよろしいですか？")
   val ConfirmDeleteCotonoma = "このコトノマを削除してもよろしいですか？"
 
   val NavNodes_allNodes = "すべてのノード"

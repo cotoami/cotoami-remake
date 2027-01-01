@@ -284,7 +284,7 @@ private[cotoami] final class TimelineView(
         deleteTool(labels.Delete)(
           send(Modal.Msg.OpenModal(Modal.Confirm(
             if (row.self) labels.ConfirmDeleteCoto
-            else labels.ConfirmDeleteOthersCoto(row.author.map(n => PartsNode.spanNode(n)(using send))),
+            else labels.ConfirmDeleteOthersCoto(row.author),
             cotoami.repository.Root.Msg.DeleteCoto(c.id)))))),
       Option.when(row.traverse)(
         traverseTool(labels.Traverse)(

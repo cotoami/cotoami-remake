@@ -26,7 +26,7 @@ object ReadOnlyDialogProbe {
     val password = Modal.NewPassword("確認", "テスト", None, "fixture-123")
     val stack = Modal.Stack().open(password)
     val close = Modal.Msg.CloseModal(classOf[Modal.NewPassword])
-    val covered = stack.open(Modal.Confirm(html.span()("fixture"), close))
+    val covered = stack.open(Modal.Confirm("fixture", close))
     var calls = 0
     var cancels = 0
     def draw(current: Modal.Stack = stack): Unit = {

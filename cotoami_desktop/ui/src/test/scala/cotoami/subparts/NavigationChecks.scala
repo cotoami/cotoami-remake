@@ -72,7 +72,7 @@ object NavigationChecks {
     given (Into[Msg] => Unit) = send(4)
     def confirm(lang: String, author: Option[Node]): Unit = {
       val text = I18n.fromBcp47(lang).text
-      val message = text.ConfirmDeleteOthersCoto(author.map(PartsNode.spanNode))
+      val message = text.ConfirmDeleteOthersCoto(author)
       render(ModalConfirm(ModalConfirm.Model(message, Msg.UnfocusNode)))
     }
     val css = "section.confirmation-message .delete-others-coto"
