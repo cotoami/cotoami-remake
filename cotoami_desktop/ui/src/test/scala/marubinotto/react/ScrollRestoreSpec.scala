@@ -39,6 +39,11 @@ class ScrollRestoreSpec extends ReactMount {
         assert(viewport.scrollTop == 350.5 && jumps == 1)
         show("2")
         assert(jumps == 2)
+        viewport.scrollTop = 82.5
+        Flush(() => root.render(html.div()("details again")))
+        assert(saved.contains(82.5))
+        show("2")
+        assert(viewport.scrollTop == 82.5 && jumps == 2)
       } finally {
         Flush(() => root.render(html.div()()))
         g.ResizeObserver = resize

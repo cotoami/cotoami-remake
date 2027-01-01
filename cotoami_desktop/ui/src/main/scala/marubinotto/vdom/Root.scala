@@ -165,11 +165,17 @@ final class Root(host: dom.Element) {
     cleanup.attempt(release(m))
     m.parts.foreach(_.clear())
     m.parts = None
-    m.bindings.foreach { case (name, b) =>
-      b.callback = _ => ()
-      cleanup.attempt(m.first.removeEventListener(name, b.listener))
+    // Do not capture the Mounted subtree in the listener cleanup closure.
+    if (m.bindings.nonEmpty) {
+      val target = m.first
+      val bindings = m.bindings.iterator
+      while (bindings.hasNext) {
+        val (name, b) = bindings.next()
+        b.callback = _ => ()
+        cleanup.attempt(target.removeEventListener(name, b.listener))
+      }
+      m.bindings = Map.empty
     }
-    m.bindings = Map.empty
   }
 
   private def detach(m: Mounted, cleanup: Cleanup): Unit = if (!m.detached) {
@@ -178,6 +184,8 @@ final class Root(host: dom.Element) {
       if (n.parentNode != null) n.parentNode.removeChild(n)
     }
     if (m.first ne m.last) m.children.foreach(detach(_, cleanup))
+    // Ranges need their children through detach, never afterwards.
+    m.children = Vector.empty
     drop(m.first)
     if (m.last ne m.first) drop(m.last)
   }

@@ -174,9 +174,13 @@ object ScrollArea {
     // Passive cleanup runs after removal, when WebKit reports scrollTop = 0.
     useLayoutEffect(
       () => {
-        val scrollable = scrollableNodeRef.value.orNull
+        // A completed layout cleanup can remain reachable in WebKit.
+        // Snapshot the offset while connected, then drop the viewport.
+        val save = props.onUnmounted
+        var viewport = scrollableNodeRef.value
         () => {
-          props.onUnmounted.map(_(scrollable.scrollTop))
+          try save.foreach(callback => viewport.foreach(el => callback(el.scrollTop)))
+          finally viewport = None
         }
       },
       Seq.empty

@@ -110,7 +110,8 @@ class TeardownSpec extends AnyFunSuite {
     Environment { (r, host) =>
       var calls = 0
       var late = false
-      r.render(group()(button(onClick := (_ => late = true))("saved"),span()("other")))
+      r.render(group()(button(onClick := (_ => late = true),
+        onDoubleClick := (_ => late = true))("saved"), span()("other")))
       val saved = host.querySelector("button").asInstanceOf[dom.HTMLElement]
       val el = saved.asInstanceOf[js.Dynamic]
       val parent = host.asInstanceOf[js.Dynamic]
@@ -126,11 +127,13 @@ class TeardownSpec extends AnyFunSuite {
       try {
         val first = intercept[RuntimeException](r.unmount())
         assert(first.getMessage == "listener")
-        assert(first.getSuppressed.map(_.getMessage).toList == List("detach"))
+        assert(first.getSuppressed.map(_.getMessage).toList == List("listener", "detach"))
         assert(host.childNodes.length == 1 && host.firstChild == saved)
         r.unmount()
         saved.click()
-        assert(calls == 2 && !late)
+        val dbl = js.Dynamic.newInstance(js.Dynamic.global.window.Event)("dblclick")
+        saved.dispatchEvent(dbl.asInstanceOf[dom.Event])
+        assert(calls == 3 && !late)
       } finally {
         parent.removeChild = original
         if (host.contains(saved)) host.removeChild(saved)
