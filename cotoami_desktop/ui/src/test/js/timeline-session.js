@@ -1,7 +1,7 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
 export async function exercise({folder, articles, find, wait, until, input, require},
-    {lifetime, inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
+    {breakdown, lifetime, inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
   const soak = soakPairs > 0
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
@@ -257,6 +257,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       result.idleEnd = Date.now()
       await wait(60000)
       result.settled = Date.now()
+      if (breakdown) installMemoryProbe()
     }
     if (profile) {
       await wait(1500)
@@ -320,4 +321,13 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     if (profile) delete globalThis.timelineTrace
   }
   return result
+}
+
+// Install only after plain80. Keep the driver, rows and application model
+// out of the callback. Pair Inspector time with the native sampler clock.
+function installMemoryProbe() {
+  const button = document.body.appendChild(document.createElement("button"))
+  button.style.cssText = "position:fixed;top:50px;left:24px;width:180px;z-index:2147483647"
+  button.textContent = "Mark memory"
+  button.onclick = () => console.timeStamp?.("Footprint " + Date.now())
 }

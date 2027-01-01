@@ -13,7 +13,10 @@ extern pid_t responsibility_get_pid_responsible_for_pid(pid_t) __attribute__((we
 int main(int argc, char **argv) {
     if ((argc != 3 && argc != 4) || !responsibility_get_pid_responsible_for_pid) return 1;
     int limit = 1800;
-    if (argc == 4) {
+    int inspect = argc == 4 && !strcmp(argv[3], "--inspect");
+    if (inspect) {
+        limit = 18000; // Includes two post-workload Inspector recordings.
+    } else if (argc == 4) {
         if (strcmp(argv[3], "--soak")) return 1;
         limit = 9000; // 15 minutes at 10 Hz, including idle and pressure controls.
     }
@@ -25,15 +28,18 @@ int main(int argc, char **argv) {
         proc_pidpath(pid, path, sizeof path) <= 0 ||
         !strrchr(path, '/') || strcmp(strrchr(path, '/'), "/com.apple.WebKit.WebContent"))
         return 2;
-    puts("timeMs,footprint,lifetimePeak");
+    puts(inspect ? "timeMs,footprint,lifetimePeak,resident,wired" :
+                   "timeMs,footprint,lifetimePeak");
     for (int i = 0; i < limit; i++) {
         struct rusage_info_v4 usage;
         struct timeval time;
         if (responsibility_get_pid_responsible_for_pid(pid) != host ||
             proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&usage)) return 3;
         gettimeofday(&time, NULL);
-        printf("%ld%03d,%llu,%llu\n", time.tv_sec, time.tv_usec / 1000,
+        printf("%ld%03d,%llu,%llu", time.tv_sec, time.tv_usec / 1000,
                usage.ri_phys_footprint, usage.ri_lifetime_max_phys_footprint);
+        if (inspect) printf(",%llu,%llu", usage.ri_resident_size, usage.ri_wired_size);
+        putchar('\n');
         fflush(stdout);
         usleep(100000);
     }
