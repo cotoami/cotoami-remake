@@ -1,20 +1,28 @@
 // Build-only adaptation of the dedicated driver. Keep its identifier,
 // fresh-session and fixture checks. Exercise the two known regressions.
 import {build} from 'vite'
+import {profileTimeline} from './timeline-counters.mjs'
+const mode = process.env.COTOAMI_CHECK_TIMELINE
+const instrument = mode === 'profile'
+const display = mode === 'display'
 await build({
   build:{outDir:process.argv[2]},
   plugins:[{
     name:'readiness-check',
     enforce:'pre',
     transform(source,id){
-      if(!id.endsWith('/src/test/js/webview-checks.js'))return
+      if(!id.endsWith('/src/test/js/webview-checks.js'))
+        return instrument ? profileTimeline(source, id) : undefined
+      if (instrument || display)
+        source = "import {exercise} from './timeline-session.js'\n" + source
       const start=source.indexOf('    const tests = batch.startsWith')
       const end=source.indexOf('    for (const [name, test]',start)
       if(start<0||end<start)throw Error('check driver changed')
-      const timeline = process.env.COTOAMI_CHECK_TIMELINE
-      const checks = timeline === 'repeat'
+      const checks = instrument || display
+        ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + instrument + ')'
+        : mode === 'repeat'
         ? 'restore, scroll, interrupt, menu, selections: () => selectionSets(20), repostVisits, selectionsPage: () => selectionSets(200), markdown, motion'
-        : timeline === '1'
+        : mode === '1'
         ? 'restore, scroll, interrupt, menu, compare, second: m => compare(m, 1), repostVisits, comparePage: compare, secondPage: m => compare(m, 1), markdown, motion'
         : process.env.COTOAMI_CHECK_PANELS === '1'
         ? 'footerMessages, footerPath, restore, pinLayouts, interrupt, menu, repostVisits'

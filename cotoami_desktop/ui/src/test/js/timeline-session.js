@@ -1,0 +1,171 @@
+// Only loaded through readiness-check.mjs after checkWebView has verified
+// the dedicated app, synthetic database, room, empty editor and fresh session.
+export async function exercise({folder, articles, find, wait, until, input, require}, profile) {
+  const result = {profile, runs: [], width: innerWidth, height: innerHeight}
+  const rows = () => [...document.querySelectorAll(articles)]
+  const first = () => find(articles)
+  const viewport = () => find(".timeline .scroll-viewport")
+  const refs = {}, finalized = {}, allocations = {}
+  const registry = new FinalizationRegistry(key => finalized[key] = (finalized[key] || 0) + 1)
+  let count = 0, elapsed = 0
+  function watch(key, obj) {
+    ;(refs[key] ??= []).push(new WeakRef(obj))
+    registry.register(obj, key)
+  }
+  if (profile) globalThis.timelineTrace = {
+    pass(ms) { count++; elapsed += ms },
+    allocate(key, obj) {
+      const n = allocations[key] = (allocations[key] || 0) + 1
+      if (key === "Model" || key === "Repository" || n % 200 === 1) watch(key, obj)
+    }
+  }
+  const record = () => ({passes: count, inputMs: elapsed, ...allocations})
+  const offset = (now, prev) => Object.fromEntries(Object.entries(now).map(([k,v]) => [k,v-(prev[k]||0)]))
+  function sample() {
+    return Object.fromEntries(Object.entries(refs).map(([key, list]) =>
+      [key, [list.length, list.filter(ref => ref.deref()).length, finalized[key] || 0]]))
+  }
+  function guard() {
+    require(!document.hidden && sessionStorage.DatabaseFolder === folder &&
+      find(".current-cotonoma")?.textContent.includes("Timeline 1000"), "lost session")
+  }
+  let size
+  async function measure(action, button, ready, target) {
+    guard()
+    require(button && !button.disabled, "missing " + action)
+    const start = record()
+    const time = Date.now()
+    button.click()
+    await until(ready, action)
+    const seen = Date.now()
+    // Sample overlap only after the persisted post appears. Do not add
+    // layout reads to the latency replay or the allocation profile.
+    const motion = []
+    if (action === "prepend") {
+      const stamp = target()
+      const row = first()
+      for (let i = 0; i < 16; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        const r = stamp.getBoundingClientRect()
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        motion.push([Date.now() - time, r.y, row.contains(top),
+          document.getAnimations().filter(a => a.effect?.target?.matches(".post")).length])
+      }
+    }
+    await wait(Math.max(0, (profile ? 100 : 420) - (Date.now() - seen)))
+    guard()
+    const rect = target().getBoundingClientRect()
+    result.runs.push({size, action, time, seen, end: Date.now(),
+      rect: [rect.x,rect.y,rect.width,rect.height], ...(motion.length ? {motion} : {}), ...offset(record(), start)})
+  }
+  async function load() {
+    while (rows().length < size) {
+      const before = rows().length
+      viewport().scrollTop = viewport().scrollHeight
+      await until(() => rows().length > before, "next page")
+      await wait(300)
+    }
+    viewport().scrollTop = 0
+    await wait(600)
+    require(rows().length === size, "size")
+  }
+  async function edit(i) {
+    const post = first()
+    const id = post.closest("[data-flip-id]").dataset.flipId
+    post.querySelector(".edit-coto").click()
+    const selector = ".modeless-edit-coto textarea"
+    await until(() => find(selector)?.value, "editor")
+    const field = find(selector)
+    const text = "Field observation " + i + " revised"
+    field.focus()
+    input(field, text)
+    await wait(profile ? 350 : 800)
+    await measure("edit", find(".modeless-edit-coto button.save"),
+      () => !find(selector) && post.textContent.includes(text),
+      () => post.querySelector(".text-content p"))
+    require(first() === post && post.closest("[data-flip-id]").dataset.flipId === id, "edited identity")
+  }
+  async function prepend(i) {
+    const field = find(".flow-input textarea")
+    require(field && !field.value, "existing draft")
+    const post = first()
+    const text = "Desktop performance probe " + i
+    field.focus()
+    input(field, text)
+    await wait(800)
+    await measure("prepend", find(".flow-input button.post"),
+      () => first() !== post && first()?.textContent.includes(text) && !find(".timeline .waiting-post"),
+      () => first().querySelector("time.posted-at"))
+    require(rows()[1] === post && rows().length === size + 1, "prepend identity")
+  }
+  async function interactions() {
+    const post = first()
+    const box = () => post.querySelector(".select-check-box")
+    const source = rows().find(row => row.textContent.includes("Post 0997"))
+    for (let i = 0; i < (profile ? 12 : 10); i++) {
+      for (const selected of [true,false])
+        await measure(selected ? "select" : "clear", box(),
+          () => post.classList.contains("selected") === selected, box)
+      if (profile) continue
+      const dialog = () => find("dialog.repost")
+      await measure("open", source.querySelector(".repost-coto"),
+        () => dialog()?.querySelector(".already-posted-in li"), dialog)
+      const region = dialog().getBoundingClientRect()
+      require(document.activeElement === dialog().querySelector("input[role=combobox]"), "focus")
+      await measure("close", dialog().querySelector("button.close"), () => !dialog(),
+        () => ({getBoundingClientRect: () => region}))
+    }
+  }
+  async function leave() {
+    const old = viewport()
+    if (profile) {
+      watch("viewport", old)
+      watch("list", find(".timeline .posts"))
+      watch("article", first())
+      watch("button", first().querySelector(".select-check-box"))
+    }
+    find('nav.cotonomas a[title="日本語"]').click()
+    await until(() => !old.isConnected && find(".current-cotonoma")?.textContent.trim() === "日本語", "leave")
+    await wait(600)
+  }
+  async function back() {
+    find('nav.cotonomas a[title="Timeline 1000"]').click()
+    await until(() => find(".current-cotonoma")?.textContent.includes("Timeline 1000") &&
+      rows().length === 20, "return")
+    await wait(600)
+  }
+  try {
+    // Reference patches for checking the capture's origin and CSS scale.
+    if (!profile) {
+      const mark = document.body.appendChild(document.createElement("div"))
+      mark.style.cssText = "position:fixed;top:8px;left:140px;width:16px;height:16px;z-index:2147483647;background:#ff00ff"
+      await wait(5000)
+    }
+    for (const [index,n] of (profile ? [20,200,200,200] : [20,200]).entries()) {
+      size = n
+      if (index) await back()
+      await load()
+      await interactions()
+      for (let i=0; i<(profile && size===200 ? 20 : 1); i++) await edit(20*index + i)
+      if (!profile) await prepend(index)
+      await leave()
+      if (profile) (result.visits ??= []).push(sample())
+    }
+    if (profile) {
+      await wait(1500)
+      result.natural = sample()
+      // Separate from the timing and allocation observation windows.
+      for (let i=0; i<180; i++) {
+        const batch = Array.from({length:90000}, (_,index) => ({index}))
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        require(batch.length === 90000, "allocation")
+      }
+      result.pressure = sample()
+      result.total = record()
+      require(count > 0 && allocations.Article > 0 && allocations.Model > 0, "missing instrumentation")
+    }
+  } finally {
+    if (profile) delete globalThis.timelineTrace
+  }
+  return result
+}

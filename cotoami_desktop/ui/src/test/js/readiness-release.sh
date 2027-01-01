@@ -36,4 +36,8 @@ fi
 cd ../tauri
 config=$(printf '{"identifier":"%s","productName":"%s","build":{"beforeBuildCommand":"","frontendDist":"../ui/%s"},"bundle":{"createUpdaterArtifacts":false}}' "$identifier" "$app" "$out")
 cargo tauri build --features render-metrics --bundles app --config "$config"
-open "target/release/bundle/macos/$app.app"
+if [ "$2" = check ] && [ "${COTOAMI_CHECK_TIMELINE:-}" = display ]; then
+  echo "Launch with sh src/test/js/timeline-display.sh $id"
+else
+  open "target/release/bundle/macos/$app.app"
+fi
