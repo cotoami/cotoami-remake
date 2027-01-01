@@ -2,7 +2,8 @@ package cotoami.subparts.modals
 
 import scala.util.chaining._
 import com.softwaremill.quicklens._
-import marubinotto.react.ReactNode
+import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.vdom.html as v
 import marubinotto.react.html._
 
 import marubinotto.fui.Cmd
@@ -15,7 +16,7 @@ import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.{Coto, Id, Ito}
 import cotoami.repository.{Cotos, Itos, Root}
 import cotoami.backend.{ErrorJson, ItoBackend}
-import cotoami.subparts.{Modal, PartsCoto, PartsIto}
+import cotoami.subparts.{Modal, PanelBuild, PartsCoto, PartsIto}
 
 object ModalNewIto {
 
@@ -150,45 +151,82 @@ object ModalNewIto {
       Modal.spanTitleIcon(Ito.NewIconName),
       context.i18n.text.ModalNewIto_title
     )(
-      div(className := "buttons reverse")(
-        button(
-          `type` := "button",
-          className := "reverse contrast outline",
-          onClick := (_ => dispatch(Msg.Reverse))
-        )(context.i18n.text.ModalNewIto_reverse)
-      ),
+      if (PanelBuild.dialogs)
+        VDomHost("buttons reverse",
+          v.button(
+            v.`type` := "button",
+            v.className := "reverse contrast outline",
+            v.onClick := (_ => dispatch(Msg.Reverse))
+          )(context.i18n.text.ModalNewIto_reverse)
+        )
+      else
+        div(className := "buttons reverse")(
+          button(
+            `type` := "button",
+            className := "reverse contrast outline",
+            onClick := (_ => dispatch(Msg.Reverse))
+          )(context.i18n.text.ModalNewIto_reverse)
+        ),
       section(className := "source")(
         if (model.toSelection)
           coto.map(articleCoto)
         else
           divSelection
       ),
-      sectionIto(model),
+      if (PanelBuild.dialogs)
+        PartsIto.sectionDescription(
+          model.descriptionInput,
+          model.validate,
+          value => dispatch(Msg.DescriptionInput(value)),
+          showInput = context.repo.cotos.selectedIds.size == 1
+        )
+      else sectionIto(model),
       section(className := "target")(
         if (model.toSelection)
           divSelection
         else
           coto.map(articleCoto)
       ),
-      div(className := "buttons connect")(
-        button(
-          `type` := "button",
-          className := "connect",
-          disabled := !model.readyToConnect,
-          aria - "busy" := model.connecting.toString(),
-          onClick := (_ => dispatch(Msg.Connect))
-        )(context.i18n.text.ModalNewIto_connect),
-        label(className := "clear-selection", htmlFor := "clear-selection")(
-          input(
-            `type` := "checkbox",
-            id := "clear-selection",
-            checked := model.clearSelection,
-            disabled := model.connecting,
-            onChange := (_ => dispatch(Msg.ClearSelectionToggled))
-          ),
-          context.i18n.text.ModalNewIto_clearSelection
+      if (PanelBuild.dialogs)
+        VDomHost("buttons connect", v.group()(
+          v.button(
+            v.`type` := "button",
+            v.className := "connect",
+            v.disabled := !model.readyToConnect,
+            v.ariaBusy := model.connecting.toString,
+            v.onClick := (_ => dispatch(Msg.Connect))
+          )(context.i18n.text.ModalNewIto_connect),
+          v.label(v.className := "clear-selection", v.htmlFor := "clear-selection")(
+            v.input(
+              v.`type` := "checkbox",
+              v.id := "clear-selection",
+              v.checked := model.clearSelection,
+              v.disabled := model.connecting,
+              v.onChange := (_ => dispatch(Msg.ClearSelectionToggled))
+            ),
+            context.i18n.text.ModalNewIto_clearSelection
+          )
+        ))
+      else
+        div(className := "buttons connect")(
+          button(
+            `type` := "button",
+            className := "connect",
+            disabled := !model.readyToConnect,
+            aria - "busy" := model.connecting.toString(),
+            onClick := (_ => dispatch(Msg.Connect))
+          )(context.i18n.text.ModalNewIto_connect),
+          label(className := "clear-selection", htmlFor := "clear-selection")(
+            input(
+              `type` := "checkbox",
+              id := "clear-selection",
+              checked := model.clearSelection,
+              disabled := model.connecting,
+              onChange := (_ => dispatch(Msg.ClearSelectionToggled))
+            ),
+            context.i18n.text.ModalNewIto_clearSelection
+          )
         )
-      )
     )
   }
 
@@ -228,18 +266,20 @@ object ModalNewIto {
       dispatch: Into[AppMsg] => Unit
   ): ReactNode = {
     val count = context.repo.cotos.selectedIds.size
-    div(className := "selection")(
-      if (count == 1)
-        context.repo.cotos.selected.headOption.map(articleCoto)
+    if (count == 1)
+      div(className := "selection")(context.repo.cotos.selected.headOption.map(articleCoto))
+    else {
+      val title = s"${context.i18n.text.ModalSelection_title} ($count)"
+      def open(): Unit = dispatch(Modal.Msg.OpenModal(Modal.Selection(false)))
+      if (PanelBuild.dialogs)
+        VDomHost("selection", v.button(
+          v.className := "selection default",
+          v.onClick := (_ => open())
+        )(title))
       else
-        button(
-          className := "selection default",
-          onClick := (_ =>
-            dispatch(Modal.Msg.OpenModal(Modal.Selection(false)))
-          )
-        )(
-          s"${context.i18n.text.ModalSelection_title} (${count})"
+        div(className := "selection")(
+          button(className := "selection default", onClick := (_ => open()))(title)
         )
-    )
+    }
   }
 }
