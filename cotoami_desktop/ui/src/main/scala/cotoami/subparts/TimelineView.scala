@@ -26,6 +26,12 @@ private[cotoami] final class TimelineView(
   private val content = Memo.Kind[TimelineBody](TimelineArticle.sameBody)(body)
   // Selection toggles New Ito on every other post. Keep the rest of
   // the toolbar and article stable without weakening entity comparisons.
+  // Opening an editor disables Edit across the list. Keep Pin before Edit
+  // in DOM order and compare just the inputs used by these two controls.
+  private final case class LeadingActions(body: TimelineBody, pin: Boolean,
+      pinning: Boolean, edit: Boolean, editing: Boolean)
+  private val leading = Memo.Kind[LeadingActions]((a, b) =>
+    (a.body.coto eq b.body.coto) && a == b)(leadingActions)
   private val tools = Memo.Kind[TimelineArticle](TimelineArticle.same)(stableTools)
   private val details = Memo.Kind[TimelineArticle](TimelineArticle.same)(articleDetails)
   private val articleView = Memo.Kind[TimelineArticle](TimelineArticle.same)(shell)
@@ -166,13 +172,13 @@ private[cotoami] final class TimelineView(
       Option.when(row.newIto)(
         tool("new-ito", labels.Ito, Ito.NewIconName)(
           send(Modal.Msg.OpenModal(Modal.NewIto(c.id))))),
+      leading(LeadingActions(row.body, row.pin, row.pinning, row.edit, row.editing), Some("leading")),
       tools(stable, Some("actions")),
       if (row.selected) tool("select-check-box", labels.Deselect, "check_box")(send(Msg.Deselect(c.id)))
       else tool("select-check-box", labels.Select, "check_box_outline_blank")(send(Msg.Select(c.id))))
   }
 
-  private def stableTools(row: TimelineArticle): VNode = {
-    onTools()
+  private def leadingActions(row: LeadingActions): VNode = {
     val c = row.body.coto
     val send = row.body.dispatch
     val labels = row.body.language.text
@@ -181,7 +187,16 @@ private[cotoami] final class TimelineView(
         tool("pin-coto", labels.Pin, "push_pin", row.pinning)(send(Msg.Pin(c.id)))),
       Option.when(row.edit)(
         tool("edit-coto", labels.Edit, "edit", row.editing)(
-          send(ModelessEditCoto.Msg.Open(c)))),
+          send(ModelessEditCoto.Msg.Open(c))))
+    )
+  }
+
+  private def stableTools(row: TimelineArticle): VNode = {
+    onTools()
+    val c = row.body.coto
+    val send = row.body.dispatch
+    val labels = row.body.language.text
+    group()(
       Option.when(row.add)(
         tool("add-sub-coto", labels.WriteSubcoto, "add", row.adding)(
           send(ModelessSubcoto.Msg.Open(c.id, None, None)))),
@@ -209,7 +224,9 @@ private[cotoami] final class TimelineView(
     val send = row.body.dispatch
     val css = marubinotto.optionalClasses(Seq(
       ("coto selectable", true), ("selected", row.selected), ("being-deleted", row.deleting)))
-    val stable = if (row.newIto || row.selected) row.copy(newIto = false, selected = false) else row
+    val stable = if (row.newIto || row.selected || row.editing)
+      row.copy(newIto = false, selected = false, editing = false)
+    else row
     article(className := css, onDoubleClick := (_ => send(ModelessCoto.Msg.Open(c))))(
       Option.when(row.unread)(span(className := "material-symbols font-fill unread-mark")("brightness_1")),
       Option.when(!c.isRepost)(toolbar(row, stable)),

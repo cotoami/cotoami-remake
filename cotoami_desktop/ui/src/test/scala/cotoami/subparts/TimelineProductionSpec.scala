@@ -110,6 +110,47 @@ class TimelineProductionSpec extends MountedContent {
     }
   }
 
+  test("editor visibility changes only dependent controls across 200 rows") {
+    mounted { (_, host, _) =>
+      import modeless.ModelessEditCoto
+      var bodies, tools = 0
+      val view = new TimelineView(_ => fail("unexpected work"),
+        onBody = () => bodies += 1, onTools = () => tools += 1)
+      val posts = Vector.tabulate(200)(post)
+      val m = model(posts)
+      val root = Root(host)
+      var offered = List.empty[Msg]
+      val send: Into[Msg] => Unit = msg => offered = msg.into :: offered
+      def show(rows: Vector[Coto], editing: Boolean): Unit = {
+        val cs = m.repo.cotos.copy(map = rows.map(c => c.id -> c).toMap)
+        val dialogs = m.modeless.copy(editCoto = Option.when(editing)(ModelessEditCoto.Model(rows.head)._1))
+        root.render(view.posts(rows, Nil, false, SectionTimeline.Options(), day)(
+          using m.copy(repo = m.repo.copy(cotos = cs), modeless = dialogs), send))
+      }
+      try {
+        show(posts, false)
+        val edit = host.querySelector(".edit-coto").asInstanceOf[dom.HTMLButtonElement]
+        val select = host.querySelector(".select-check-box").asInstanceOf[dom.HTMLElement]
+        select.focus()
+        assert(tools == 200 && bodies == 200 && !edit.disabled)
+        show(posts, true)
+        assert(host.querySelectorAll(".edit-coto:disabled").length == 200)
+        assert(edit.disabled && !edit.hasAttribute("data-tooltip"))
+        assert(tools == 200 && bodies == 200)
+        val revised = posts.head.copy(content = Some("saved revision"))
+        show(posts.updated(0, revised), false)
+        assert(tools == 201 && bodies == 201)
+        assert(dom.document.activeElement == select && host.querySelector(".edit-coto") == edit)
+        assert(!edit.disabled && edit.hasAttribute("data-tooltip"))
+        edit.click()
+        offered.head match {
+          case Msg.ModelessEditCotoMsg(ModelessEditCoto.Msg.Open(value)) => assert(value eq revised)
+          case other => fail(other.toString)
+        }
+      } finally root.unmount()
+    }
+  }
+
   test("media replacement disconnects observers and invalidates queued dialog actions") {
     mounted { (_, host, window) =>
       val global = js.Dynamic.global.globalThis
