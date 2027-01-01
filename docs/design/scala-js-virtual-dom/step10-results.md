@@ -3012,3 +3012,15 @@ DIALOGS=1 と既定復元で sbt test 各321件、DIALOGS=1 + PATH=0 で
 OwnerPasswordSpec / PaneHeaderSpec 21件、JS 23件成功。Desktop 実再設定、
 新パスワード表示、物理操作、P8 は未確認。リリース再生成・Rust 変更なし。
 次は6e SectionAsServer。隔離識別子は110751から。
+
+### 6e — SectionAsServer
+
+024b3706 から開始。DIALOGS=1 の sectionHost と PartsNode.statusView は既存。
+79eb922a で NavigationChecks の URL 更新検証を拡張。接続中、初期化失敗、
+認証失敗、セッション期限切れ、切断、無効、接続済みへ順に更新し、
+訳文・状態クラス・詳細メッセージの着脱・busy 表示・詳細の展開と URL の
+フォーカス維持を合成検証。実装変更なし。
+
+DIALOGS=1 と既定復元で sbt test 各321件、DIALOGS=1 + PATH=0 で
+PaneHeaderSpec 4件、JS 23件成功。Desktop 実接続・物理操作・P8 未確認。
+リリース再生成・Rust 変更なし。次は6e SectionSelfNodeServer。隔離識別子は110751から。
