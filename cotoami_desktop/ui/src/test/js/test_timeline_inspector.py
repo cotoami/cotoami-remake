@@ -24,6 +24,11 @@ class Inspector(unittest.TestCase):
         self.assertEqual(result["js"], [[0, 100], [1, 100]])
         with self.assertRaises(ValueError):
             summarize(run)
+        edits = dict(run, markers=[dict(details="Edit cycle begin", time=2),
+                                   dict(details="Edit cycle end", time=442)])
+        self.assertEqual(summarize(edits, no_snapshots=True, edits=True), result)
+        with self.assertRaises(ValueError):
+            summarize(edits, no_snapshots=True)
         run["instrumentTypes"].append("timeline-record-type-heap-allocations")
         with self.assertRaises(ValueError):
             summarize(run, no_snapshots=True)

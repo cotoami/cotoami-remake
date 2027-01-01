@@ -1,15 +1,17 @@
-"""Extract only P5 timings and shallow snapshot sizes from a local Web Inspector export."""
+"""Extract P5 or edit-cycle timings and shallow snapshot sizes from a local Web Inspector export."""
 import argparse
 import json
 
 
-def summarize(recording, *, no_snapshots=False):
-    markers = [m for m in recording["markers"] if m.get("details") in ("P5 begin", "P5 end")]
-    if [m["details"] for m in markers] != ["P5 begin", "P5 end"] or recording["discontinuities"]:
-        raise ValueError("expected a single uninterrupted P5 recording")
+def summarize(recording, *, no_snapshots=False, edits=False):
+    scenario = "Edit cycle" if edits else "P5"
+    bounds = [scenario + " begin", scenario + " end"]
+    markers = [m for m in recording["markers"] if m.get("details") in bounds]
+    if [m["details"] for m in markers] != bounds or recording["discontinuities"]:
+        raise ValueError("expected a single uninterrupted recording")
     start, end = (m["time"] for m in markers)
     if end <= start:
-        raise ValueError("reversed P5 markers")
+        raise ValueError("reversed markers")
     if no_snapshots and "timeline-record-type-heap-allocations" in recording["instrumentTypes"]:
         raise ValueError("disable JavaScript Allocations for this comparison")
     events, samples, heaps = [], [], []
@@ -54,8 +56,8 @@ def summarize(recording, *, no_snapshots=False):
     if no_snapshots:
         # Bounding rAF callbacks describe scheduling gaps, not GC pauses.
         frames = sorted(f for f in frames if 0 <= f <= end - start)
-        if len(frames) < 440:
-            raise ValueError("missing P5 frame callbacks")
+        if len(frames) < (200 if edits else 440):
+            raise ValueError("missing frame callbacks")
         result["frameGaps"] = [
             [a, (b - a) * 1000, any(t < b and t + ms / 1000 > a for t, _, ms in events)]
             for a, b in zip(frames, frames[1:])
@@ -67,7 +69,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("file")
     parser.add_argument("--no-snapshots", action="store_true")
+    parser.add_argument("--edits", action="store_true")
     args = parser.parse_args()
     with open(args.file) as source:
         print(json.dumps(summarize(json.load(source)["recording"],
-                                   no_snapshots=args.no_snapshots), indent=2))
+                                   no_snapshots=args.no_snapshots, edits=args.edits), indent=2))

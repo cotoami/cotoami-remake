@@ -1,7 +1,7 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
 export async function exercise({folder, articles, find, wait, until, input, require},
-    {plain, profile, repeat, census, retain, soakPairs}) {
+    {inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
   const soak = soakPairs > 0
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
@@ -65,7 +65,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
           document.getAnimations().filter(a => a.effect?.target?.matches(".post")).length])
       }
     }
-    await wait(Math.max(0, (profile || plain ? 100 : 420) - (Date.now() - seen)))
+    await wait(Math.max(0, (profile || plain || inspectEdit ? 100 : 420) - (Date.now() - seen)))
     guard()
     if (plain) {
       result.actions = (result.actions || 0) + 1
@@ -96,9 +96,9 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     const text = "Field observation " + i + " revised"
     field.focus()
     input(field, text)
-    await wait(profile || plain ? 350 : 800)
+    await wait(profile || plain || inspectEdit ? 350 : 800)
     // The save control may still be disabled after the debounce under load.
-    if (retain || soak) await until(() => find(".modeless-edit-coto button.save:enabled"), "save enabled")
+    if (retain || soak || inspectEdit) await until(() => find(".modeless-edit-coto button.save:enabled"), "save enabled")
     await measure("edit", find(".modeless-edit-coto button.save"),
       () => !find(selector) && post.textContent.includes(text),
       () => post.querySelector(".text-content p"))
@@ -165,6 +165,32 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     await wait(600)
   }
   try {
+    if (inspectEdit) {
+      size = 200
+      await load()
+      const start = document.body.appendChild(document.createElement("button"))
+      start.style.cssText = "position:fixed;top:50px;left:24px;width:180px;z-index:2147483647"
+      start.textContent = "Start edits"
+      await new Promise(resolve => start.addEventListener("click", resolve, {once:true}))
+      start.disabled = true
+      start.textContent = "Recording edits"
+      // Frame gaps include scheduling and rendering, not just collector activity.
+      let frame
+      const tick = () => { frame = requestAnimationFrame(tick) }
+      tick()
+      try {
+        console.timeStamp?.("Edit cycle begin")
+        for (let i = 0; i < 20; i++) await edit(i)
+        console.timeStamp?.("Edit cycle end")
+        start.textContent = "Edits complete"
+        return result
+      } catch (error) {
+        start.textContent = "Edits failed"
+        throw error
+      } finally {
+        cancelAnimationFrame(frame)
+      }
+    }
     if (census || plain) {
       await wait(12000) // Attach the scoped native recorder before the workload.
       result.started = Date.now()

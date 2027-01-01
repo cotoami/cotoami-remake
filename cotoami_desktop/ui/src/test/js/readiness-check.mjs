@@ -3,6 +3,7 @@
 import {build} from 'vite'
 import {profileTimeline} from './timeline-counters.mjs'
 const mode = process.env.COTOAMI_CHECK_TIMELINE
+const inspectEdit = mode === 'inspect-edit'
 const plain = mode === 'plain80'
 const retain = mode === 'retain'
 const soak = mode === 'soak' || mode === 'soak80'
@@ -10,7 +11,7 @@ const census = mode === 'memory' || retain || soak
 const instrument = mode === 'profile' || census
 const display = mode === 'display'
 const session = JSON.stringify({
-  plain, profile: instrument, repeat: display && process.env.COTOAMI_DISPLAY_REPEAT === '1',
+  inspectEdit, plain, profile: instrument, repeat: display && process.env.COTOAMI_DISPLAY_REPEAT === '1',
   census, retain, soakPairs: plain ? 40 : soak ? (mode === 'soak80' ? 40 : 20) : 0
 })
 await build({
@@ -21,12 +22,12 @@ await build({
     transform(source,id){
       if(!id.endsWith('/src/test/js/webview-checks.js'))
         return instrument ? profileTimeline(source, id, census) : undefined
-      if (instrument || display || plain)
+      if (instrument || display || plain || inspectEdit)
         source = "import {exercise} from './timeline-session.js'\n" + source
       const start=source.indexOf('    const tests = batch.startsWith')
       const end=source.indexOf('    for (const [name, test]',start)
       if(start<0||end<start)throw Error('check driver changed')
-      const checks = instrument || display || plain
+      const checks = instrument || display || plain || inspectEdit
         ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + session + ')'
         : mode === 'commits' ? 'selectionCommits'
         : mode === 'inspect' ? 'inspectSelection'
