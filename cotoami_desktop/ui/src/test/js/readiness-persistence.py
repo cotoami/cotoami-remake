@@ -24,3 +24,4 @@ for modifier in ("ctrlKey", "metaKey"):
         assert count == 1
     print("unintended", modifier, new[f"IME test {modifier}に"])
 print("total new rows", sum(new.values()))
+assert sum(new.values()) == 4

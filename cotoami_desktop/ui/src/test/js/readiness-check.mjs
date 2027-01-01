@@ -33,6 +33,7 @@ await build({
       if(start<0||end<start)throw Error('check driver changed')
       const checks = instrument || display || plain || inspectEdit
         ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + session + ')'
+        : mode === 'editor' ? 'cancelDraft, confirmed, shortcuts'
         : mode === 'commits' ? 'selectionCommits'
         : mode === 'inspect' ? 'inspectSelection'
         : mode === 'repeat'
