@@ -107,6 +107,77 @@ class OwnerPasswordSpec extends AsyncFunSuite {
     assert(cancelled.nodeSession.isEmpty && onCancel == Cmd.none)
   }
 
+  test("child privileges lock during save and allow retry or cancellation") {
+    import org.scalajs.dom
+    import scala.concurrent.duration.DurationInt
+    val globals = js.Dynamic.global.globalThis
+    val oldWindow = globals.window
+    val oldDocument = globals.document
+    val win = new TestDOM("<div id='app'></div>").window
+    globals.window = win
+    globals.document = win.document
+    val container = dom.document.getElementById("app")
+    val root = marubinotto.react.ReactDOMClient.createRoot(container)
+    IO {
+      var events = List.empty[Msg]
+      import modeless.SectionAsChild as Child
+      given Model = app()
+      def render(m: Child.Model): Unit =
+        FlushSync(() => root.render(Child(m)(using summon[Model], msg => events = msg.into :: events)))
+      def button(css: String) = container.querySelector("button." + css).asInstanceOf[dom.html.Button]
+      def input(id: String) = container.querySelector("#" + id).asInstanceOf[dom.html.Input]
+      val empty = new Child.Model(parent)
+      render(empty.copy(loading = true))
+      assert(container.querySelector(".as-child[aria-busy=true]") != null)
+      render(empty)
+      assert(container.firstChild == null)
+      val child = cotoami.models.ChildNode(parent, "", false, false, false)
+      val original = empty.setChild(child)
+      render(original.copy(nodeId = local))
+      assert(button("edit") == null)
+      render(original)
+      assert(input("as-owner").disabled)
+      button("edit").click()
+      assert(events.head == Child.Msg.Edit.into)
+      var editing = Child.update(Child.Msg.Edit, original)._1
+      render(editing)
+      assert(input("can-post-cotos").checked && input("can-post-cotos").disabled)
+      List(
+        "as-owner" -> Child.Msg.AsOwnerToggled,
+        "can-edit-itos" -> Child.Msg.CanEditItosToggled,
+        "can-post-cotonomas" -> Child.Msg.CanPostCotonomasToggled
+      ).foreach { case (id, toggle) =>
+        input(id).click()
+        assert(events.head == toggle.into)
+        editing = Child.update(toggle, editing)._1
+        render(editing)
+        assert(input(id).checked)
+      }
+      button("save").click()
+      assert(events.head == Child.Msg.Save.into)
+      val busy = Child.update(Child.Msg.Save, editing)._1
+      render(busy)
+      assert(input("as-owner").disabled && container.querySelector(".processing") != null)
+      assert(Child.update(Child.Msg.Save, busy)._2 == Cmd.none)
+      val failed = Child.update(Child.Msg.Saved(Left(failure("save"))), busy)._1
+      render(failed)
+      assert(container.querySelector(".error").textContent == "failure")
+      assert(input("as-owner").checked && !input("as-owner").disabled)
+      button("cancel").click()
+      assert(events.head == Child.Msg.CancelEditing.into)
+      assert(Child.update(Child.Msg.CancelEditing, failed)._1 == original)
+      val retry = Child.update(Child.Msg.Save, failed)._1
+      val saved = child.copy(asOwner = true)
+      val done = Child.update(Child.Msg.Saved(Right(saved)), retry)._1
+      render(done)
+      assert(done == empty.setChild(saved) && container.querySelector(".error") == null)
+    }.guarantee(IO(FlushSync(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      globals.window = oldWindow
+      globals.document = oldDocument
+      win.close()
+    }).unsafeToFuture()
+  }
+
   test("image size edits validate, retry and commit only for self") {
     import org.scalajs.dom
     import scala.concurrent.duration.DurationInt

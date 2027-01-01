@@ -252,18 +252,6 @@ object ModalNewClient {
       if (model.registered) Validation.Result.notYetValidated
       else model.nodeIdValidation
 
-    def privilege(id: String, label: String, checked: Boolean, change: Option[Msg]) =
-      v.label(v.htmlFor := id)(
-        v.input(
-          v.id := id,
-          v.`type` := "checkbox",
-          v.checked := checked,
-          v.disabled := (model.registered || change.isEmpty),
-          v.onChange := (_ => if (!model.registered) change.foreach(msg => dispatch(msg)))
-        ),
-        label
-      )
-
     v.group()(
       model.generatedPassword.map(_ =>
         v.section(v.className := "notice")(
@@ -288,12 +276,8 @@ object ModalNewClient {
           )
         ),
         PanelNodes.field("privileges", t.ChildPrivileges)(
-          privilege("as-owner", t.ChildPrivileges_asOwner, values.asOwner, Some(Msg.AsOwnerToggled)),
-          privilege("can-post-cotos", t.ChildPrivileges_canPostCotos, true, None),
-          privilege("can-edit-itos", t.ChildPrivileges_canEditItos,
-            values.canEditItos, Some(Msg.CanEditItosToggled)),
-          privilege("can-post-cotonomas", t.ChildPrivileges_canPostCotonomas,
-            values.canPostCotonomas, Some(Msg.CanPostCotonomasToggled))
+          PartsNode.childPrivilegeInputs(values, model.registered,
+            Msg.AsOwnerToggled, Msg.CanEditItosToggled, Msg.CanPostCotonomasToggled)
         ),
         model.generatedPassword.map(password =>
           PanelNodes.field("", "Generated password")(

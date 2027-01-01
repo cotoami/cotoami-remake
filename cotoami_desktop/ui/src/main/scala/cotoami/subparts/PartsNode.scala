@@ -119,6 +119,36 @@ object PartsNode {
         ).flatten
     }.getOrElse(Seq(context.i18n.text.ChildPrivileges_readOnly))
 
+  private[subparts] def childPrivilegeInputs(
+      values: ChildNodeInput,
+      disabled: Boolean,
+      owner: Into[AppMsg],
+      itos: Into[AppMsg],
+      cotonomas: Into[AppMsg]
+  )(using context: Context, dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode = {
+    val t = context.i18n.text
+    def privilege(id: String, label: String, checked: Boolean, change: Option[Into[AppMsg]]) =
+      v.label(v.htmlFor := id)(
+        v.input(
+          v.id := id,
+          v.`type` := "checkbox",
+          v.checked := checked,
+          v.disabled := (disabled || change.isEmpty),
+          v.onChange := (_ => if (!disabled) change.foreach(msg => dispatch(msg)))
+        ),
+        label
+      )
+
+    v.group()(
+      privilege("as-owner", t.ChildPrivileges_asOwner, values.asOwner, Some(owner)),
+      privilege("can-post-cotos", t.ChildPrivileges_canPostCotos, true, None),
+      privilege("can-edit-itos", t.ChildPrivileges_canEditItos,
+        values.canEditItos, Some(itos)),
+      privilege("can-post-cotonomas", t.ChildPrivileges_canPostCotonomas,
+        values.canPostCotonomas, Some(cotonomas))
+    )
+  }
+
   def inputChildPrivileges(
       values: ChildNodeInput,
       disabled: Boolean,
