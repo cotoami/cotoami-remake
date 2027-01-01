@@ -51,6 +51,23 @@ async function compare(metrics, index = 0) {
   return times
 }
 
+// Use the same endpoint and warm-ups as compare, with one series per post.
+async function selectionSets(size) {
+  const rows = [...document.querySelectorAll(articles)]
+  require(rows.length === size, "unexpected size " + size)
+  const sets = []
+  for (let set = 0; set < 3; set++) {
+    await wait(500)
+    const pair = []
+    for (const index of [0, 1]) {
+      pair.push(await compare(undefined, index))
+      require(rows[index] === document.querySelectorAll(articles)[index], "row replaced")
+    }
+    sets.push(pair)
+  }
+  return sets
+}
+
 async function search(metrics) {
   const start = metrics?.fetchNumber
   const counts = []

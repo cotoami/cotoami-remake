@@ -2,6 +2,7 @@
 // The next process starts only after a successful export.
 import { getIdentifier } from "@tauri-apps/api/app"
 import { relaunch } from "@tauri-apps/plugin-process"
+import { getCurrentWindow } from "@tauri-apps/api/window"
 
 export function writeReplay(root, metrics, save) {
   if (!root.match(/\/desktop-webview-v1\/writes-[a-z0-9_]+$/)) throw Error("Unexpected test directory")
@@ -39,6 +40,10 @@ export function writeReplay(root, metrics, save) {
   }
   async function trial() {
     require(await getIdentifier() === "app.cotoami.webviewwrites", "wrong application")
+    if (latency && document.hidden) {
+      await getCurrentWindow().show()
+      await getCurrentWindow().setFocus()
+    }
     await until(() => find('nav.cotonomas a[title="Timeline 1000"]'), "database")
     require(document.body.textContent.includes("Desktop fixture v1"), "wrong node")
     find('nav.cotonomas a[title="Timeline 1000"]').click()
