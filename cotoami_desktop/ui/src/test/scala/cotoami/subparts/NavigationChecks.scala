@@ -244,6 +244,34 @@ object NavigationChecks {
       profile(node, server.copy(server = server.server.copy(urlPrefix = "https://example.org")))
       require(dom.document.activeElement == url && url.value == "https://example.org")
       require(disclosure == el(".server-connection details") && disclosure.hasAttribute("open"))
+      import Server.NotConnected
+      val labels = model.i18n.text
+      def checkServer(
+          state: Option[NotConnected],
+          css: String,
+          title: String,
+          message: Option[String] = None
+      ): Unit = {
+        profile(node, server.copy(notConnected = state))
+        require(el(s".server-connection details.$css") == disclosure)
+        require(disclosure.hasAttribute("open") && dom.document.activeElement == url)
+        require(el(".server-connection summary .name").textContent == title)
+        require(Option(el(".server-connection p.message")).map(_.textContent) == message)
+        require(disclosure.classList.contains("no-message") == message.isEmpty)
+        require((el(".server-connection .busy[aria-busy=true]") != null) == (css == "connecting"))
+      }
+      checkServer(Some(NotConnected.Connecting(Some("retry"))), "connecting",
+        labels.Connection_connecting, Some("retry"))
+      checkServer(Some(NotConnected.InitFailed("<bad>")), "error.init-failed",
+        labels.Connection_initFailed, Some("<bad>"))
+      checkServer(Some(NotConnected.Unauthorized), "error.authentication-failed",
+        labels.Connection_authenticationFailed)
+      checkServer(Some(NotConnected.SessionExpired), "error.session-expired",
+        labels.Connection_sessionExpired)
+      checkServer(Some(NotConnected.Disconnected(Some("offline"))), "disconnected",
+        labels.Connection_disconnected, Some("offline"))
+      checkServer(Some(NotConnected.Disabled), "disabled", labels.Connection_disabled)
+      checkServer(None, "connected", labels.Connection_connected)
       val edit = button(".sidebar .edit")
       edit.click()
       render(ReactNode.empty)
