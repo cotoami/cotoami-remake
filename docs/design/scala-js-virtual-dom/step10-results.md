@@ -2753,3 +2753,22 @@ FooterProbe / TimelineProbe の名前なし。DIALOGS=1 + PATH=0 と既定で
 InputPasswordSpec / OwnerPasswordSpec 各構成12件成功。既定 fullLinkJS 成功、
 FooterBuild の true は10Aのみ。Rust 変更なし。次は6c FieldOwnerPassword、
 Desktop 識別子は110751から。
+
+### 6c — FieldOwnerPassword
+
+003a7b16 で OwnerPasswordSpec のプロフィール項目を静的 HTML から jsdom に
+移し、現行 React で11件成功。801e3443 で COTOAMI_VDOM_DIALOGS=1 のとき
+既存の div.field.owner-password を VDomHost に使用。表示条件と変更用の
+OpenModal 通知は両経路で共有。独自状態や購読は持たない。
+
+設定済みのローカル自身だけに表示され、再描画で同じボタンを保持し、
+クリックごとに changing=true を1回通知。親への切替で外したボタンからは
+通知されず、戻ると再度開けることを確認。認証失敗後の再入力とエラー解除は
+既存のモデル・入力フォームテストで確認。実認証、Desktop でのフォーカスや
+物理操作、P8 は未確認。Rust 変更なし。次は ModalSetOwnerPassword、識別子110751から。
+
+候補で sbt test fullLinkJS 312件、JS 23件成功。強制 React と既定で
+OwnerPasswordSpec / InputPasswordSpec 各12件成功。Vite は内部で再リンクするため
+既定と候補を別々にビルドし、両方成功（大きい chunk の警告あり）。
+target/field-candidate の JS に ShellProbe / EditorProbe / FooterProbe /
+TimelineProbe の名前なし。既定 fullLinkJS を再実行し FooterBuild の true は10Aのみ。
