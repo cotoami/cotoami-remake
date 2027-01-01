@@ -10,7 +10,7 @@ private trait Control extends js.Object {
   var checked: Boolean = js.native
 }
 
-final class Root(host: dom.Element) {
+final class Root(private var host: dom.Element) {
   private val doc = host.ownerDocument
   private final class EventBinding(var callback: dom.Event => Unit) {
     val listener: js.Function1[dom.Event, Unit] = e => callback(e)
@@ -37,6 +37,7 @@ final class Root(host: dom.Element) {
   private var failed: Option[Throwable] = None
   private var busy = false
   private def commit(work: => Unit): Unit = {
+    require(host != null, "Closed root")
     require(!busy, "Recursive root commit")
     require(failed.isEmpty, "Unmount failed tree before reuse")
     busy = true
@@ -82,6 +83,14 @@ final class Root(host: dom.Element) {
           case _ => ()
         }
       }
+  }
+
+  // A terminal owner may outlive its DOM through pending cleanup closures.
+  // Keep unmount reusable for owners that will render into the same host.
+  private[marubinotto] def close(): Unit = {
+    require(!busy, "Recursive root commit")
+    try unmount()
+    finally host = null
   }
 
   def unmount(): Unit = {

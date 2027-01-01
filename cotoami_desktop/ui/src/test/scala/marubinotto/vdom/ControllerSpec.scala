@@ -6,6 +6,24 @@ import html.*
 import Controller.*
 
 class ControllerSpec extends AnyFunSuite {
+  test("terminal cleanup releases the host even when a controller throws") {
+    Environment { (r, host) =>
+      val error = new IllegalStateException("cleanup failed")
+      val broken = Kind[Unit, Unit] { (_, _, _) =>
+        new Instance[Unit] {
+          def mount(u: Unit) = ()
+          def update(u: Unit) = ()
+          def dispose(): Unit = throw error
+        }
+      }
+      r.render(div(broken.bind(())(_ => ()))("mounted"))
+      assert(intercept[IllegalStateException](r.close()) eq error)
+      assert(!host.hasChildNodes())
+      r.close()
+      assert(intercept[IllegalArgumentException](r.render(VNode.Empty)).getMessage.contains("Closed root"))
+    }
+  }
+
   test("attached postorder, FIFO delivery and retained hosts") {
     Environment { (r, host) =>
       val q = scala.collection.mutable.Queue.empty[String]
@@ -87,6 +105,7 @@ class ControllerSpec extends AnyFunSuite {
             reads :+= host.querySelector("input").asInstanceOf[dom.html.Input].value
             intercept[IllegalArgumentException](r.render(VNode.Empty))
             intercept[IllegalArgumentException](r.unmount())
+            intercept[IllegalArgumentException](r.close())
           }
           def dispose() = ()
         }

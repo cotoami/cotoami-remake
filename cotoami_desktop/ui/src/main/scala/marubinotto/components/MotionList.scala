@@ -73,7 +73,7 @@ private class MotionHost(initial: MotionProps) extends MotionComponent(initial) 
   }
 
   def componentWillUnmount(): Unit = {
-    animator.cancel()
-    if (root != null) root.unmount()
+    try animator.cancel()
+    finally if (root != null) root.close()
   }
 }
