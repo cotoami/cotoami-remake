@@ -18,7 +18,7 @@ umask 077
 touch "$dir/tiles"
 "$dir/frames" "$pid" "$id" "$dir/tiles" >"$dir/meta" &
 capture=$!
-for i in $(seq 1 165); do
+for i in $(seq 1 500); do
   kill -0 "$capture" || break
   if grep -ql "check-$id" "$HOME"/Library/Logs/app.cotoami.webviewchecks/render-metrics/*.json; then break; fi
   sleep 1

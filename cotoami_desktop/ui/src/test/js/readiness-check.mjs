@@ -19,7 +19,7 @@ await build({
       const end=source.indexOf('    for (const [name, test]',start)
       if(start<0||end<start)throw Error('check driver changed')
       const checks = instrument || display
-        ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + instrument + ')'
+        ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + instrument + ', ' + (display && process.env.COTOAMI_DISPLAY_REPEAT === '1') + ')'
         : mode === 'repeat'
         ? 'restore, scroll, interrupt, menu, selections: () => selectionSets(20), repostVisits, selectionsPage: () => selectionSets(200), markdown, motion'
         : mode === '1'

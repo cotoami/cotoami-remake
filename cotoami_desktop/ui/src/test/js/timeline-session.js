@@ -1,7 +1,7 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
-export async function exercise({folder, articles, find, wait, until, input, require}, profile) {
-  const result = {profile, runs: [], width: innerWidth, height: innerHeight}
+export async function exercise({folder, articles, find, wait, until, input, require}, profile, repeat = false) {
+  const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
   const first = () => find(articles)
   const viewport = () => find(".timeline .scroll-viewport")
@@ -141,11 +141,14 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       mark.style.cssText = "position:fixed;top:8px;left:140px;width:16px;height:16px;z-index:2147483647;background:#ff00ff"
       await wait(5000)
     }
-    for (const [index,n] of (profile ? [20,200,200,200] : [20,200]).entries()) {
+    // Re-enter the room to reset pagination after each saved prepend.
+    const sizes = repeat ? Array(20).fill([20, 200]).flat() :
+      profile ? [20, 200, 200, 200] : [20, 200]
+    for (const [index,n] of sizes.entries()) {
       size = n
       if (index) await back()
       await load()
-      await interactions()
+      if (!repeat || index < 2) await interactions()
       for (let i=0; i<(profile && size===200 ? 20 : 1); i++) await edit(20*index + i)
       if (!profile) await prepend(index)
       await leave()

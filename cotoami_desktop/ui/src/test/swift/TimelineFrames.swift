@@ -10,6 +10,8 @@ final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     let height: Int
     let msPerTick: Double
     let epoch: Double
+    private var previousEpoch: Double?
+    private(set) var uncertainty = 0.0
     var frames = 0
     var calibrated = 0
 
@@ -42,7 +44,15 @@ final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         if mark & 255 > 195 && (mark >> 8) & 255 < 90 && (mark >> 16) & 255 > 195 {
             calibrated += 1
         }
-        var stamp = epoch + Double(time) * msPerTick
+        // Date.now() follows the wall clock, but displayTime is monotonic.
+        // Bracket each conversion and reject abrupt clock steps offline.
+        let before = Double(mach_absolute_time()) * msPerTick
+        let wall = Date().timeIntervalSince1970 * 1000
+        let after = Double(mach_absolute_time()) * msPerTick
+        let offset = wall - (before + after) / 2
+        uncertainty = max(uncertainty, after - before, abs(offset - (previousEpoch ?? epoch)))
+        previousEpoch = offset
+        var stamp = offset + Double(time) * msPerTick
         var hashes = [UInt32](repeating: 2166136261, count: (width/8)*(height/8))
         for y in 0..<(height/8 * 8) {
             for x in 0..<(width/8) {
@@ -88,14 +98,14 @@ struct Capture {
         let queue = DispatchQueue(label: "timeline.frames")
         try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: queue)
         try await stream.startCapture()
-        for _ in 0..<360 {
+        for _ in 0..<1020 {
             try await Task.sleep(for: .milliseconds(500))
             if FileManager.default.fileExists(atPath: path + ".stop") { break }
         }
         try await stream.stopCapture()
         queue.sync {}
         try file.close()
-        print(config.width, config.height, sink.frames, sink.calibrated,
+        print(config.width, config.height, sink.frames, sink.calibrated, sink.uncertainty,
               Date().timeIntervalSince1970 * 1000 - Double(mach_absolute_time()) * sink.msPerTick - sink.epoch)
     }
 }

@@ -11,12 +11,23 @@ _, batch, export, *options = sys.argv
 if options not in ([], ["--check-front"]):
     raise ValueError("expected ID session.json [--check-front]")
 root = Path("target") / ("display-" + batch)
-width, height, count, calibrated, drift = map(float, (root / "meta").read_text().split())
+# Legacy streams used one fixed offset, so validate their end drift.
+# New streams resample every frame and record the largest local step.
+meta = list(map(float, (root / "meta").read_text().split()))
+if len(meta) not in (5, 6):
+    raise ValueError("invalid capture metadata")
+width, height, count, calibrated, uncertainty = meta[:5]
 data = json.loads(Path(export).read_text())
 if (width, height) != (1534, 800) or (data["width"], data["height"]) != (width, height):
     raise ValueError("unexpected window geometry")
-if not calibrated or abs(drift) > 2 or len(data["runs"]) != 84 or data["profile"]:
+if not calibrated or abs(uncertainty) > 2 or len(data["runs"]) != (160 if data.get("repeat") else 84) or data["profile"]:
     raise ValueError("invalid calibration or incomplete session")
+if data.get("repeat"):
+    for size in (20, 200):
+        for action in ("prepend", "edit", "open", "close", "select", "clear"):
+            expected = 20 if action in ("prepend", "edit") else 10
+            if sum(r["size"] == size and r["action"] == action for r in data["runs"]) != expected:
+                raise ValueError("incomplete action group")
 cols = int(width // 8)
 stride = 8 + 4 * cols * int(height // 8)
 with (root / "tiles").open("rb") as stream:
