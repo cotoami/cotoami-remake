@@ -1037,10 +1037,15 @@ an internal WebKit root. The [post-cleanup measurements](scala-js-virtual-dom/st
 put all 120 candidate P3/P4/P8 operations below 100 ms at the 90% tile
 threshold. All tracked detached DOM samples cleared during idle after
 80 visits, but late post-exit WebContent footprint remained elevated.
-Editing also invoked more constructors than React at 200 rows.
-Inspector GC intervals and memory samples leave pause times and
-cumulative allocation bytes unresolved. Keep Timeline opt-in and defer
-Search pending those checks, sustained memory comparisons and P7.
+The [editor follow-up](scala-js-virtual-dom/step10-results.md#10d--editor-actions-and-uninstrumented-visits)
+isolates editor visibility from unrelated actions and details. Revisit
+that split if they start reading the editor state. At 200 rows median
+constructor calls on save fell by 29%, still 17% above React. Without
+constructor hooks or weak samples, WebContent footprint after 80 visits
+and 75 seconds idle was 38 MB higher in the candidate run. Inspector
+intervals and sampled heap sizes leave GC pauses and cumulative allocation
+bytes unresolved. Keep Timeline opt-in and defer Search pending memory
+and timing checks on the revised boundary and P7.
 Browser still requires its own dispatch, visibility and navigation tests.
 
 The [React follow-up](#react-fixes-after-step-9)
