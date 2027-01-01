@@ -1049,9 +1049,16 @@ missing parents, repost originals, room labels and loaded permissions.
 At 200 rows median body input construction per save fell from 400 to one.
 Some saves still resolved the full list. Matching P5 commits and P3/P4/P8
 display checks passed. After 80 visits and 75 seconds idle, two candidate
-runs ended at 362 and 267 MB versus 254 and 253 MB for React. Live samples
-do not explain the high run. Keep Timeline opt-in and defer Search pending
-memory attribution, cleanup, allocation and GC pause evidence and P7.
+runs ended at 362 and 267 MB versus 254 and 253 MB for React. The
+[same-process comparison](scala-js-virtual-dom/step10-results.md#10d--same-process-memory-breakdown-and-toolbar-reuse)
+found more dirty and less reclaimable WebKit malloc memory in the high
+run despite fewer outstanding bytes. The first post-GC JS snapshots
+differed by only 1,817 shallow bytes. Sharing immutable tool fields and
+icons reduced median constructor calls on save by 13% at 200 rows.
+Keep row actions and localized labels current. Two low runs after this
+change do not establish a fix for the high state. Keep Timeline opt-in
+and defer Search pending matched memory conditions, cleanup, allocation
+and GC pause evidence and P7.
 Browser still requires its own dispatch, visibility and navigation tests.
 
 The [React follow-up](#react-fixes-after-step-9)

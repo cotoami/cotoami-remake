@@ -1,0 +1,96 @@
+{
+  "markers": 2,
+  "clockSpreadMs": 0.105224609375,
+  "memory": [
+    {
+      "timeMs": 1798794061673,
+      "deltaMs": -5,
+      "footprint": 375523248,
+      "javascript": 67680083,
+      "jit": 36569088,
+      "images": 0,
+      "layers": 0,
+      "page": 269764781,
+      "other": 12206080
+    },
+    {
+      "timeMs": 1798794062177,
+      "deltaMs": 13,
+      "footprint": 375605168,
+      "javascript": 67682131,
+      "jit": 36569088,
+      "images": 0,
+      "layers": 0,
+      "page": 302219437,
+      "other": 12206080
+    },
+    {
+      "timeMs": 1798794062680,
+      "deltaMs": 31,
+      "footprint": 386418608,
+      "javascript": 67682131,
+      "jit": 36569088,
+      "images": 0,
+      "layers": 0,
+      "page": 280576173,
+      "other": 12206080
+    },
+    {
+      "timeMs": 1798794063181,
+      "deltaMs": 41,
+      "footprint": 386418608,
+      "javascript": 67682131,
+      "jit": 36569088,
+      "images": 0,
+      "layers": 0,
+      "page": 280510637,
+      "other": 12206080
+    },
+    {
+      "timeMs": 1798794063685,
+      "deltaMs": -50,
+      "footprint": 386418608,
+      "javascript": 67682131,
+      "jit": 36569088,
+      "images": 0,
+      "layers": 0,
+      "page": 280510637,
+      "other": 12206080
+    },
+    {
+      "timeMs": 1798794064190,
+      "deltaMs": -38,
+      "footprint": 386418608,
+      "javascript": 67682131,
+      "jit": 36569088,
+      "images": 0,
+      "layers": 0,
+      "page": 280510637,
+      "other": 12206080
+    },
+    {
+      "timeMs": 1798794064695,
+      "deltaMs": -28,
+      "footprint": 386418608,
+      "javascript": 67685203,
+      "jit": 36569088,
+      "images": 0,
+      "layers": 0,
+      "page": 280540333,
+      "other": 12238848
+    },
+    {
+      "timeMs": 1798794065200,
+      "deltaMs": -15,
+      "footprint": 386451376,
+      "javascript": 67685203,
+      "jit": 36569088,
+      "images": 0,
+      "layers": 0,
+      "page": 280540333,
+      "other": 12238848
+    }
+  ],
+  "heaps": [],
+  "gc": []
+}

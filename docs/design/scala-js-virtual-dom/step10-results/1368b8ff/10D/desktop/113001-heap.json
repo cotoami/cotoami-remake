@@ -1,0 +1,121 @@
+{
+  "markers": 2,
+  "clockSpreadMs": 0.60302734375,
+  "memory": [
+    {
+      "timeMs": 1798794075417,
+      "deltaMs": -45,
+      "footprint": 227018672,
+      "javascript": 33266447,
+      "jit": 1572864,
+      "images": 0,
+      "layers": 0,
+      "page": 206234865,
+      "other": 12337152
+    },
+    {
+      "timeMs": 1798794075428,
+      "deltaMs": 47,
+      "footprint": 267028400,
+      "javascript": 34619193,
+      "jit": 1572864,
+      "images": 0,
+      "layers": 0,
+      "page": 374259911,
+      "other": 12353536
+    },
+    {
+      "timeMs": 1798794075929,
+      "deltaMs": -39,
+      "footprint": 401000488,
+      "javascript": 34655033,
+      "jit": 1572864,
+      "images": 0,
+      "layers": 0,
+      "page": 230585543,
+      "other": 12337152
+    },
+    {
+      "timeMs": 1798794076429,
+      "deltaMs": -27,
+      "footprint": 236570664,
+      "javascript": 34655033,
+      "jit": 1572864,
+      "images": 0,
+      "layers": 0,
+      "page": 202929351,
+      "other": 12304384
+    },
+    {
+      "timeMs": 1798794076933,
+      "deltaMs": -13,
+      "footprint": 231868456,
+      "javascript": 34655033,
+      "jit": 1572864,
+      "images": 0,
+      "layers": 0,
+      "page": 202814663,
+      "other": 12304384
+    },
+    {
+      "timeMs": 1798794077438,
+      "deltaMs": -1,
+      "footprint": 231770152,
+      "javascript": 34655033,
+      "jit": 1572864,
+      "images": 0,
+      "layers": 0,
+      "page": 202814663,
+      "other": 12304384
+    },
+    {
+      "timeMs": 1798794077943,
+      "deltaMs": 12,
+      "footprint": 231770152,
+      "javascript": 34655033,
+      "jit": 1572864,
+      "images": 0,
+      "layers": 0,
+      "page": 202814663,
+      "other": 12304384
+    },
+    {
+      "timeMs": 1798794078448,
+      "deltaMs": 27,
+      "footprint": 231770152,
+      "javascript": 34658105,
+      "jit": 1572864,
+      "images": 0,
+      "layers": 0,
+      "page": 202844359,
+      "other": 12304384
+    }
+  ],
+  "heaps": [
+    {
+      "timeMs": 1798794075494,
+      "deltaMs": -19,
+      "footprint": 267028400,
+      "nodes": 240926,
+      "shallow": 19824696,
+      "code": 0
+    },
+    {
+      "timeMs": 1798794079510,
+      "deltaMs": -2,
+      "footprint": 254593088,
+      "nodes": 244061,
+      "shallow": 19997315,
+      "code": 29128
+    }
+  ],
+  "gc": [
+    {
+      "timeMs": 1798794075417,
+      "deltaMs": -45,
+      "footprint": 227018672,
+      "kind": "full",
+      "durationMs": 67.7485833875835
+    }
+  ]
+}

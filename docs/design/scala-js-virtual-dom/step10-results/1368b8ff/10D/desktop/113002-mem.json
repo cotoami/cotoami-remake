@@ -1,0 +1,125 @@
+{
+  "markers": 2,
+  "clockSpreadMs": 0.1396484375,
+  "memory": [
+    {
+      "timeMs": 1798794799867,
+      "deltaMs": 52,
+      "footprint": 323635192,
+      "javascript": 152845261,
+      "jit": 1589248,
+      "images": 0,
+      "layers": 0,
+      "page": 201999411,
+      "other": 21643264
+    },
+    {
+      "timeMs": 1798794800372,
+      "deltaMs": -37,
+      "footprint": 323274744,
+      "javascript": 152863182,
+      "jit": 1589248,
+      "images": 0,
+      "layers": 0,
+      "page": 202079794,
+      "other": 21643264
+    },
+    {
+      "timeMs": 1798794800876,
+      "deltaMs": -23,
+      "footprint": 323274744,
+      "javascript": 152863182,
+      "jit": 1589248,
+      "images": 0,
+      "layers": 0,
+      "page": 202096178,
+      "other": 21643264
+    },
+    {
+      "timeMs": 1798794801381,
+      "deltaMs": -16,
+      "footprint": 323274744,
+      "javascript": 152863182,
+      "jit": 1589248,
+      "images": 0,
+      "layers": 0,
+      "page": 201801266,
+      "other": 21643264
+    },
+    {
+      "timeMs": 1798794801886,
+      "deltaMs": -6,
+      "footprint": 323127288,
+      "javascript": 152863182,
+      "jit": 1589248,
+      "images": 0,
+      "layers": 0,
+      "page": 201719346,
+      "other": 21626880
+    },
+    {
+      "timeMs": 1798794802389,
+      "deltaMs": 6,
+      "footprint": 323061752,
+      "javascript": 152863182,
+      "jit": 1589248,
+      "images": 0,
+      "layers": 0,
+      "page": 201702962,
+      "other": 21626880
+    },
+    {
+      "timeMs": 1798794802894,
+      "deltaMs": 11,
+      "footprint": 323045368,
+      "javascript": 152863182,
+      "jit": 1589248,
+      "images": 0,
+      "layers": 0,
+      "page": 201702962,
+      "other": 21626880
+    },
+    {
+      "timeMs": 1798794803399,
+      "deltaMs": 25,
+      "footprint": 323045368,
+      "javascript": 152863184,
+      "jit": 1589248,
+      "images": 0,
+      "layers": 0,
+      "page": 201817648,
+      "other": 21626880
+    }
+  ],
+  "heaps": [],
+  "gc": [
+    {
+      "timeMs": 1798794800337,
+      "deltaMs": -2,
+      "footprint": 323274744,
+      "kind": "partial",
+      "durationMs": 0.7062498480081558
+    },
+    {
+      "timeMs": 1798794800390,
+      "deltaMs": 50,
+      "footprint": 323274744,
+      "kind": "partial",
+      "durationMs": 0.5812919698655605
+    },
+    {
+      "timeMs": 1798794803657,
+      "deltaMs": -24,
+      "footprint": 323045368,
+      "kind": "partial",
+      "durationMs": 0.6360001862049103
+    },
+    {
+      "timeMs": 1798794803706,
+      "deltaMs": 31,
+      "footprint": 323045368,
+      "kind": "partial",
+      "durationMs": 0.6164168007671833
+    }
+  ]
+}
