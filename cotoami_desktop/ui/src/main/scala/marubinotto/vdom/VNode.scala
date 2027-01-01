@@ -57,6 +57,11 @@ object html {
   val checked = Field[Boolean]((f, b) => f.copy(checked = Some(b)))
   private def handler(name: String) = Field[dom.Event => Unit]((f, h) =>
     f.copy(events = f.events.updated(name, h)))
+  val onDoubleClick = handler("dblclick")
+  val onMouseDown = handler("mousedown")
+  val onPointerDown = handler("pointerdown")
+  val onWheel = handler("wheel")
+  val onKeyDown = handler("keydown")
   val onClick = handler("click")
   val onMouseOver = handler("mouseover")
   val onInput = handler("input")

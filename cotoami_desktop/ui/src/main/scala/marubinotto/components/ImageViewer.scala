@@ -19,7 +19,7 @@ object ImageViewer {
   val labels = React.createContext(Labels())
 
   // None tracks the viewport. A fixed scale is relative to the original image.
-  private case class View(
+  private[components] case class View(
       x: Double = 0,
       y: Double = 0,
       scale: Option[Double] = None

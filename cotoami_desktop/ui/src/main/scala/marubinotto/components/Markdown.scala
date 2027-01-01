@@ -18,13 +18,13 @@ object Markdown {
     Fragment(children(MarkdownParser.parse(props.source), props)*)
   }
 
-  private val tags = Set(
+  private[components] val tags = Set(
     "p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "hr", "br",
     "strong", "em", "del", "a", "img", "ul", "ol", "li", "input",
     "pre", "code", "span", "table", "thead", "tbody", "tr", "th", "td",
     "section", "sup"
   )
-  private val tableContainers = Set("table", "thead", "tbody", "tr")
+  private[components] val tableContainers = Set("table", "thead", "tbody", "tr")
 
   private def children(parent: Node, props: Props): Seq[ReactNode] = {
     // HAST inserts formatting newlines that are invalid children of table rows.
