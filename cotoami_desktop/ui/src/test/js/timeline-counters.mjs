@@ -1,6 +1,6 @@
 // Only used by the disposable readiness-check build. Fail closed if the
 // fullLinkJS output changes. No production source or linker settings change.
-export function profileTimeline(source, id, census = false) {
+export function profileTimeline(source, id, census = false, lifetime = false) {
   const classes = {
     'cotoami.-Model.js': 'Model',
     'cotoami.repository.-Root.js': 'Repository',
@@ -11,11 +11,19 @@ export function profileTimeline(source, id, census = false) {
   if (!id.includes('cotoami-opt/')) return
   // Count emitted constructor calls, including super calls. This does not
   // assign byte sizes to objects or cover inlined allocations.
+  const tracked = {
+    $c_Lcotoami_subparts_TimelineView$Batch: "Batch",
+    $c_Lmarubinotto_vdom_VNode$Element: "Element",
+    $c_Lmarubinotto_vdom_Root$Mounted: "Mounted",
+    $c_Lmarubinotto_vdom_Memo$Boundary: "Boundary"
+  }
   let counted
   if (census) {
     counted = source.replace(/^function (\$c_[\w$]+)\([^\n]*\) \{$/gm, (line, cls) => {
       const family = cls.startsWith("$c_Lcotoami_") ? "app" :
         cls.startsWith("$c_Lmarubinotto_") ? "ui" : "library"
+      if (lifetime && Object.hasOwn(tracked, cls))
+        line += '\n globalThis.timelineTrace?.allocate("' + tracked[cls] + '", this);'
       return line + '\n globalThis.timelineTrace?.constructed?.("' + family + '", "' + cls + '");'
     })
     source = counted

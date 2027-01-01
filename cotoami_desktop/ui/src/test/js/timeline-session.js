@@ -1,7 +1,7 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
 export async function exercise({folder, articles, find, wait, until, input, require},
-    {inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
+    {lifetime, inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
   const soak = soakPairs > 0
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
@@ -24,7 +24,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     pass(ms) { count++; elapsed += ms },
     allocate(key, obj) {
       const n = allocations[key] = (allocations[key] || 0) + 1
-      if (key === "Model" || key === "Repository" || n % 200 === 1) watch(key, obj)
+      if (key === "Model" || key === "Repository" || key === "Batch" || n % (lifetime ? 197 : 200) === 1) watch(key, obj)
     }
   }
   const record = () => ({passes: count, inputMs: elapsed, ...allocations, ...(census ? constructors : {})})
@@ -98,7 +98,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     input(field, text)
     await wait(profile || plain || inspectEdit ? 350 : 800)
     // The save control may still be disabled after the debounce under load.
-    if (retain || soak || inspectEdit) await until(() => find(".modeless-edit-coto button.save:enabled"), "save enabled")
+    if (retain || soak || inspectEdit || lifetime) await until(() => find(".modeless-edit-coto button.save:enabled"), "save enabled")
     await measure("edit", find(".modeless-edit-coto button.save"),
       () => !find(selector) && post.textContent.includes(text),
       () => post.querySelector(".text-content p"))
@@ -133,6 +133,13 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       require(document.activeElement === dialog().querySelector("input[role=combobox]"), "focus")
       await measure("close", dialog().querySelector("button.close"), () => !dialog(),
         () => ({getBoundingClientRect: () => region}))
+    }
+  }
+  async function pressure() {
+    for (let i=0; i<180; i++) {
+      const batch = Array.from({length:90000}, (_,index) => ({index}))
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      require(batch.length === 90000, "allocation")
     }
   }
   async function leave() {
@@ -209,7 +216,19 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       if (index) await back()
       await load()
       if (!repeat || index < 2) await interactions()
-      for (let i=0; i<(soak ? 3 : profile && size===200 ? 20 : 1); i++) await edit(20*index + i)
+      const round = lifetime && size === 200 ? {loaded: sample()} : null
+      for (let i=0; i<(soak ? 3 : profile && size===200 ? 20 : 1); i++) {
+        await edit(20*index + i)
+        if (round && !i) round.first = sample()
+      }
+      if (round) {
+        round.edited = sample()
+        await pressure()
+        guard()
+        require(rows().length === size, "lost page under pressure")
+        round.mounted = sample()
+        ;(result.rounds ??= []).push(round)
+      }
       if (!profile && !plain) await prepend(index)
       await leave()
       if (soak) {
@@ -223,6 +242,10 @@ export async function exercise({folder, articles, find, wait, until, input, requ
         const live = living()
         const dom = Object.fromEntries(["viewport", "list", "article", "button"].map(k => [k, live[k]]))
         ;(result.exits ??= []).push({size, left, time: Date.now(), dom, counts: record()})
+      }
+      if (round) {
+        await pressure()
+        round.detached = sample()
       }
       if (profile) (result.visits ??= []).push(sample())
     }
@@ -269,11 +292,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
         }
       }
       // Separate from the timing and allocation observation windows.
-      for (let i=0; i<180; i++) {
-        const batch = Array.from({length:90000}, (_,index) => ({index}))
-        await new Promise(resolve => requestAnimationFrame(resolve))
-        require(batch.length === 90000, "allocation")
-      }
+      await pressure()
       result.pressure = sample()
       if (soak) {
         await wait(15000)

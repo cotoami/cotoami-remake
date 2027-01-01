@@ -24,3 +24,14 @@ test("Desktop census groups Scala.js constructor calls and preserves sampled obj
   assert.deepEqual(counts, ["library", "ui", "app"])
   assert.equal(runInNewContext(code).ok, true)
 })
+
+test("lifetime probes observe generated VDOM objects only in the dedicated run", () => {
+  const file = "cotoami-opt/internal.js"
+  const source = "function $c_Lmarubinotto_vdom_Root$Mounted() {\n}\nnew $c_Lmarubinotto_vdom_Root$Mounted()"
+  const objects = []
+  const context = {timelineTrace: {allocate: (key, obj) => objects.push([key, obj])}}
+  runInNewContext(profileTimeline(source, file, true), context)
+  assert.equal(objects.length, 0)
+  const mounted = runInNewContext(profileTimeline(source, file, true, true), context)
+  assert.deepEqual(objects, [["Mounted", mounted]])
+})
