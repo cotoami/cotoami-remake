@@ -56,8 +56,10 @@ private[subparts] object DraftEditor {
     private var published = initial
     def receive(value: String): Unit =
       if (value != observed) {
-        if (draft == published && observed == published) {
-          draft = value
+        // A restore can arrive while the first edit is still debouncing.
+        // Preserve that edit, but compare a later undo against the restore.
+        if (observed == published) {
+          if (draft == published) draft = value
           published = value
         }
         observed = value

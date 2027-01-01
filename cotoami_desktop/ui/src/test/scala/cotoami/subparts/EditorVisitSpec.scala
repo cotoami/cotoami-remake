@@ -16,6 +16,18 @@ class EditorVisitSpec extends AnyFunSuite {
     geomap = SectionGeomap.Model(SectionGeomap.DefaultRemotePmtilesUrl)
   )
 
+  test("clearing an edit after a late restore publishes the empty draft") {
+    val field = new DraftEditor.Field("")
+    field.draft = "editing"
+    field.receive("restored")
+    assert(field.draft == "editing")
+    field.draft = ""
+    var sent = List.empty[String]
+    field.flush(s => sent = s :: sent)
+    field.flush(s => sent = s :: sent)
+    assert(sent == List(""))
+  }
+
   test("latest local text survives delayed publication and flushes once") {
     val field = new DraftEditor.Field("")
     var sent = List.empty[String]
