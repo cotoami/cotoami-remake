@@ -2876,3 +2876,18 @@ DIALOGS=1 + PATH=0 と既定で PaneHeaderSpec 各4件成功。既定 fullLinkJS
 実保存・切断、Desktop 物理操作・IME・P8 未確認。Rust 変更なし。
 次は6d ModalNewIto。選択1件の場合のみ PartsIto.sectionDescription の入力を表示。
 識別子110751から。
+
+### 6d — ModalNewIto
+
+68a06ac8 で NavigationChecks に日本語タイトルと操作名、両端の反転、選択解除、
+説明の長さ超過、処理中、複数選択時の件数・一覧通知を追加。現行 React 4件成功。
+8言語の ModalNewIto 4キーを確認。モデルに ReactNode なし。a1d48abe で
+DIALOGS=1 の反転・接続・チェックボックス・複数選択ボタンに VDomHost を使用。
+PartsIto.sectionDescription は選択1件のみ入力を表示。プレビューは6g・6h、共通枠は6k。
+
+候補 sbt test fullLinkJS 315件、JS 23件成功。Vite target/new-ito-dist 成功
+（大きい chunk の警告あり）。JS に ShellProbe / EditorProbe / FooterProbe /
+TimelineProbe / ReadOnlyDialogProbe / PaneHeaderProbe の名前なし。
+DIALOGS=1 + PATH=0 と既定で PaneHeaderSpec 各4件成功。既定 fullLinkJS 成功。
+実接続・Desktop 物理操作・IME・P8 未確認。Rust 変更なし。
+次は6d ModalPromote の CotonomaForm / CotoForm と操作。識別子110751から。
