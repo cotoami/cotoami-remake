@@ -1,7 +1,16 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
+import {captureExit, inspectExit} from "./timeline-exits.mjs"
+
 export async function exercise({folder, articles, find, wait, until, input, require},
-    {breakdown, lifetime, inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
+    {exits, breakdown, lifetime, inspectEdit, plain, profile, repeat, census, retain, soakPairs}) {
+  const visits = []
+  function survivors() {
+    return visits.flatMap((refs, visit) => {
+      const sample = inspectExit(refs)
+      return sample.live.length ? [{visit, ...sample}] : []
+    })
+  }
   const soak = soakPairs > 0
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
@@ -144,6 +153,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
   }
   async function leave() {
     const old = viewport()
+    if (exits) visits.push(captureExit(old, find(".timeline .posts"), first()))
     if (retain) {
       // An outgoing property edge identifies the owner without rooting it.
       const visit = refs.viewport?.length ?? 0
@@ -234,9 +244,11 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       if (soak) {
         // Compare equal post-exit phases, before inducing any allocation pressure.
         const left = Date.now()
+        const detached = exits && survivors()
         await wait(1000)
         if (plain) {
           ;(result.exits ??= []).push({size, left, time: Date.now()})
+          if (exits) Object.assign(result.exits.at(-1), {detached, survivors: survivors()})
           continue
         }
         const live = living()
@@ -257,6 +269,13 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       result.idleEnd = Date.now()
       await wait(60000)
       result.settled = Date.now()
+      if (exits) {
+        result.idle = survivors()
+        await pressure()
+        result.afterPressure = survivors()
+        await wait(15000)
+        result.final = survivors()
+      }
       if (breakdown) installMemoryProbe()
     }
     if (profile) {
