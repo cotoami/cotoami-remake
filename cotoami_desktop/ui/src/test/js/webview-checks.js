@@ -914,7 +914,15 @@ async function repostVisits() {
 }
 
 async function pinLayouts() {
-  const selector = ".pins .layout-switch"
+  // A fresh profile starts folded. Opening Stock changes the SplitPane
+  // key, so collect the controls only after the old pane is gone.
+  const folded = find(".stock.pane.folded")
+  if (folded) {
+    folded.click()
+    await until(() => !folded.isConnected && find(".stock.pane:not(.folded) .pins .layout-switch"),
+      "open Stock")
+  }
+  const selector = ".stock.pane:not(.folded) .pins .layout-switch"
   const group = find(selector)
   require(group, "layout switch")
   const names = ["columns", "masonry", "document"]
@@ -926,5 +934,5 @@ async function pinLayouts() {
     require(find(selector) === group && group.querySelectorAll(":disabled").length === 1,
       "layout identity")
   }
-  return names
+  return { openedStock: !!folded, layouts: names }
 }
