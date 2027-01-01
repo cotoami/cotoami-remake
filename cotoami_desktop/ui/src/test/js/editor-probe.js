@@ -1,0 +1,97 @@
+const wait = ms => new Promise(r => setTimeout(r, ms))
+const check = (ok, msg) => { if (!ok) throw Error(msg + ' ' + JSON.stringify(events)) }
+const find = s => document.querySelector(s)
+window.events = []
+document.body.innerHTML = '<div id="app"></div>'
+function input(field, value, type = 'insertText') {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, value)
+  field.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:type}))
+}
+async function run() {
+  await import('../../../target/editor-probe/main.js')
+  draw('text', true)
+  await wait(150)
+  const f = find('textarea')
+  f.focus()
+  input(f, 'ABCD')
+  f.setSelectionRange(1,3)
+  await wait(50)
+  draw('text', false)
+  await wait(50)
+  check(find('textarea') === f && document.activeElement === f &&
+    f.selectionStart === 1 && f.selectionEnd === 3, 'selection '+[find('textarea')===f,document.activeElement===f,f.selectionStart,f.selectionEnd,f.value])
+  check(document.execCommand('insertText', false, '日本') && f.value === 'A日本D', 'replace')
+  await wait(40)
+  check(document.execCommand('undo') && f.value === 'ABCD', 'undo')
+  input(f, 'A日本語D', 'insertFromPaste')
+  await wait(40)
+  f.blur()
+  await wait(350)
+  check(events.join() === 'body A日本語D,blur', 'paste/blur')
+  events.length = 0
+  const compose = type => f.dispatchEvent(new CompositionEvent('composition'+type,{bubbles:true}))
+  const key = () => f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true,bubbles:true}))
+  f.focus()
+  compose('start')
+  input(f,'に')
+  await wait(400)
+  key()
+  check(!events.length,'preedit')
+  input(f,'日本語')
+  await wait(40)
+  compose('end')
+  key()
+  await wait(350)
+  const confirmation = events.slice()
+  // The reference fixture deliberately withholds parent acknowledgement.
+  // Report duplicate publications independently of shortcut count and order.
+  check(confirmation[0] === 'body 日本語' && confirmation.filter(s => s === 'post').length === 1 &&
+    confirmation.every(s => s === 'post' || s === 'body 日本語'), 'confirmation')
+  if (candidate) check(confirmation.length === 2, 'duplicate publication')
+  input(f, '- item')
+  await wait(50)
+  f.setSelectionRange(6,6)
+  const edit = async (key, shiftKey = false) => {
+    f.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,bubbles:true,cancelable:true}))
+    await wait(50)
+  }
+  await edit('Enter')
+  check(f.value === '- item\n- ' && f.selectionStart === 9, 'list')
+  await edit('Tab')
+  check(f.value === '- item\n    - ' && f.selectionStart === 13, 'indent')
+  await edit('Tab',true)
+  check(f.value === '- item\n- ' && f.selectionStart === 9, 'outdent')
+  f.blur()
+  await wait(50)
+  for (const [mode,selector,label] of [['text','.summary','summary'],['name','.cotonoma-name','name']]) {
+    draw('off',false)
+    await wait(80)
+    draw(mode, true)
+    await wait(80)
+    events.length = 0
+    const field = find(selector)
+    field.focus()
+    field.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}))
+    input(field,'に')
+    await wait(370)
+    check(!events.length,'paused preedit')
+    input(field,'日')
+    await wait(50)
+    field.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}))
+    await wait(60)
+    check(events.length && events.every(s => s === label+' 日'),'end')
+    events.length = 0
+    input(field,'日本')
+    await wait(370)
+    check(events.join() === label+' 日本','debounce')
+    input(field,'obsolete')
+    await wait(40)
+    draw('off',false)
+    await wait(60)
+    draw(mode,true)
+    await wait(350)
+    check(!field.isConnected && !find(selector).value && !events.some(s=>s.includes('obsolete')), 'dispose')
+  }
+  document.body.setAttribute('result','bridge editor candidate='+candidate+' confirmation='+JSON.stringify(confirmation)+' ok')
+}
+run().catch(e=>document.body.setAttribute('result',String(e)+' '+e.stack?.slice(0,140)))
