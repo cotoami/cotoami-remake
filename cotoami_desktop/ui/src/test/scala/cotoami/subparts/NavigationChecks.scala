@@ -70,7 +70,24 @@ object NavigationChecks {
     require(columns != button(".layout-columns"))
     given Model = base
     given (Into[Msg] => Unit) = send(4)
-    render(ModalConfirm(ModalConfirm.Model(html.span()("message"), Msg.UnfocusNode)))
+    def confirm(lang: String, author: Option[Node]): Unit = {
+      val text = I18n.fromBcp47(lang).text
+      val message = text.ConfirmDeleteOthersCoto(author.map(PartsNode.spanNode))
+      render(ModalConfirm(ModalConfirm.Model(message, Msg.UnfocusNode)))
+    }
+    val css = "section.confirmation-message .delete-others-coto"
+    confirm("en", Some(node))
+    require(el(css).textContent == "As an owner, you are about to delete a coto posted by:N")
+    require(el(css + " img.node-icon").getAttribute("alt") == "N")
+    el(css + " .node").click()
+    require(calls.last == (4 -> modeless.ModelessNodeProfile.Msg.Open(node.id).into))
+    calls = calls.dropRight(1)
+    confirm("ja", Some(node))
+    require(el(css).textContent == "N さんの投稿をオーナーとして削除してもよろしいですか？")
+    confirm("ja", None)
+    require(el(css).textContent == " さんの投稿をオーナーとして削除してもよろしいですか？")
+    render(ModalConfirm(ModalConfirm.Model("message", Msg.UnfocusNode)))
+    require(el("section.confirmation-message").textContent == "message")
     val ok = button(".buttons button:last-child")
     button(".buttons .cancel").click()
     ok.click()
