@@ -1,8 +1,6 @@
 package cotoami.i18n.text
 
 import marubinotto.components.{FixedAspectCrop, ImageViewer}
-import marubinotto.react.Fragment
-import marubinotto.react.html._
 
 import cotoami.i18n.{DeleteOthersPrompt, Text}
 
@@ -274,9 +272,8 @@ object ko extends Text {
 
   val iconCrop = FixedAspectCrop.Labels("화살표 키로 이미지 이동", "확대/축소")
   val ModalNodeIcon_title = "노드 아이콘 변경"
-  val ModalNodeIcon_inputImage = Fragment(
+  val ModalNodeIcon_inputImage = (
     "여기에 이미지 파일을 드래그 앤 드롭하거나,",
-    br(),
     "클릭하여 선택하세요"
   )
 

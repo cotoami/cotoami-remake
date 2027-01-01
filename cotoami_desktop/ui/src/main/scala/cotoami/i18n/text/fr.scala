@@ -1,8 +1,6 @@
 package cotoami.i18n.text
 
 import marubinotto.components.{FixedAspectCrop, ImageViewer}
-import marubinotto.react.Fragment
-import marubinotto.react.html._
 
 import cotoami.i18n.{DeleteOthersPrompt, Text}
 
@@ -276,9 +274,8 @@ object fr extends Text {
 
   val iconCrop = FixedAspectCrop.Labels("Déplacer l’image avec les flèches", "Zoom")
   val ModalNodeIcon_title = "Changer l'Icône du Nœud"
-  val ModalNodeIcon_inputImage = Fragment(
+  val ModalNodeIcon_inputImage = (
     "Glissez et déposez un fichier image ici,",
-    br(),
     "ou cliquez pour en sélectionner un"
   )
 

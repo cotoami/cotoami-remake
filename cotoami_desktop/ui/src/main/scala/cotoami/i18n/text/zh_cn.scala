@@ -1,8 +1,6 @@
 package cotoami.i18n.text
 
 import marubinotto.components.{FixedAspectCrop, ImageViewer}
-import marubinotto.react.Fragment
-import marubinotto.react.html._
 
 import cotoami.i18n.{DeleteOthersPrompt, Text}
 
@@ -274,9 +272,8 @@ object zh_cn extends Text {
 
   val iconCrop = FixedAspectCrop.Labels("使用方向键移动图像", "缩放")
   val ModalNodeIcon_title = "更改节点图标"
-  val ModalNodeIcon_inputImage = Fragment(
+  val ModalNodeIcon_inputImage = (
     "将图片文件拖放到这里，",
-    br(),
     "或点击选择一个"
   )
 

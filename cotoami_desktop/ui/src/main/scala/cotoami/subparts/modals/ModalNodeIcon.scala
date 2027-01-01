@@ -18,7 +18,8 @@ import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.Node
 import cotoami.repository.Nodes
 import cotoami.backend.{ErrorJson, NodeBackend}
-import cotoami.subparts.{InputFile, Modal}
+import cotoami.subparts.{InputFile, Modal, PanelBuild}
+import marubinotto.vdom.html as v
 
 object ModalNodeIcon {
 
@@ -27,7 +28,7 @@ object ModalNodeIcon {
   /////////////////////////////////////////////////////////////////////////////
 
   case class Model(
-      sourceImage: Option[(dom.Blob, String)] = None,
+      sourceImage: Option[dom.Blob] = None,
       area: Option[Area] = None,
       saving: Boolean = false,
       error: Option[String] = None
@@ -60,7 +61,7 @@ object ModalNodeIcon {
     msg match {
       case Msg.ImageInput(image) =>
         default.copy(_1 =
-          model.copy(sourceImage = Some(image, dom.URL.createObjectURL(image)))
+          model.copy(sourceImage = Some(image), area = None)
         )
 
       case Msg.CropChanged(area) =>
@@ -68,8 +69,8 @@ object ModalNodeIcon {
 
       case Msg.Save =>
         (model.sourceImage, model.area) match {
-          case (Some((_, url)), Some(area)) if !model.saving =>
-            val save = FixedAspectCrop.getCroppedImg(url, area)
+          case (Some(blob), Some(area)) if !model.saving =>
+            val save = withImageUrl(blob)(url => FixedAspectCrop.getCroppedImg(url, area))
               .flatMap(Browser.encodeAsBase64(_, true))
               .attempt.flatMap {
                 case Right(Right(base64)) =>
@@ -108,6 +109,9 @@ object ModalNodeIcon {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[cotoami] def withImageUrl[A](blob: dom.Blob)(use: String => IO[A]): IO[A] =
+    IO(dom.URL.createObjectURL(blob)).bracket(use)(url => IO(dom.URL.revokeObjectURL(url)))
+
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
@@ -118,22 +122,26 @@ object ModalNodeIcon {
     )(
       context.i18n.text.ModalNodeIcon_title
     )(
-      model.sourceImage.map(image => divPreview(image._2, model))
+      if (PanelBuild.dialogs) candidate(model)
+      else model.sourceImage.map(image => divPreview(image, model))
         .getOrElse(
           InputFile(
-            message = context.i18n.text.ModalNodeIcon_inputImage,
+            message = {
+              val (drop, select) = context.i18n.text.ModalNodeIcon_inputImage
+              Fragment(drop, br(), select)
+            },
             onSelect = file => dispatch(Msg.ImageInput(file))
           )
         )
     )
 
   private def divPreview(
-      imageUrl: String,
+      blob: dom.Blob,
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     div(className := "preview")(
       sectionCrop(
-        CropProps(imageUrl, model.saving, context.i18n.text.iconCrop, dispatch)
+        CropProps(blob, model.saving, context.i18n.text.iconCrop, dispatch)
       ),
       div(className := "buttons")(
         button(
@@ -153,22 +161,56 @@ object ModalNodeIcon {
     )
 
   private case class CropProps(
-      imageUrl: String,
+      blob: dom.Blob,
       saving: Boolean,
       labels: FixedAspectCrop.Labels,
       dispatch: Into[AppMsg] => Unit
   )
 
   private val sectionCrop = FunctionalComponent[CropProps] { props =>
-    useEffect(
-      () => { () => dom.URL.revokeObjectURL(props.imageUrl) },
-      Seq(props.imageUrl)
-    )
-    FixedAspectCrop(
-      props.imageUrl,
+    val (url, setUrl) = useState(Option.empty[String])
+    useLayoutEffect(() => {
+      val preview = dom.URL.createObjectURL(props.blob)
+      setUrl(Some(preview))
+      () => dom.URL.revokeObjectURL(preview)
+    }, Seq(props.blob))
+    url.map(image => FixedAspectCrop(
+      image,
       area => props.dispatch(Msg.CropChanged(area)),
       props.saving,
       props.labels
-    )
+    ))
+  }
+
+  private def candidate(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    val text = context.i18n.text
+    model.sourceImage match {
+      case None =>
+        val (drop, select) = text.ModalNodeIcon_inputImage
+        VDomHost("dialog-body", InputFile.view(
+          v.group()(drop, v.br()(), select),
+          file => dispatch(Msg.ImageInput(file))
+        ))
+      case Some(blob) =>
+        VDomHost("preview", v.group()(
+          FixedAspectCrop.view(blob, area => dispatch(Msg.CropChanged(area)),
+            model.saving, text.iconCrop),
+          v.div(v.className := "buttons")(
+            v.button(
+              v.`type` := "button",
+              v.className := "cancel contrast outline",
+              v.onClick := (_ => dispatch(Modal.Msg.CloseModal(classOf[Modal.NodeIcon])))
+            )("Cancel"),
+            v.button(
+              v.`type` := "button",
+              v.disabled := !model.readyToSave,
+              v.ariaBusy := model.saving.toString,
+              v.onClick := (_ => if (model.readyToSave) dispatch(Msg.Save))
+            )("OK")
+          )
+        ))
+    }
   }
 }

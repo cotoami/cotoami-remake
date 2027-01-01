@@ -369,6 +369,41 @@ object NavigationChecks {
       require(calls.takeRight(2).map(_._2) == Vector(
         ModalPromote.Msg.CotoFormMsg(EditorCoto.CotoForm.Msg.TogglePreview).into,
         Modal.Msg.OpenModal(Modal.Confirm(text.ModalPromote_confirm, ModalPromote.Msg.Promote)).into))
+      render(ReactNode.empty)
+      val icon = ModalNodeIcon.Model()
+      def showIcon(state: ModalNodeIcon.Model, lang: String): Unit = {
+        val ctx = base.copy(i18n = I18n.fromBcp47(lang))
+        render(ModalNodeIcon(state)(using ctx, send(6)))
+        val text = ctx.i18n.text
+        if (state.sourceImage.isEmpty) {
+          val (drop, select) = text.ModalNodeIcon_inputImage
+          require(el(".input-file label").textContent == drop + select)
+          require(el(".input-file label br") != null)
+        } else {
+          require(el(".crop-frame").getAttribute("aria-label") == text.iconCrop.move)
+          require(el(".crop input").getAttribute("aria-label") == text.iconCrop.zoom)
+        }
+      }
+      showIcon(icon, "en")
+      showIcon(icon, "ja")
+      val blob = new dom.Blob(scala.scalajs.js.Array("image"))
+      val selected = icon.copy(sourceImage = Some(blob))
+      showIcon(selected, "en")
+      val ok = button(".buttons button:last-child")
+      require(ok.disabled)
+      val previewUrl = el(".crop img").getAttribute("src")
+      val cropped = selected.copy(area = Some(marubinotto.components.SquareCrop.Area(0, 0, 10)))
+      showIcon(cropped, "ja")
+      require(!ok.disabled && el(".crop img").getAttribute("src") == previewUrl)
+      ok.click()
+      showIcon(cropped.copy(saving = true), "ja")
+      require(ok.disabled && ok.getAttribute("aria-busy") == "true")
+      ok.click()
+      button(".buttons .cancel").click()
+      require(calls.takeRight(2).map(_._2) == Vector(
+        ModalNodeIcon.Msg.Save.into,
+        Modal.Msg.CloseModal(classOf[Modal.NodeIcon]).into))
+      render(ReactNode.empty)
     } finally {
       node.revokeIconUrl()
       other.revokeIconUrl()

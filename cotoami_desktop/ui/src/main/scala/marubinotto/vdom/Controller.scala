@@ -17,6 +17,7 @@ object Controller {
     }
   }
   object Part {
+    def image(): Part[dom.html.Image] = new Part("img")
     def input(): Part[dom.html.Input] = new Part("input")
     def div(): Part[dom.html.Div] = new Part("div")
   }

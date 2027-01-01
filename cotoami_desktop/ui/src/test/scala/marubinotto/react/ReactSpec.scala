@@ -2,6 +2,7 @@ package marubinotto.react
 
 import org.scalatest.funsuite.AsyncFunSuite
 import org.scalajs.dom
+import cotoami.subparts.BlobLookup
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 import html.*
@@ -129,13 +130,27 @@ class ReactSpec extends ReactMount {
     }
   }
 
-  test("icon preview rolls back cancelled drags and commits only the active pointer") {
+  test("React icon preview rolls back cancelled drags and commits only the active pointer") {
+    checkCrop(false)
+  }
+
+  test("VDOM icon preview handles drags, zoom, keys, replacement and disposal") {
+    checkCrop(true)
+  }
+
+  private def checkCrop(candidate: Boolean) = {
     mounted { (root, container) =>
       import marubinotto.components.{FixedAspectCrop, SquareCrop}
       var changes = Vector.empty[SquareCrop.Area]
-      Flush(() =>
-        root.render(FixedAspectCrop("icon.png", area => changes :+= area))
-      )
+      val blob = new dom.Blob(js.Array("image"))
+      def render(input: dom.Blob, busy: Boolean = false): Unit =
+        Flush(() => root.render(
+          if (candidate) VDomHost("preview", FixedAspectCrop.view(
+            input, area => changes :+= area, busy, FixedAspectCrop.Labels()
+          ))
+          else FixedAspectCrop("icon.png", area => changes :+= area)
+        ))
+      render(blob)
       val window = dom.window.asInstanceOf[js.Dynamic]
       val image = container.querySelector("img").asInstanceOf[dom.html.Image]
       def dimension(name: String, size: Int): Unit =
@@ -181,6 +196,31 @@ class ReactSpec extends ReactMount {
       pointer("lostpointercapture", 50)
       assert(changes.last == SquareCrop.Area(300, 0, 600))
       assert(image.style.left == "-50%")
+      if (candidate) {
+        val url = image.src
+        val range = container.querySelector("input").asInstanceOf[dom.html.Input]
+        def arrow(): Unit = {
+          frame.dispatchEvent(js.Dynamic.newInstance(window.KeyboardEvent)(
+            "keydown", js.Dynamic.literal(key = "ArrowRight", shiftKey = true)
+          ))
+        }
+        render(blob, busy = true)
+        arrow()
+        assert(range.disabled && changes.size == 2 && image.src == url)
+        render(blob)
+        arrow()
+        assert(changes.last.x == 290)
+        range.value = range.max
+        range.dispatchEvent(js.Dynamic.newInstance(window.Event)("input").asInstanceOf[dom.Event])
+        assert(changes.last.side < 600)
+        render(new dom.Blob(js.Array("image")))
+        assert(range.disabled && image.src != url && !BlobLookup(url).isDefined)
+        assert(BlobLookup(image.src).isDefined)
+        Flush(() => root.render(div("closed")))
+        assert(!BlobLookup(image.src).isDefined)
+        arrow()
+        assert(changes.size == 4)
+      }
     }
   }
 

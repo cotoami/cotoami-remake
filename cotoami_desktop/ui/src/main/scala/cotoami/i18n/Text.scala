@@ -1,7 +1,6 @@
 package cotoami.i18n
 
 import marubinotto.components.{FixedAspectCrop, ImageViewer}
-import marubinotto.react.ReactNode
 
 final case class DeleteOthersPrompt(
     author: Option[cotoami.models.Node],
@@ -234,7 +233,7 @@ trait Text {
 
   val iconCrop: FixedAspectCrop.Labels
   val ModalNodeIcon_title: String
-  val ModalNodeIcon_inputImage: ReactNode
+  val ModalNodeIcon_inputImage: (String, String)
 
   val ModelessGeomap_title: String
   val ModelessNewCoto_title: String
