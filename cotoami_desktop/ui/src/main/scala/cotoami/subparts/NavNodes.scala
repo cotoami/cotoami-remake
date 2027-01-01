@@ -176,8 +176,8 @@ object NavNodes {
         v.button(
           v.className := s"$css default focusable$suffix",
           v.disabled := focused,
-          v.attr("data-tooltip") := tip,
-          v.attr("data-placement") := "right",
+          v.dataTooltip := tip,
+          v.dataPlacement := "right",
           v.onClick := (_ => if (!focused) dispatch(action))
         )(children*),
         Option.when(unread)(
@@ -189,7 +189,7 @@ object NavNodes {
     def row(node: Node, css: String, unread: Boolean) = {
       val status = nodes.parentStatus(node.id).flatMap(ViewConnectionStatus(_).onlyIfNotConnected)
       val tip = status.fold(node.name)(s => s"${node.name} (${s.title})")
-      v.Tag("li")(v.key := node.id.uuid, v.className := css)(
+      v.li(v.key := node.id.uuid, v.className := css)(
         focusButton("node", tip, nodes.isFocusing(node.id), unread)(AppMsg.FocusNode(node.id))(
           image(node),
           status.map(s => v.span(v.className := s"status ${s.className}")(PartsNode.statusIcon(s)))
@@ -203,8 +203,8 @@ object NavNodes {
     } yield v.group()(
       v.button(
         v.className := "node default switch-back",
-        v.attr("data-tooltip") := s"Back to ${local.name}",
-        v.attr("data-placement") := "right",
+        v.dataTooltip := s"Back to ${local.name}",
+        v.dataPlacement := "right",
         v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.SwitchNode(self, local))))
       )(image(local, "local"), image(self, "self")),
       v.div(v.className := "separator")()
@@ -219,12 +219,12 @@ object NavNodes {
       v.div(v.className := "separator")(),
       v.button(
         v.className := "default tool add",
-        v.attr("data-tooltip") := context.i18n.text.NavNodes_addNode,
-        v.attr("data-placement") := "right",
+        v.dataTooltip := context.i18n.text.NavNodes_addNode,
+        v.dataPlacement := "right",
         v.onMouseOver := (_.stopPropagation()),
         v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.Incorporate())))
       )(icon("add")),
-      v.Tag("ul")(v.className := "nodes")(
+      v.ul(v.className := "nodes")(
         nodes.self.map(row(_, "self", nodes.anyUnreadPostsInSelf)),
         nodes.parentNodes.map(n => row(n, "parent", nodes.parents.anyUnreadPostsIn(n.id)))
       )
