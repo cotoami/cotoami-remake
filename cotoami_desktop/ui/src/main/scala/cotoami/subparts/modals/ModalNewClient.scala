@@ -21,7 +21,7 @@ import cotoami.backend.{
   ErrorJson
 }
 import cotoami.subparts.forms.{field, fieldInput}
-import cotoami.subparts.Modal
+import cotoami.subparts.{Modal, PanelBuild, PanelNodes}
 import cotoami.subparts.PartsNode
 
 object ModalNewClient {
@@ -165,13 +165,22 @@ object ModalNewClient {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    Modal.view(
+    Modal.shell(
       dialogClasses = "new-client",
       closeButton = Some((classOf[Modal.NewClient], dispatch)),
       error = model.error
     )(
-      context.i18n.text.ModalNewClient_title
+      h1()(context.i18n.text.ModalNewClient_title)
     )(
+      if (PanelBuild.dialogs)
+        marubinotto.react.VDomHost("dialog-body", candidate(model))
+      else reactBody(model)
+    )
+
+  private def reactBody(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode =
+    div(className := "dialog-body")(
       Option.when(model.registered) {
         section(className := "notice")(
           materialSymbol("check_circle", "completed"),
@@ -232,4 +241,83 @@ object ModalNewClient {
         )
       )
     )
+
+  private def candidate(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    val t = context.i18n.text
+    val values = model.childInput
+    val validation =
+      if (model.registered) Validation.Result.notYetValidated
+      else model.nodeIdValidation
+
+    def privilege(id: String, label: String, checked: Boolean, change: Option[Msg]) =
+      v.label(v.htmlFor := id)(
+        v.input(
+          v.id := id,
+          v.`type` := "checkbox",
+          v.checked := checked,
+          v.disabled := (model.registered || change.isEmpty),
+          v.onChange := (_ => if (!model.registered) change.foreach(msg => dispatch(msg)))
+        ),
+        label
+      )
+
+    v.group()(
+      model.generatedPassword.map(_ =>
+        v.section(v.className := "notice")(
+          v.span(v.className := "material-symbols completed")("check_circle"),
+          t.ModalNewClient_registered
+        )
+      ),
+      v.form()(
+        PanelNodes.field("node-id", t.Node_id)(
+          v.input(
+            v.`type` := "text",
+            v.placeholder := "00000000-0000-0000-0000-000000000000",
+            v.value := model.nodeId,
+            v.readOnly := model.registered,
+            v.ariaInvalid := (if (validation.notYetValidated) "" else validation.failed.toString),
+            v.onInput := (e => dispatch(Msg.NodeIdInput(
+              e.currentTarget.asInstanceOf[org.scalajs.dom.html.Input].value
+            )))
+          ),
+          validation.firstError.map(e =>
+            v.section(v.className := "validation-error")(e.defaultMessage)
+          )
+        ),
+        PanelNodes.field("privileges", t.ChildPrivileges)(
+          privilege("as-owner", t.ChildPrivileges_asOwner, values.asOwner, Some(Msg.AsOwnerToggled)),
+          privilege("can-post-cotos", t.ChildPrivileges_canPostCotos, true, None),
+          privilege("can-edit-itos", t.ChildPrivileges_canEditItos,
+            values.canEditItos, Some(Msg.CanEditItosToggled)),
+          privilege("can-post-cotonomas", t.ChildPrivileges_canPostCotonomas,
+            values.canPostCotonomas, Some(Msg.CanPostCotonomasToggled))
+        ),
+        model.generatedPassword.map(password =>
+          PanelNodes.field("", "Generated password")(
+            v.input(v.`type` := "text", v.value := password, v.readOnly := true, v.ariaInvalid := "")
+          )
+        ),
+        v.div(v.className := "buttons")(
+          if (model.registered)
+            v.button(v.onClick := (e => {
+              e.preventDefault()
+              dispatch(Modal.Msg.CloseModal(classOf[Modal.NewClient]))
+            }))("OK")
+          else
+            v.button(
+              v.`type` := "submit",
+              v.disabled := !model.readyToRegister,
+              v.ariaBusy := model.registering.toString,
+              v.onClick := (e => {
+                e.preventDefault()
+                if (model.readyToRegister) dispatch(Msg.Register)
+              })
+            )(t.Register)
+        )
+      )
+    )
+  }
 }
