@@ -155,12 +155,8 @@ object ko extends Text {
   val ModalWelcome_open_folder = "데이터베이스 폴더"
   val ModalWelcome_open_selectFolder = "데이터베이스 폴더 선택"
   val ModalWelcome_open_open = "열기"
-  def ModalWelcome_update_message(newVersion: String) =
-    span()(
-      "Cotoami Desktop의 새 버전 ",
-      span(className := "version")(newVersion),
-      "을(를) 사용할 수 있습니다."
-    )
+  val ModalWelcome_update_beforeVersion = "Cotoami Desktop의 새 버전 "
+  val ModalWelcome_update_afterVersion = "을(를) 사용할 수 있습니다."
   val ModalWelcome_update_updateNow = "지금 업데이트"
 
   val ModalAppUpdate_title = "애플리케이션 업데이트"

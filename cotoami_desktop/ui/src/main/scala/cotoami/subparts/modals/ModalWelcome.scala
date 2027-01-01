@@ -5,7 +5,8 @@ import cats.syntax.all.*
 
 import scala.util.chaining._
 import scala.scalajs.js
-import marubinotto.react.ReactNode
+import marubinotto.react.{ReactNode, VDomHost}
+import org.scalajs.dom
 import marubinotto.react.html._
 
 import marubinotto.fui._
@@ -340,7 +341,8 @@ object ModalWelcome {
       model.appUpdate.map(sectionAppUpdate),
       div(className := "database")(
         sectionRecent(model, recentDatabases),
-        div(className := "create-or-open")(
+        if (PanelBuild.dialogs) VDomHost("create-or-open", formsView(model))
+        else div(className := "create-or-open")(
           sectionNewDatabase(model),
           sectionOpenDatabase(model)
         )
@@ -351,10 +353,29 @@ object ModalWelcome {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    section(className := "app-update")(
+    if (PanelBuild.dialogs)
+      PanelNodes.sectionHost(("app-update", v.group()(
+        PanelNodes.icon("info"),
+        v.div(v.className := "message")(
+          v.span()(
+            context.i18n.text.ModalWelcome_update_beforeVersion,
+            v.span(v.className := "version")(appUpdate.version),
+            context.i18n.text.ModalWelcome_update_afterVersion
+          )
+        ),
+        v.button(
+          v.className := "update contrast outline",
+          v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.AppUpdate(appUpdate))))
+        )(context.i18n.text.ModalWelcome_update_updateNow)
+      )))
+    else section(className := "app-update")(
       materialSymbol("info"),
       div(className := "message")(
-        context.i18n.text.ModalWelcome_update_message(appUpdate.version)
+        span()(
+          context.i18n.text.ModalWelcome_update_beforeVersion,
+          span(className := "version")(appUpdate.version),
+          context.i18n.text.ModalWelcome_update_afterVersion
+        )
       ),
       button(
         className := "update contrast outline",
@@ -497,4 +518,77 @@ object ModalWelcome {
         )
       )
     )
+
+  private def formsView(m: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    val t = context.i18n.text
+
+    def errors(result: Validation.Result) =
+      result.firstError.map(e =>
+        v.section(v.className := "validation-error")(e.defaultMessage)
+      )
+
+    def textField(label: String, value: String, result: Validation.Result)(
+        change: String => Msg
+    ) = PanelNodes.field("", label)(
+      v.input(
+        v.`type` := "text",
+        v.value := value,
+        v.ariaInvalid := (if (result.notYetValidated) "" else (!result.validated).toString),
+        v.onInput := (e => dispatch(change(e.currentTarget.asInstanceOf[dom.html.Input].value)))
+      ),
+      errors(result)
+    )
+
+    def picker(path: String, select: Msg) =
+      v.div(v.className := "file-select")(
+        v.div(v.className := "file-path")(path),
+        v.button(
+          v.`type` := "button",
+          v.className := "secondary",
+          v.onClick := (_ => dispatch(select))
+        )(PanelNodes.icon("folder"))
+      )
+
+    def submit(label: String, ready: Boolean, action: Msg) =
+      v.div(v.className := "buttons")(
+        v.button(
+          v.`type` := "submit",
+          v.disabled := !ready,
+          v.onClick := (e => {
+            e.preventDefault()
+            if (ready) dispatch(action)
+          })
+        )(label)
+      )
+
+    v.group()(
+      v.section(v.className := "new-database")(
+        v.h2()(t.ModalWelcome_new),
+        v.form()(
+          textField(t.ModalWelcome_new_name, m.databaseName, m.validateDatabaseName)(
+            Msg.DatabaseNameInput.apply
+          ),
+          PanelNodes.field("", t.ModalWelcome_new_baseFolder)(
+            picker(m.baseFolder, Msg.SelectBaseFolder)
+          ),
+          textField(t.ModalWelcome_new_folderName, m.folderName, m.folderNameValidation)(
+            Msg.FolderNameInput.apply
+          ),
+          submit(t.ModalWelcome_new_create, m.readyToCreate, Msg.CreateDatabase)
+        )
+      ),
+      v.section(v.className := "open-database")(
+        v.h2()(t.ModalWelcome_open),
+        v.form()(
+          PanelNodes.field("", t.ModalWelcome_open_folder)(
+            picker(m.databaseFolder, Msg.SelectDatabaseFolder),
+            errors(m.databaseFolderValidation)
+          ),
+          submit(t.ModalWelcome_open_open, m.readyToOpen, Msg.OpenDatabase)
+        )
+      )
+    )
+  }
 }

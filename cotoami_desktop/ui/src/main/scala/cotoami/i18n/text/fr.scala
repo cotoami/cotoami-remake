@@ -157,12 +157,8 @@ object fr extends Text {
   val ModalWelcome_open_selectFolder =
     "Sélectionner un Dossier de Base de Données"
   val ModalWelcome_open_open = "Ouvrir"
-  def ModalWelcome_update_message(newVersion: String) =
-    span()(
-      "Une nouvelle version ",
-      span(className := "version")(newVersion),
-      " de Cotoami Desktop est disponible."
-    )
+  val ModalWelcome_update_beforeVersion = "Une nouvelle version "
+  val ModalWelcome_update_afterVersion = " de Cotoami Desktop est disponible."
   val ModalWelcome_update_updateNow = "Mettre à Jour Maintenant"
 
   val ModalAppUpdate_title = "Mise à Jour de l'Application"

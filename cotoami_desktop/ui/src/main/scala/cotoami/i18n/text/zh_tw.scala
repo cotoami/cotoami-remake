@@ -155,12 +155,8 @@ object zh_tw extends Text {
   val ModalWelcome_open_folder = "資料庫資料夾"
   val ModalWelcome_open_selectFolder = "選擇資料庫資料夾"
   val ModalWelcome_open_open = "開啟"
-  def ModalWelcome_update_message(newVersion: String) =
-    span()(
-      "Cotoami Desktop 的新版本 ",
-      span(className := "version")(newVersion),
-      " 可用。"
-    )
+  val ModalWelcome_update_beforeVersion = "Cotoami Desktop 的新版本 "
+  val ModalWelcome_update_afterVersion = " 可用。"
   val ModalWelcome_update_updateNow = "立即更新"
 
   val ModalAppUpdate_title = "更新應用程式"

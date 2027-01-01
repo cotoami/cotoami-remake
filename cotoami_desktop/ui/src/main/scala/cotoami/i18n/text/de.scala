@@ -157,12 +157,8 @@ object de extends Text {
   val ModalWelcome_open_folder = "Datenbank-Ordner"
   val ModalWelcome_open_selectFolder = "Datenbank-Ordner auswählen"
   val ModalWelcome_open_open = "Öffnen"
-  def ModalWelcome_update_message(newVersion: String) =
-    span()(
-      "Eine neue Version ",
-      span(className := "version")(newVersion),
-      " von Cotoami Desktop ist verfügbar."
-    )
+  val ModalWelcome_update_beforeVersion = "Eine neue Version "
+  val ModalWelcome_update_afterVersion = " von Cotoami Desktop ist verfügbar."
   val ModalWelcome_update_updateNow = "Jetzt aktualisieren"
 
   val ModalAppUpdate_title = "Anwendung wird aktualisiert"

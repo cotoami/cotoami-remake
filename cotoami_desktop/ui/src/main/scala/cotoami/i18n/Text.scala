@@ -139,7 +139,8 @@ trait Text {
   val ModalWelcome_open_folder: String
   val ModalWelcome_open_selectFolder: String
   val ModalWelcome_open_open: String
-  def ModalWelcome_update_message(newVersion: String): ReactNode
+  val ModalWelcome_update_beforeVersion: String
+  val ModalWelcome_update_afterVersion: String
   val ModalWelcome_update_updateNow: String
 
   val ModalAppUpdate_title: String

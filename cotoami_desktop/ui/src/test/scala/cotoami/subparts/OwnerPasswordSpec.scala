@@ -179,6 +179,13 @@ class OwnerPasswordSpec extends AsyncFunSuite {
       val empty = Welcome(None)
       render(empty)
       assert(find(".recent-databases") == null && find(".app-update") == null)
+      val update = js.Dynamic.literal(version = "<2>").asInstanceOf[marubinotto.libs.tauri.updater.Update]
+      render(empty.copy(appUpdate = Some(update)))
+      assert(find(".app-update .message .version").textContent == "<2>")
+      button(".app-update button").click()
+      assert(events == List(Modal.Msg.OpenModal(Modal.AppUpdate(update)).into))
+      events = Nil
+      render(empty)
       val create = button(".new-database button[type=submit]")
       val open = button(".open-database button[type=submit]")
       assert(create.disabled && open.disabled)

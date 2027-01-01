@@ -154,12 +154,8 @@ object ja extends Text {
   val ModalWelcome_open_folder = "データベースフォルダ"
   val ModalWelcome_open_selectFolder = "データベースフォルダの選択"
   val ModalWelcome_open_open = "開く"
-  def ModalWelcome_update_message(newVersion: String) =
-    span()(
-      "新バージョン ",
-      span(className := "version")(newVersion),
-      " が利用可能です。"
-    )
+  val ModalWelcome_update_beforeVersion = "新バージョン "
+  val ModalWelcome_update_afterVersion = " が利用可能です。"
   val ModalWelcome_update_updateNow = "アップデート"
 
   val ModalAppUpdate_title = "アプリケーションの更新"
