@@ -4,10 +4,14 @@ import {build} from 'vite'
 import {profileTimeline} from './timeline-counters.mjs'
 const mode = process.env.COTOAMI_CHECK_TIMELINE
 const retain = mode === 'retain'
-const soak = mode === 'soak'
+const soak = mode === 'soak' || mode === 'soak80'
 const census = mode === 'memory' || retain || soak
 const instrument = mode === 'profile' || census
 const display = mode === 'display'
+const session = JSON.stringify({
+  profile: instrument, repeat: display && process.env.COTOAMI_DISPLAY_REPEAT === '1',
+  census, retain, soakPairs: soak ? (mode === 'soak80' ? 40 : 20) : 0
+})
 await build({
   build:{outDir:process.argv[2]},
   plugins:[{
@@ -22,7 +26,7 @@ await build({
       const end=source.indexOf('    for (const [name, test]',start)
       if(start<0||end<start)throw Error('check driver changed')
       const checks = instrument || display
-        ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + instrument + ', ' + (display && process.env.COTOAMI_DISPLAY_REPEAT === '1') + ', ' + census + ', ' + retain + ', ' + soak + ')'
+        ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + session + ')'
         : mode === 'commits' ? 'selectionCommits'
         : mode === 'inspect' ? 'inspectSelection'
         : mode === 'repeat'

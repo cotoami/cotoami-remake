@@ -1,6 +1,8 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
-export async function exercise({folder, articles, find, wait, until, input, require}, profile, repeat = false, census = false, retain = false, soak = false) {
+export async function exercise({folder, articles, find, wait, until, input, require},
+    {profile, repeat, census, retain, soakPairs}) {
+  const soak = soakPairs > 0
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
   const first = () => find(articles)
@@ -170,7 +172,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       await wait(5000)
     }
     // Re-enter the room to reset pagination after each saved prepend.
-    const sizes = repeat || soak ? Array(20).fill([20, 200]).flat() :
+    const sizes = repeat || soak ? Array(soakPairs || 20).fill([20, 200]).flat() :
       profile ? [20, 200, 200, 200] : [20, 200]
     for (const [index,n] of sizes.entries()) {
       size = n

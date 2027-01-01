@@ -23,6 +23,8 @@ class Soak(unittest.TestCase):
         self.assertEqual(data["tails"], dict(idleEnd=81500, settled=89500))
         with self.assertRaises(ValueError):
             report(session, samples[:-10])
+        with self.assertRaisesRegex(ValueError, "incomplete visit pairs"):
+            report(session, samples, pairs=40)
         actions.pop()
         with self.assertRaises(ValueError):
             report(session, samples)

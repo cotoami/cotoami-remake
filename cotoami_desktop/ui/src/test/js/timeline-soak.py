@@ -5,9 +5,9 @@ import statistics
 import sys
 
 
-def report(session, samples):
+def report(session, samples, pairs=20):
     exits = session["exits"]
-    if [e["size"] for e in exits] != [20, 200] * 20 or len(session["visits"]) != len(exits):
+    if [e["size"] for e in exits] != [20, 200] * pairs or len(session["visits"]) != len(exits):
         raise ValueError("incomplete visit pairs")
     if len(session["runs"]) != len(exits) * 7:
         raise ValueError("incomplete actions")
@@ -47,4 +47,6 @@ if __name__ == "__main__":
         session = json.load(f)
     with open(sys.argv[2]) as f:
         samples = [(int(r["timeMs"]), int(r["footprint"])) for r in csv.DictReader(f)]
-    print(json.dumps(report(session, samples), indent=2))
+    if sys.argv[3:] not in ([], ["--soak80"]):
+        raise ValueError("expected session.json samples.csv [--soak80]")
+    print(json.dumps(report(session, samples, 40 if sys.argv[3:] else 20), indent=2))
