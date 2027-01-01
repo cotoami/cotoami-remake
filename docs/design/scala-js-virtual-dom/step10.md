@@ -16,10 +16,12 @@ release parity.
 | 10A | Footer path | Run the reversible trial now, then verify it in Desktop |
 | 10B | Message button, then complete footer | Prepare tests now, enable after 10A passes |
 | 10C | Messages panel, then independent dialogs and panes | Event delivery and teardown proven for the relevant controls |
+| DSL-1 | Extend the VDOM HTML DSL and adopt it in migrated views | Start alongside 10D with React fallback intact |
 | 10D | One complete Timeline | Article correctness, scroll, motion and representative release checks pass |
 | 10E | Editor and BrowserShell, separately | Each passes its own native checks |
 | 10F | Main and browser application roots | Every reachable descendant of the respective root can render without React |
 | 10G | Remove React and transition code | Both roots pass the release suite with fallback still available |
+| DSL-2 | Standardize application view syntax | Start after the React-free 10G release comparison passes |
 
 Proceed to the next eligible batch after recording a pass. Keep a blocked
 surface on React and continue independent work. A shared failure in dispatch,
@@ -113,6 +115,40 @@ Scala application paths start at `src/main/scala/cotoami/`.
   maps and native resources. Complete each parent when those dependencies
   pass. Verify no duplicate listeners or callbacks after closing the pane.
 
+## DSL-1. Extend the view DSL while React is still available
+
+Start now, before expanding 10D to more lists. This independent batch can
+proceed while a surface or default switch is blocked. Keep DSL additions
+and call-site conversions in separate commits from renderer changes,
+migration boundaries and default switches. Record both DSL batches in
+`step10-results.md`.
+
+1. Compare `marubinotto/react/html.scala` with `marubinotto.vdom.html` in
+   `marubinotto/vdom/VNode.scala` under `src/main/scala/`. Inventory tags,
+   modifiers, events and child forms used by the application. Document
+   deliberate differences and missing renderer support before 10G removes
+   the reference. Preserve the familiar `tag(modifiers)(children)` and
+   `field := value` forms without importing React into the VDOM DSL.
+2. Add reusable names for common tags first, including `ul` and `li`.
+   Cover the attributes, live properties, styles, typed events, optional
+   children and collections needed by each upcoming batch before porting
+   its views. Preserve key placement, escaping and modifier order. Verify
+   namespace handling before exposing SVG tags. Track unsupported cases
+   separately so they do not block independent HTML work.
+3. Pilot on an existing list such as `NavNodes`, then convert migrated
+   views by surface. Replace repeated `v.Tag("ul")` and local aliases with
+   `v.ul`. Use the shared names for new views. Keep qualified imports where
+   the two DSLs coexist and keep `VDomHost` at React-owned boundaries.
+   Encapsulate direct `VNode.Element` and `VNode.Fields` construction in
+   reusable helpers where practical. Preserve measured optimizations such
+   as Timeline's shared tool fields and fresh per-row actions.
+4. Compare the previous VDOM expressions and DSL equivalents in tests for
+   DOM structure, identity, live values, event delivery and teardown.
+   Exercise the React fallback and affected WebView checks. For hot paths
+   compare construction counts, allocations and release timings before
+   and after conversion. Before 10F, record remaining low-level uses and
+   distinguish renderer requirements from import cleanup deferred to DSL-2.
+
 ## 10D. Migrate Timeline as a list
 
 1. Repeat [the explicit generated-source lanes](article-followup.md#reproduction)
@@ -183,6 +219,27 @@ Repeat clean installation, full tests, production builds, WebView replay
 and release measurements. Compare against 10F and both historical baselines.
 If removal regresses behavior or performance, revert the removal batch
 and retain the verified 10F build.
+
+## DSL-2. Standardize application views after React removal
+
+Keep the verified 10G revision as the comparison point. By then 10F and
+10G must have retired React-owned hosts, including `VDomHost`. Do not mix
+this source cleanup into the dependency removal or its measurements.
+
+1. Replace coexistence-only aliases and prefixes with
+   `import marubinotto.vdom.html.*` where unambiguous. For example,
+   write `ul(className := "nodes")(nodes.map(n => li()(n.name)))`.
+   Retain explicit qualification for genuine Scala name conflicts.
+2. Revisit the DSL-1 inventory. Remove redundant local tag definitions and
+   compatibility helpers. Keep `VNode` as a view result type. Confine raw
+   tag strings and field assembly to the DSL or focused helpers, documenting
+   any remaining application exceptions and the evidence for them.
+3. Audit both entry points for React imports, hosts and dependencies.
+   Publish representative view examples and the remaining exceptions.
+   Run Scala and Node tests, production builds and affected WebView and
+   release comparisons against 10G. Finish when ordinary views use the
+   shared DSL and the checks show no behavioral or material performance
+   regression. Revert a failing conversion independently of React removal.
 
 ## Verification and evidence
 
