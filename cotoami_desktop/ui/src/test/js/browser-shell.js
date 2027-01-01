@@ -11,6 +11,7 @@ const check = (ok, message) => { if (!ok) throw Error(message) }
 const results = {}
 window.shellLog = []
 const calls = [], listeners = new Map()
+let rejectClose = false
 let url = '', delayed, next = 0
 if (!desktop) {
   document.body.innerHTML = '<div id="app"></div>'
@@ -19,6 +20,10 @@ if (!desktop) {
     transformCallback: fn => fn,
     async invoke(cmd, args) {
       calls.push([cmd,args])
+      if (cmd === 'browser_close' && rejectClose) {
+        rejectClose = false
+        throw Error('transient close failure')
+      }
       if (delayed?.cmd === cmd) await delayed.promise
       if (cmd === 'plugin:event|listen') {
         listeners.set(++next,args)
@@ -170,9 +175,29 @@ async function run() {
   await wait(350)
   check(desktop ? !await child() : count('browser_close')===3 && !listeners.size,'unload')
   if (!desktop) for(const cmd of ['plugin:event|listen','browser_attach','browser_resize']) await race(cmd)
-  if (!desktop && shellCandidate) {
+  if (!desktop) {
     for (const cmd of ['plugin:event|listen','browser_attach','browser_resize']) {
       check(String(results[cmd]) === (cmd==='plugin:event|listen'?'0,0,0':'1,0,0'),cmd)
+    }
+    {
+      let release
+      delayed = {cmd:'plugin:event|listen',promise:new Promise(resolve=>release=resolve)}
+      const opens = count('browser_attach'), closes = count('browser_close')
+      shellRender(false,false,240,false)
+      await wait(200)
+      shellRender(true,false,240,false)
+      await wait(120)
+      delayed = null
+      release()
+      await wait(250)
+      check(listeners.size===4 && count('browser_attach')===opens,'hidden while subscribing')
+      shellRender(false,false,240,false)
+      await wait(250)
+      check(count('browser_attach')===opens+1,'show after subscription')
+      shellRemove()
+      await wait(200)
+      check(count('browser_close')===closes+1 && !listeners.size,'subscription cleanup')
+      results.hideDuringListen = true
     }
     for (const cmd of ['browser_attach','browser_close']) {
       let release
@@ -202,6 +227,19 @@ async function run() {
     const render = () => shellRender(false,false,240,false)
     render()
     await wait(250)
+    const stale = [...listeners.values()]
+    const events = shellLog.length
+    rejectClose = true
+    shellRemove()
+    await wait(250)
+    for (const {handler} of stale) handler({payload:{
+      content_label:label,url,has_selection:true,selected_text:'late',selected_html:'late'
+    }})
+    check(!rejectClose && count('browser_close')===closes+2 && !listeners.size &&
+      shellLog.length===events,'retry and stale callbacks')
+    results.closeRetry = true
+    render()
+    await wait(250)
     window.downloadsRequest = 1
     render()
     await wait(200)
@@ -209,11 +247,11 @@ async function run() {
     window.detachRequest = 1
     render()
     await wait(250)
-    check(count('browser_close')===closes+1,'explicit detach')
+    check(count('browser_close')===closes+3,'explicit detach')
     window.attachRequest = 1
     render()
     await wait(250)
-    check(count('browser_attach')===opens+2,'explicit attach')
+    check(count('browser_attach')===opens+3,'explicit attach')
     edit('fixture search')
     await wait(100)
     find('.go').click()
@@ -227,7 +265,7 @@ async function run() {
     check(count('browser_navigate')===n,'invalid scheme')
     shellRemove()
     await wait(200)
-    check(count('browser_close')===closes+2 && !listeners.size,'explicit cleanup')
+    check(count('browser_close')===closes+4 && !listeners.size,'explicit cleanup')
     results.requests = true
   }
   results.ok = true

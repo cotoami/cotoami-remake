@@ -210,7 +210,11 @@ private[browser] final class BrowserSession(
   }
 
   private def close(): Future[Unit] =
-    invoke[Unit]("browser_close").recover { case e =>
+    // Rust treats an absent child as closed. Retry inside the label queue
+    // so a transient failure cannot leave a child over the next mount.
+    invoke[Unit]("browser_close").recoverWith { case _ =>
+      invoke[Unit]("browser_close")
+    }.recover { case e =>
       if (!disposed) fail("Couldn't close the browser view", e)
     }
 
