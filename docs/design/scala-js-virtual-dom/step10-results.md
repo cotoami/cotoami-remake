@@ -3024,3 +3024,16 @@ OwnerPasswordSpec / PaneHeaderSpec 21件、JS 23件成功。Desktop 実再設定
 DIALOGS=1 と既定復元で sbt test 各321件、DIALOGS=1 + PATH=0 で
 PaneHeaderSpec 4件、JS 23件成功。Desktop 実接続・物理操作・P8 未確認。
 リリース再生成・Rust 変更なし。次は6e SectionSelfNodeServer。隔離識別子は110751から。
+
+### 6e — SectionSelfNodeServer
+
+b00db66c から開始。3da49f5c で DIALOGS=1 の稼働中サーバー欄を sectionHost に接続。
+クライアント数は ModalClients と共通化。読み込み中の外枠は React のまま。
+両経路で匿名読み取りの重複送信・対象外の操作を防ぎ、失敗時にロックを解除。
+OwnerPasswordSpec で非表示、URL、件数、一覧を開く指示、有効化確認、送信中、
+失敗と再試行、成功後の接続数リセット、無効化指示を合成検証。
+
+DIALOGS=1 と既定復元の sbt test 各322件、DIALOGS=1 + PATH=0 の
+OwnerPasswordSpec / PaneHeaderSpec 22件、JS 23件成功。Desktop 実保存・再取得、
+実接続数、共通エラー表示、物理操作、P8、プロフィール切替をまたぐ旧応答は未確認。
+リリース再生成・Rust 変更なし。次は6e ModelessNodeProfile。隔離識別子は110751から。
