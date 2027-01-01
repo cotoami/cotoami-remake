@@ -17,10 +17,10 @@ import marubinotto.react.html._
 
 import marubinotto.optionalClasses
 import marubinotto.components.{
-  CollapseDirection,
-  SplitPane,
   materialSymbol,
-  paneToggle
+  paneToggle,
+  CollapseDirection,
+  SplitPane
 }
 import marubinotto.libs.tauri
 
@@ -168,14 +168,14 @@ object BrowserShell {
     Ipv4AddressPattern.matches(trimmed)
   }
 
-  private def isSecureUrl(url: String): Boolean =
+  private[browser] def isSecureUrl(url: String): Boolean =
     try {
       new dom.URL(url).protocol == "https:"
     } catch {
       case _: Throwable => false
     }
 
-  private def resolveAddressBarInput(input: String): Option[String] = {
+  private[browser] def resolveAddressBarInput(input: String): Option[String] = {
     val trimmed = input.trim
     if (trimmed.isEmpty()) None
     else if (ExplicitSchemePattern.matches(trimmed))
@@ -194,10 +194,13 @@ object BrowserShell {
         .orElse(Some(duckDuckGoSearchUrl(trimmed)))
   }
 
-  private def optionString(value: js.UndefOr[String]): Option[String] =
+  private[browser] def optionString(value: js.UndefOr[String]): Option[String] =
     value.toOption.flatMap(Option(_))
 
-  private def windowTitle(url: String, pageTitle: Option[String]): String =
+  private[browser] def windowTitle(
+      url: String,
+      pageTitle: Option[String]
+  ): String =
     if (url.isBlank())
       "Browser"
     else
@@ -213,7 +216,7 @@ object BrowserShell {
         }
         .getOrElse(url)
 
-  private def applyStateUrl(url: String): String =
+  private[browser] def applyStateUrl(url: String): String =
     if (url == "about:blank" || url.endsWith("/browser-blank.html")) ""
     else url
 
@@ -248,7 +251,94 @@ object BrowserShell {
     onStateChange(url, title)
   }
 
-  val component = FunctionalComponent[Props] { props =>
+  private[browser] def surface(
+      props: Props,
+      browserWebviewSlot: ReactNode,
+      actualUrl: String,
+      trailOpen: Boolean,
+      downloadsOpen: Boolean,
+      setTrailOpen: Boolean => Unit,
+      setDownloadsOpen: Boolean => Unit,
+      navigateToTrail: BrowserTrail.NavigationRequest => Unit,
+      resizeBrowserViewAfterLayout: () => Unit,
+      resizeBrowserView: () => Unit
+  ): ReactNode = {
+    val browserContent =
+      props.timeline.map(timeline =>
+        SplitPane(
+          vertical = true,
+          reverse = true,
+          initialPrimarySize = props.timelineWidth,
+          resizable = props.timelineOpened,
+          className = Some("browser-main"),
+          onResizing = Some(_ => resizeBrowserViewAfterLayout()),
+          onResizeEnd = Some(() => resizeBrowserView()),
+          onPrimarySizeChanged = Some(props.onTimelineWidthChange),
+          primary = SplitPane.Primary.Props(
+            className = Some(
+              optionalClasses(
+                Seq(
+                  ("browser-timeline", true),
+                  ("pane", true),
+                  ("folded", !props.timelineOpened)
+                )
+              )
+            ),
+            onClick = Option.when(!props.timelineOpened) { () =>
+              props.onTimelineOpenChange(true)
+            }
+          )(
+            paneToggle(
+              onFoldClick = () => props.onTimelineOpenChange(false),
+              onUnfoldClick = () => props.onTimelineOpenChange(true),
+              direction = CollapseDirection.ToRight
+            ),
+            props.cotonomaSelect.map(select =>
+              div(className := "browser-timeline-focus")(select)
+            ),
+            timeline
+          ),
+          secondary = SplitPane.Secondary.Props(
+            className = Some("browser-content")
+          )(
+            browserWebviewSlot
+          )
+        ).withKey(s"${props.timelineOpened}-${props.timelineWidth}")
+      ).getOrElse(browserWebviewSlot)
+
+    val browserSurfaceContent =
+      if (trailOpen || downloadsOpen)
+        SplitPane(
+          vertical = true,
+          initialPrimarySize = DefaultTrailWidth,
+          resizable = true,
+          className = Some("browser-with-trail"),
+          onResizing = Some(_ => resizeBrowserViewAfterLayout()),
+          onResizeEnd = Some(() => resizeBrowserView()),
+          primary = SplitPane.Primary.Props(
+            className = Some("browser-trail-sidebar")
+          )(
+            if (downloadsOpen)
+              props.downloads(() => setDownloadsOpen(false))
+            else
+              props.trail(actualUrl, () => setTrailOpen(false), navigateToTrail)
+          ),
+          secondary = SplitPane.Secondary.Props(
+            className = Some("browser-trail-secondary")
+          )(browserContent)
+        ).withKey("trail-open")
+      else
+        browserContent
+
+    browserSurfaceContent
+  }
+
+  def component(props: Props): ComponentElement =
+    if (cotoami.subparts.PanelBuild.browser)
+      VBrowserShell.component(props).withKey(props.contentLabel)
+    else reactShell(props)
+
+  private val reactShell = FunctionalComponent[Props] { props =>
     val initialUrl = props.initialUrl.getOrElse("")
     val (actualUrl, setActualUrlRaw) = useState(initialUrl)
     val (draftUrl, setDraftUrlRaw) = useState(initialUrl)
@@ -384,7 +474,8 @@ object BrowserShell {
         y = slotBounds
           .map(_.top + currentWindowViewportInsetTop)
           .getOrElse(measuredToolbarHeight + currentWindowViewportInsetTop),
-        width = slotBounds.map(_.width).getOrElse(dom.window.innerWidth.toDouble),
+        width =
+          slotBounds.map(_.width).getOrElse(dom.window.innerWidth.toDouble),
         height = slotBounds
           .map(_.height)
           .getOrElse(
@@ -597,8 +688,9 @@ object BrowserShell {
       }
 
     def navigateToTrail(request: BrowserTrail.NavigationRequest): Unit = {
-      pendingScrollRestoreRef.current =
-        Some(PendingScrollRestore(request.url, request.scrollX, request.scrollY))
+      pendingScrollRestoreRef.current = Some(
+        PendingScrollRestore(request.url, request.scrollX, request.scrollY)
+      )
       setActualUrl(request.url)
       clearSelectionState()
       setDraftUrl(request.url)
@@ -817,7 +909,11 @@ object BrowserShell {
                     payload.url == actualUrl
                 )
                 .foreach(payload =>
-                  props.onScrollPositionChange(payload.url, payload.x, payload.y)
+                  props.onScrollPositionChange(
+                    payload.url,
+                    payload.x,
+                    payload.y
+                  )
                 )
           )
           .toFuture
@@ -899,7 +995,9 @@ object BrowserShell {
                   val pending = pendingSelectionCaptureRef.current
                   if (
                     pending.isEmpty ||
-                    pending.exists(id => payload.request_id.toOption.contains(id))
+                    pending.exists(id =>
+                      payload.request_id.toOption.contains(id)
+                    )
                   ) {
                     pendingSelectionCaptureRef.current = None
                     if (
@@ -1049,73 +1147,6 @@ object BrowserShell {
           else props.text.BrowserShell_pageReady
         )
       )
-
-    val browserContent =
-      props.timeline.map(timeline =>
-        SplitPane(
-          vertical = true,
-          reverse = true,
-          initialPrimarySize = props.timelineWidth,
-          resizable = props.timelineOpened,
-          className = Some("browser-main"),
-          onResizing = Some(_ => resizeBrowserViewAfterLayout()),
-          onResizeEnd = Some(() => resizeBrowserView()),
-          onPrimarySizeChanged = Some(props.onTimelineWidthChange),
-          primary = SplitPane.Primary.Props(
-            className = Some(
-              optionalClasses(
-                Seq(
-                  ("browser-timeline", true),
-                  ("pane", true),
-                  ("folded", !props.timelineOpened)
-                )
-              )
-            ),
-            onClick = Option.when(!props.timelineOpened) { () =>
-              props.onTimelineOpenChange(true)
-            }
-          )(
-            paneToggle(
-              onFoldClick = () => props.onTimelineOpenChange(false),
-              onUnfoldClick = () => props.onTimelineOpenChange(true),
-              direction = CollapseDirection.ToRight
-            ),
-            props.cotonomaSelect.map(select =>
-              div(className := "browser-timeline-focus")(select)
-            ),
-            timeline
-          ),
-          secondary = SplitPane.Secondary.Props(
-            className = Some("browser-content")
-          )(
-            browserWebviewSlot
-          )
-        ).withKey(s"${props.timelineOpened}-${props.timelineWidth}")
-      ).getOrElse(browserWebviewSlot)
-
-    val browserSurfaceContent =
-      if (trailOpen || downloadsOpen)
-        SplitPane(
-          vertical = true,
-          initialPrimarySize = DefaultTrailWidth,
-          resizable = true,
-          className = Some("browser-with-trail"),
-          onResizing = Some(_ => resizeBrowserViewAfterLayout()),
-          onResizeEnd = Some(() => resizeBrowserView()),
-          primary = SplitPane.Primary.Props(
-            className = Some("browser-trail-sidebar")
-          )(
-            if (downloadsOpen)
-              props.downloads(() => setDownloadsOpen(false))
-            else
-              props.trail(actualUrl, () => setTrailOpen(false), navigateToTrail)
-          ),
-          secondary = SplitPane.Secondary.Props(
-            className = Some("browser-trail-secondary")
-          )(browserContent)
-        ).withKey("trail-open")
-      else
-        browserContent
 
     div(className := "browser-shell")(
       header(className := "browser-toolbar", ref := toolbarRef)(
@@ -1268,7 +1299,18 @@ object BrowserShell {
         error.map(message => div(className := "browser-error")(message))
       ),
       main(className := "browser-surface")(
-        browserSurfaceContent
+        surface(
+          props,
+          browserWebviewSlot,
+          actualUrl,
+          trailOpen,
+          downloadsOpen,
+          setTrailOpen,
+          setDownloadsOpen,
+          navigateToTrail,
+          () => resizeBrowserViewAfterLayout(),
+          () => resizeBrowserView()
+        )
       )
     )
   }

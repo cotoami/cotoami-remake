@@ -83,12 +83,14 @@ Compile / sourceGenerators += Def.task {
   val selection = enabled && sys.env.get("COTOAMI_VDOM_SELECTION").contains("1")
   val newPassword = enabled && sys.env.get("COTOAMI_VDOM_NEW_PASSWORD").contains("1")
   val status = enabled && sys.env.get("COTOAMI_VDOM_STATUS").contains("1")
+  val browser = enabled && sys.env.get("COTOAMI_VDOM_BROWSER").contains("1")
   IO.write(file, s"""package cotoami.subparts
 object FooterBuild {
   @inline def useVDom: Boolean = $enabled
   @inline def fullFooter: Boolean = $fullFooter
 }
 object PanelBuild {
+  @inline def browser: Boolean = $browser
   @inline def timeline: Boolean = $timeline
   @inline def flowHeader: Boolean = $flowHeader
   @inline def searchHeader: Boolean = $searchHeader
