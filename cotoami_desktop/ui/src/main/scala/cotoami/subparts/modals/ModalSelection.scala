@@ -86,7 +86,7 @@ object ModalSelection {
   private def actions(label: String)(using dispatch: Into[AppMsg] => Unit): ReactNode =
     if (PanelBuild.selection)
       VDomHost("buttons", v.button(
-        v.attr("type") := "button",
+        v.`type` := "button",
         v.className := "cancel contrast outline",
         v.onClick := (_ => dispatch(Msg.Clear.into))
       )(label))

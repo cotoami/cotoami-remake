@@ -75,16 +75,16 @@ object ModalParentSync {
     marubinotto.react.VDomHost("dialog-body", v.group()(
       Option.when(busy)(
         v.section(v.className := "syncing")(
-          v.Tag("h2")()("Syncing"),
-          v.Tag("ul")()(sync.syncing.map { item =>
+          v.h2()("Syncing"),
+          v.ul()(sync.syncing.map { item =>
             val current = item.progress.toString
             val total = item.total.toString
-            v.Tag("li")(v.key := item.nodeId.uuid)(
+            v.li(v.key := item.nodeId.uuid)(
               v.section(v.className := "parent-node")(
                 node(item.nodeId), v.span(v.className := "progress")(s"$current/$total")
               ),
               v.div(v.className := "progress-bar")(
-                v.Tag("progress")(v.attr("value") := current, v.attr("max") := total)()
+                v.progress(v.valueAttr := current, v.max := total)()
               )
             )
           })
@@ -92,10 +92,10 @@ object ModalParentSync {
       ),
       Option.when(sync.synced.nonEmpty)(
         v.section(v.className := "synced")(
-          v.Tag("h2")()("Synced"),
+          v.h2()("Synced"),
           // end() prepends and a parent may finish more than once.
-          v.Tag("ul")()(sync.synced.zipWithIndex.map { case (done, index) =>
-            v.Tag("li")(v.key := s"${done.nodeId.uuid}:${sync.synced.size - index}")(
+          v.ul()(sync.synced.zipWithIndex.map { case (done, index) =>
+            v.li(v.key := s"${done.nodeId.uuid}:${sync.synced.size - index}")(
               v.section(v.className := "parent-node")(
                 node(done.nodeId),
                 done.range.map { case (start, end) =>
@@ -110,7 +110,7 @@ object ModalParentSync {
           }),
           v.div(v.className := "buttons")(
             v.button(
-              v.attr("type") := "button", v.disabled := busy,
+              v.`type` := "button", v.disabled := busy,
               v.onClick := (_ => if (!busy) dispatch(Msg.Close))
             )("OK")
           )

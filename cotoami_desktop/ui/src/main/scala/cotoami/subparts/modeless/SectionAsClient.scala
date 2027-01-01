@@ -137,18 +137,18 @@ object SectionAsClient {
     def readOnlyField(css: String, label: String, value: String) =
       PanelNodes.field(css, label)(
         v.input(
-          v.attr("type") := "text", v.attr("placeholder") := "",
-          v.attr("readonly") := "", v.attr("aria-invalid") := "", v.value := value
+          v.`type` := "text", v.placeholder := "",
+          v.readOnly := true, v.ariaInvalid := "", v.value := value
         )
       )
     PanelNodes.sectionHost(("field-group as-client", v.group()(
-      v.Tag("h2")()(text.AsClient_title),
+      v.h2()(text.AsClient_title),
       PanelNodes.field("password", text.Password)(
         v.button(
-          v.attr("type") := "button",
+          v.`type` := "button",
           v.className := "reset-password contrast outline",
           v.disabled := blocked,
-          v.attr("aria-busy") := model.resettingPassword.toString,
+          v.ariaBusy := model.resettingPassword.toString,
           v.onClick := (_ => if (!blocked) dispatch(Modal.Msg.OpenModal(
             Modal.Confirm(text.AsClient_confirmResetPassword, Msg.ResetClientPassword(client.node))
           )))

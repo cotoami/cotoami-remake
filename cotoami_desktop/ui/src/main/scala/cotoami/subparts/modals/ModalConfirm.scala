@@ -68,12 +68,12 @@ object ModalConfirm {
       if (PanelBuild.dialogs)
         marubinotto.react.VDomHost("buttons", v.group()(
           v.button(
-            v.attr("type") := "button",
+            v.`type` := "button",
             v.className := "cancel contrast outline",
             v.onClick := (_ => dispatch(Modal.Msg.CloseModal(modalType)))
           )(context.i18n.text.Cancel),
           v.button(
-            v.attr("type") := "button",
+            v.`type` := "button",
             v.onClick := (_ => dispatch(Msg.Confirm))
           )(context.i18n.text.OK)
         ))

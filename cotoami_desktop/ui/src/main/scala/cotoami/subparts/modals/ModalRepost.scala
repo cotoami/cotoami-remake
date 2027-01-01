@@ -291,10 +291,10 @@ object ModalRepost {
     section(className := "already-posted-in")(
       h2()(s"${context.i18n.text.ModalRepost_alreadyPostedIn}:"),
       if (PanelBuild.dialogs)
-        PanelNodes.scroll(PanelNodes.Scroll(v.Tag("ul")()(
+        PanelNodes.scroll(PanelNodes.Scroll(v.ul()(
           model.alreadyPostedIn.reverse.map { room =>
             val nodes = context.repo.nodes
-            v.Tag("li")()(
+            v.li()(
               nodes.get(room.nodeId).map(PanelNodes.image(_)),
               v.span(v.className := "cotonoma-name")(room.name),
               Option.when(nodes.isNodeRoot(room))(

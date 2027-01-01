@@ -276,8 +276,8 @@ object ModelessNodeProfile {
             v.section(v.className := "node-relationship")(
               v.div(v.className := "arrow")(PanelNodes.icon("arrow_upward")),
               Option.when(nodes.isParent(node.id))(
-                v.Tag("ul")(v.className := "privileges")(
-                  PartsNode.childPrivileges(nodes.childPrivilegesTo(node.id)).map(p => v.Tag("li")()(p))
+                v.ul(v.className := "privileges")(
+                  PartsNode.childPrivileges(nodes.childPrivilegesTo(node.id)).map(p => v.li()(p))
                 )
               ),
               v.section(v.className := "self-node")(nodes.self.map(PanelNodes.image(_)))

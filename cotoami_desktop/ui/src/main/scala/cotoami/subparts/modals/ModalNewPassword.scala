@@ -67,15 +67,15 @@ object ModalNewPassword {
       },
       v.section(v.className := "password")(
         v.input(
-          v.attr("type") := "text",
-          v.attr("readonly") := "",
+          v.`type` := "text",
+          v.readOnly := true,
           v.value := model.password
         )
       ),
       v.section(v.className := "message")(model.message),
       v.div(v.className := "buttons")(
         v.button(
-          v.attr("type") := "button",
+          v.`type` := "button",
           v.onClick := (_ => dispatch(Modal.Msg.CloseModal(classOf[Modal.NewPassword])))
         )("OK")
       )

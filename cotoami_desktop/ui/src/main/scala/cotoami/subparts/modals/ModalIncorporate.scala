@@ -287,15 +287,15 @@ object ModalIncorporate {
     val blocked = !model.readyToIncorporate || context.repo.nodes.selfId.isEmpty
     marubinotto.react.VDomHost("buttons", v.group()(
       v.button(
-        v.attr("type") := "button",
+        v.`type` := "button",
         v.className := "cancel contrast outline",
         v.disabled := model.incorporating,
         v.onClick := (_ => if (!model.incorporating) dispatch(Msg.Cancel))
       )(context.i18n.text.Cancel),
       v.button(
-        v.attr("type") := "button",
+        v.`type` := "button",
         v.disabled := blocked,
-        v.attr("aria-busy") := model.incorporating.toString,
+        v.ariaBusy := model.incorporating.toString,
         v.onClick := (_ => if (!blocked) dispatch(Msg.Incorporate))
       )(context.i18n.text.ModalIncorporate_incorporate)
     ))

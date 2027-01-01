@@ -134,7 +134,7 @@ object ModalSwitchNode {
       )
     marubinotto.react.VDomHost("dialog-body", v.group()(
       v.section(v.className := "preview")(
-        v.Tag("p")()(context.i18n.text.ModalSwitchNode_message),
+        v.p()(context.i18n.text.ModalSwitchNode_message),
         preview(model.current, "current"),
         v.div(v.className := "arrow")(
           v.span(v.className := "material-symbols arrow")("arrow_downward")
@@ -143,14 +143,14 @@ object ModalSwitchNode {
       ),
       v.div(v.className := "buttons")(
         v.button(
-          v.attr("type") := "button",
+          v.`type` := "button",
           v.className := "cancel contrast outline",
           v.onClick := (_ => dispatch(Modal.Msg.CloseModal(classOf[Modal.SwitchNode])))
         )(context.i18n.text.Cancel),
         v.button(
-          v.attr("type") := "button",
+          v.`type` := "button",
           v.disabled := !model.readyToSwitch,
-          v.attr("aria-busy") := model.switching.toString,
+          v.ariaBusy := model.switching.toString,
           v.onClick := (_ => if (model.readyToSwitch) dispatch(Msg.Switch))
         )(context.i18n.text.ModalSwitchNode_switch)
       )

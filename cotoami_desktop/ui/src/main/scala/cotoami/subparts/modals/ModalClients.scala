@@ -188,7 +188,7 @@ object ModalClients {
                 v.group()(
                   clientRows(clients, model),
                   v.div(v.key := "more", v.className := "more",
-                    v.attr("aria-busy") := model.loading.toString)()
+                    v.ariaBusy := model.loading.toString)()
                 ),
                 Some(() => dispatch(Msg.FetchMore))
               ))
@@ -290,12 +290,12 @@ object ModalClients {
       v.section(v.className := "client-nodes-count")(
         Option.when(count > 0)(
           v.group()(
-            v.Tag("code")(v.className := "connecting")(count),
+            v.code(v.className := "connecting")(count),
             text.ModalClients_connecting,
             v.span(v.className := "separator")("/")
           )
         ),
-        v.Tag("code")(v.className := "nodes")(model.clientNodes.totalItems),
+        v.code(v.className := "nodes")(model.clientNodes.totalItems),
         text.ModalClients_nodes
       )
     ))
@@ -327,15 +327,15 @@ object ModalClients {
       else ("disconnected", text.Connection_disconnected, "do_not_disturb_on")
     v.div(v.key := rowKey, v.className := "row client")(
       v.div(v.className := (if (blank) "column name not-yet-connected" else "column name"))(
-        if (blank) v.Tag("code")()(node.id.uuid) else PanelNodes.profile(node),
+        if (blank) v.code()(node.id.uuid) else PanelNodes.profile(node),
         Option.when(local)(v.span(v.className := "local-node-mark")("(You)"))
       ),
       v.div(v.className := "column last-login")(
         client.client.lastSessionCreatedAt.map(context.time.display).getOrElse("-"): String
       ),
       v.div(v.className := "column status")(
-        v.span(v.className := s"status $css", v.attr("data-tooltip") := tip,
-          v.attr("data-placement") := "right")(PanelNodes.icon(symbol))
+        v.span(v.className := s"status $css", v.dataTooltip := tip,
+          v.dataPlacement := "right")(PanelNodes.icon(symbol))
       ),
       v.div(v.className := "column enabled")(
         PanelNodes.switch(!client.client.disabled, local || model.togglingDisabled.contains(node.id))(

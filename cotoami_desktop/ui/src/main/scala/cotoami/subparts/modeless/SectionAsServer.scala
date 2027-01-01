@@ -17,9 +17,9 @@ object SectionAsServer {
     if (PanelBuild.dialogs) {
       val text = context.i18n.text
       PanelNodes.sectionHost(("field-group as-server", v.group()(
-        v.Tag("h2")()(text.AsServer_title),
+        v.h2()(text.AsServer_title),
         PanelNodes.field("server-url", text.AsServer_url)(
-          v.input(v.attr("type") := "text", v.attr("readonly") := "", v.value := server.server.urlPrefix),
+          v.input(v.`type` := "text", v.readOnly := true, v.value := server.server.urlPrefix),
           v.div(v.className := "edit")()
         ),
         PanelNodes.field("server-connection", text.AsServer_connection)(

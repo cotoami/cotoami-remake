@@ -190,7 +190,7 @@ object ModalEditIto {
       v.button(
         v.className := "disconnect contrast outline",
         v.disabled := !model.readyToDisconnect,
-        v.attr("aria-busy") := model.disconnecting.toString,
+        v.ariaBusy := model.disconnecting.toString,
         v.onClick := (_ => if (model.readyToDisconnect) dispatch(Modal.Msg.OpenModal(
           Modal.Confirm(text.ModalEditIto_confirmDisconnect, Msg.Disconnect(model.original.id))
         )))
@@ -201,7 +201,7 @@ object ModalEditIto {
       v.button(
         v.className := "save",
         v.disabled := !model.readyToSave,
-        v.attr("aria-busy") := model.saving.toString,
+        v.ariaBusy := model.saving.toString,
         v.onClick := (_ => if (model.readyToSave) dispatch(Msg.Save))
       )(text.Save)
     ))
