@@ -2733,3 +2733,23 @@ e9b2e7bb から開始。冒頭の Boundary inventory と同じ固定参照 97f27
 DIALOGS=1 + PATH=0 と既定で AppUpdateSpec 成功。既定 fullLinkJS と
 FooterBuild の true が10Aのみであることを確認。Desktop 識別子は未使用、
 次回110751から。Rust 変更なし。
+
+### 6b — ModalInputPassword 本文
+
+95dc54e0 の InputPasswordSpec で現行 React を先に確認。b0fe2975 で
+`COTOAMI_VDOM_DIALOGS=1` の本文を単一の VDomHost に移し、
+PanelNodes.profile を再利用。見出し、エラー、閉じる操作は Modal.shell に残した。
+候補の本文は layout effect で取り付けるため、OwnerPasswordSpec の静的 HTML
+検査はこのフォームの候補だけ除外し、ボタンの種類と個数は両経路の実 DOM で確認。
+
+jsdom で対象ノードと説明の有無、プロフィール通知、失敗状態から再入力して
+エラー解除、空白を含む値と入力要素の維持、空・送信中の submit 抑止、
+有効時の通知1回、aria-busy、取消、取り外し後のイベント停止を確認。
+実認証、Desktop での物理 Enter、フォーカス、パスワード自動入力は未確認。
+
+候補で sbt test fullLinkJS 312件、JS 23件、Vite build --outDir target/login-dist
+成功（大きい chunk の警告あり）。出力 JS に ShellProbe / EditorProbe /
+FooterProbe / TimelineProbe の名前なし。DIALOGS=1 + PATH=0 と既定で
+InputPasswordSpec / OwnerPasswordSpec 各構成12件成功。既定 fullLinkJS 成功、
+FooterBuild の true は10Aのみ。Rust 変更なし。次は6c FieldOwnerPassword、
+Desktop 識別子は110751から。
