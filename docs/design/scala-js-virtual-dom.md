@@ -1018,8 +1018,14 @@ timeline. No sampled objects survived in 104 ordinary WebKit visits after
 the fix. The earlier sporadic runtime and DOM retention remains unexplained.
 In separate 200-row probes, cumulative V8 heap growth and total pauses fell,
 while per-collection p95 rose from 0.9 to 1.8 ms. WebKit inspector GC
-intervals also fell. Keep the list opt-in pending direct commit and
-publication evidence and app-level memory and pause measurements.
+intervals also fell. In the [Desktop commit and ownership study](scala-js-virtual-dom/step10-results.md#10d--desktop-commits-and-ownership),
+P5 matching commit p95 passed at both sizes (7 and 14 ms for the candidate).
+At 200 rows the candidate made about 1.9 times as many measured Scala.js
+constructor calls during selection. A detached Desktop visit survived
+allocation pressure. In the isolated probe a callback sharing the release
+scope could retain the host, but that alone did not retain rows.
+Keep the list opt-in pending publication evidence, retaining paths,
+app allocation bytes and GC pause measurements.
 Search remains the smallest next list.
 Browser still requires its own dispatch, visibility and navigation tests.
 
