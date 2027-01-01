@@ -4,6 +4,22 @@ import cotoami.{Into, Msg}
 import cotoami.models.*
 import marubinotto.vdom.Root
 import org.scalajs.dom
+import scala.scalajs.js
+
+private object TimelineObservers {
+  var observing = 0
+}
+private class TimelineObserver extends js.Object {
+  private var count = 0
+  def observe(@scala.annotation.unused element: dom.Element): Unit = {
+    count += 1
+    TimelineObservers.observing += 1
+  }
+  def disconnect(): Unit = {
+    TimelineObservers.observing -= count
+    count = 0
+  }
+}
 
 class TimelineProductionSpec extends MountedContent {
   import TimelineReplay.*
@@ -45,6 +61,49 @@ class TimelineProductionSpec extends MountedContent {
         show(edited)
         assert(bodies == 382)
       } finally root.unmount()
+    }
+  }
+
+  test("media replacement disconnects observers and invalidates queued dialog actions") {
+    mounted { (_, host, window) =>
+      val global = js.Dynamic.global.globalThis
+      val resize = global.ResizeObserver
+      val intersection = global.IntersectionObserver
+      val queue = scala.collection.mutable.Queue.empty[marubinotto.vdom.Local.Work]
+      val md = new marubinotto.components.VMarkdown(work => queue.enqueue(work))
+      val labels = marubinotto.components.ImageViewer.Labels()
+      val root = Root(host)
+      var opened, closed = 0
+      def click(selector: String) =
+        host.querySelector(selector).asInstanceOf[dom.HTMLElement].click()
+      def show(url: String): Unit = root.render(marubinotto.vdom.html.group()(
+        md.viewer.preview(url, labels),
+        md("```mermaid\ngraph TD\nA-->B\n```", false, labels, _ => ())))
+      try {
+        global.ResizeObserver = js.constructorOf[TimelineObserver]
+        global.IntersectionObserver = js.constructorOf[TimelineObserver]
+        window.HTMLDialogElement.prototype.showModal = (() => opened += 1): js.Function0[Unit]
+        window.HTMLDialogElement.prototype.close = (() => closed += 1): js.Function0[Unit]
+        show("first")
+        assert(TimelineObservers.observing == 1)
+        click(".zoomable-image")
+        queue.dequeue().run()
+        assert(opened == 1 && TimelineObservers.observing == 3)
+        click("dialog button:last-child")
+        show("replacement")
+        assert(closed == 1 && TimelineObservers.observing == 1)
+        click(".zoomable-image")
+        while (queue.nonEmpty) queue.dequeue().run()
+        assert(opened == 2 && host.querySelector("dialog img").getAttribute("src") == "replacement")
+        val old = host.querySelector(".zoomable-image").asInstanceOf[dom.HTMLElement]
+        root.unmount()
+        old.click()
+        assert(closed == 2 && TimelineObservers.observing == 0 && queue.isEmpty)
+      } finally {
+        global.ResizeObserver = resize
+        global.IntersectionObserver = intersection
+        root.unmount()
+      }
     }
   }
 }
