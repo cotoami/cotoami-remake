@@ -1,14 +1,14 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
 export async function exercise({folder, articles, find, wait, until, input, require},
-    {profile, repeat, census, retain, soakPairs}) {
+    {plain, profile, repeat, census, retain, soakPairs}) {
   const soak = soakPairs > 0
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
   const first = () => find(articles)
   const viewport = () => find(".timeline .scroll-viewport")
   const refs = {}, finalized = {}, allocations = {}
-  const registry = new FinalizationRegistry(key => finalized[key] = (finalized[key] || 0) + 1)
+  const registry = profile && new FinalizationRegistry(key => finalized[key] = (finalized[key] || 0) + 1)
   let count = 0, elapsed = 0
   function watch(key, obj) {
     ;(refs[key] ??= []).push(new WeakRef(obj))
@@ -46,7 +46,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
   async function measure(action, button, ready, target) {
     guard()
     require(button && !button.disabled, "missing " + action)
-    const start = record()
+    const start = !plain && record()
     const time = Date.now()
     button.click()
     await until(ready, action)
@@ -65,8 +65,12 @@ export async function exercise({folder, articles, find, wait, until, input, requ
           document.getAnimations().filter(a => a.effect?.target?.matches(".post")).length])
       }
     }
-    await wait(Math.max(0, (profile ? 100 : 420) - (Date.now() - seen)))
+    await wait(Math.max(0, (profile || plain ? 100 : 420) - (Date.now() - seen)))
     guard()
+    if (plain) {
+      result.actions = (result.actions || 0) + 1
+      return
+    }
     const rect = target().getBoundingClientRect()
     result.runs.push({size, action, time, seen, end: Date.now(),
       rect: [rect.x,rect.y,rect.width,rect.height], ...(motion.length ? {motion} : {}), ...offset(record(), start)})
@@ -92,7 +96,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     const text = "Field observation " + i + " revised"
     field.focus()
     input(field, text)
-    await wait(profile ? 350 : 800)
+    await wait(profile || plain ? 350 : 800)
     // The save control may still be disabled after the debounce under load.
     if (retain || soak) await until(() => find(".modeless-edit-coto button.save:enabled"), "save enabled")
     await measure("edit", find(".modeless-edit-coto button.save"),
@@ -121,7 +125,7 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       for (const selected of [true,false])
         await measure(selected ? "select" : "clear", box(),
           () => post.classList.contains("selected") === selected, box)
-      if (profile) continue
+      if (profile || plain) continue
       const dialog = () => find("dialog.repost")
       await measure("open", source.querySelector(".repost-coto"),
         () => dialog()?.querySelector(".already-posted-in li"), dialog)
@@ -161,12 +165,12 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     await wait(600)
   }
   try {
-    if (census) {
+    if (census || plain) {
       await wait(12000) // Attach the scoped native recorder before the workload.
       result.started = Date.now()
     }
     // Reference patches for checking the capture's origin and CSS scale.
-    if (!profile) {
+    if (!profile && !plain) {
       const mark = document.body.appendChild(document.createElement("div"))
       mark.style.cssText = "position:fixed;top:8px;left:140px;width:16px;height:16px;z-index:2147483647;background:#ff00ff"
       await wait(5000)
@@ -180,17 +184,30 @@ export async function exercise({folder, articles, find, wait, until, input, requ
       await load()
       if (!repeat || index < 2) await interactions()
       for (let i=0; i<(soak ? 3 : profile && size===200 ? 20 : 1); i++) await edit(20*index + i)
-      if (!profile) await prepend(index)
+      if (!profile && !plain) await prepend(index)
       await leave()
       if (soak) {
         // Compare equal post-exit phases, before inducing any allocation pressure.
         const left = Date.now()
         await wait(1000)
+        if (plain) {
+          ;(result.exits ??= []).push({size, left, time: Date.now()})
+          continue
+        }
         const live = living()
         const dom = Object.fromEntries(["viewport", "list", "article", "button"].map(k => [k, live[k]]))
         ;(result.exits ??= []).push({size, left, time: Date.now(), dom, counts: record()})
       }
       if (profile) (result.visits ??= []).push(sample())
+    }
+    if (plain) {
+      require(result.actions === sizes.length * 7, "incomplete workload")
+      await wait(1500)
+      result.ended = Date.now()
+      await wait(15000)
+      result.idleEnd = Date.now()
+      await wait(60000)
+      result.settled = Date.now()
     }
     if (profile) {
       await wait(1500)

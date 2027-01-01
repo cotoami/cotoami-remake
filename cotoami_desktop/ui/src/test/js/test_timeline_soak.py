@@ -6,6 +6,20 @@ report = run_path(str(Path(__file__).with_name("timeline-soak.py")))["report"]
 
 
 class Soak(unittest.TestCase):
+    def test_plain_excludes_idle_and_rejects_instrumentation(self):
+        exits = [dict(size=n, left=i*2000, time=i*2000+1000)
+                 for i, n in enumerate([20, 200]*40)]
+        session = dict(exits=exits, profile=False, runs=[], actions=560,
+                       started=0, ended=160000, idleEnd=175000, settled=235000)
+        samples = [(t, t) for t in range(0, 235001, 100)]
+        result = report(session, samples, 40, plain=True)
+        self.assertEqual(result["blocks"][-1], 149500)
+        self.assertEqual(result["peak"], 160000)
+        self.assertEqual(result["idle75"], 234500)
+        for change in (dict(actions=559), dict(profile=True), dict(visits=[])):
+            with self.assertRaises(ValueError):
+                report({**session, **change}, samples, 40, plain=True)
+
     def test_age_and_sample_windows(self):
         exits, visits, actions = [], [], []
         for i, size in enumerate([20, 200] * 20):
