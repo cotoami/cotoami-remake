@@ -51,7 +51,7 @@ object ModalPromote {
         updateCoto.flatMap {
           case Right(coto) => CotoBackend.promote(coto.id)
           case Left(e)     => IO.pure(Left(e))
-        }.map(Msg.Promoted(_).into).toCmd
+        }.map(Msg.Promoted(cotoForm.visit, _).into).toCmd
       )
 
     private def updateCoto: IO[Either[ErrorJson, Coto]] =
@@ -89,7 +89,10 @@ object ModalPromote {
     case class CotonomaFormMsg(submsg: CotonomaForm.Msg) extends Msg
     case class CotoFormMsg(submsg: CotoForm.Msg) extends Msg
     object Promote extends Msg
-    case class Promoted(result: Either[ErrorJson, (Cotonoma, Coto)]) extends Msg
+    case class Promoted(
+        visit: Long,
+        result: Either[ErrorJson, (Cotonoma, Coto)]
+    ) extends Msg
   }
 
   def update(msg: Msg, model: Model)(using
@@ -114,13 +117,16 @@ object ModalPromote {
 
       case Msg.Promote => model.promote
 
-      case Msg.Promoted(Right(_)) =>
+      case Msg.Promoted(visit, _) if visit != model.cotoForm.visit =>
+        (model, Cmd.none)
+
+      case Msg.Promoted(_, Right(_)) =>
         (
           model.copy(promoting = false),
           Modal.close(classOf[Modal.Promote])
         )
 
-      case Msg.Promoted(Left(e)) =>
+      case Msg.Promoted(_, Left(e)) =>
         (
           model.copy(promoting = false, error = Some(e.default_message)),
           Cmd.none

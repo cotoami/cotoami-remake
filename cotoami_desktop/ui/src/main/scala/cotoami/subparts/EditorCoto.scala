@@ -42,7 +42,14 @@ object EditorCoto {
     (active, change, submit)
   }
 
+  private var serial = 0L
+  private[subparts] def freshId(): Long = {
+    serial += 1
+    serial
+  }
+
   sealed trait Form {
+    def visit: Long
     def hasContents: Boolean
     def hasValidContents: Boolean
   }
@@ -65,7 +72,9 @@ object EditorCoto {
         encodingMedia: Boolean = false,
         mediaBase64: Option[(String, String)] = None,
         mediaDateTime: Option[DateTimeRange] = None,
-        mediaLocation: Option[Geolocation] = None
+        mediaLocation: Option[Geolocation] = None,
+        visit: Long = freshId(),
+        mediaRevision: Long = 0
     ) extends Form {
       def hasContents: Boolean =
         !summaryInput.isBlank || !contentInput.isBlank || mediaBase64.isDefined
@@ -85,6 +94,9 @@ object EditorCoto {
           Validation.Result(errors)
         }
 
+      private def tagged(msg: Msg): Msg =
+        Msg.MediaResponse(visit, mediaRevision, msg)
+
       def scanMediaMetadata: Cmd[Msg] =
         mediaBlob.map(blob =>
           Geolocation.fromExif(blob).map {
@@ -97,7 +109,7 @@ object EditorCoto {
                 Msg.ExifDateTimeDetected(Right(timeRange))
               case Left(t) => Msg.ExifDateTimeDetected(Left(t.toString))
             }
-        ).getOrElse(Cmd.none)
+        ).getOrElse(Cmd.none).map(tagged)
 
       def encodeMedia: (Model, Cmd[Msg]) =
         mediaBlob.map { blob =>
@@ -110,7 +122,7 @@ object EditorCoto {
                 Msg.MediaContentEncoded(
                   Left("Media content encoding error.")
                 )
-            }
+            }.map(tagged)
           )
         }.getOrElse((this, Cmd.none))
 
@@ -151,6 +163,8 @@ object EditorCoto {
     sealed trait Msg
 
     object Msg {
+      case class MediaResponse(visit: Long, revision: Long, result: Msg)
+          extends Msg
       case object TogglePreview extends Msg
       case class SummaryInput(summary: String) extends Msg
       case class ContentInput(content: String) extends Msg
@@ -176,6 +190,11 @@ object EditorCoto {
     ): (Model, Geomap, Cmd[Msg]) = {
       val default = (model, context.geomap, Cmd.none)
       msg match {
+        case Msg.MediaResponse(visit, revision, result) =>
+          if (visit == model.visit && revision == model.mediaRevision)
+            update(result, model)
+          else default
+
         case Msg.TogglePreview =>
           default.copy(_1 = model.modify(_.inPreview).using(!_))
 
@@ -187,6 +206,7 @@ object EditorCoto {
 
         case Msg.FileInput(file) =>
           model
+            .copy(mediaRevision = model.mediaRevision + 1)
             .modify(_.mediaBlob).setTo(Some(file))
             .modify(_.mediaLocation).setTo(None)
             .encodeMedia
@@ -243,6 +263,7 @@ object EditorCoto {
         case Msg.DeleteMediaContent =>
           default.copy(
             _1 = model.copy(
+              mediaRevision = model.mediaRevision + 1,
               mediaBlob = None,
               encodingMedia = false,
               mediaBase64 = None,
@@ -396,7 +417,7 @@ object EditorCoto {
           showLineNumbers: Boolean,
           onDraftCommitted: Msg => Unit
       ) =
-        component(
+        view(
           Props(
             form,
             summaryPlaceholder,
@@ -408,6 +429,9 @@ object EditorCoto {
             onDraftCommitted
           )
         )
+
+      private def view(p: Props): ReactNode =
+        if (PanelBuild.editor) DraftEditor(p) else component(p)
 
       val component = FunctionalComponent[Props] { props =>
         val (summaryDraft, setSummaryDraft) = useState(props.form.summaryInput)
@@ -745,7 +769,9 @@ object EditorCoto {
         nameInput: String = "",
         imeActive: Boolean = false,
         validation: Validation.Result = Validation.Result.notYetValidated,
-        error: Option[String] = None
+        error: Option[String] = None,
+        visit: Long = freshId(),
+        validationRevision: Long = 0
     ) extends Form {
       def hasContents: Boolean = !nameInput.isBlank
 
@@ -759,6 +785,7 @@ object EditorCoto {
       }
 
       def validate(nodeId: Id[Node]): (Model, Cmd[Msg]) = {
+        val next = validationRevision + 1
         val (validation, cmd) =
           if (edited)
             Cotonoma.validateName(name) match {
@@ -768,7 +795,7 @@ object EditorCoto {
                   // wait for backend validation to be done.
                   Validation.Result.notYetValidated,
                   CotonomaBackend.fetchByName(name, nodeId).toCmd
-                    .map(Msg.CotonomaByName(name, _))
+                    .map(Msg.CotonomaByName(visit, next, name, _))
                 )
               case errors =>
                 (Validation.Result(errors), Cmd.none)
@@ -779,7 +806,14 @@ object EditorCoto {
               Cmd.none
             )
 
-        (copy(validation = validation), cmd)
+        (
+          copy(
+            validation = validation,
+            validationRevision = next,
+            error = None
+          ),
+          cmd
+        )
       }
 
       def hasValidContents: Boolean =
@@ -811,6 +845,8 @@ object EditorCoto {
       case object ImeCompositionStart extends Msg
       case object ImeCompositionEnd extends Msg
       case class CotonomaByName(
+          visit: Long,
+          revision: Long,
           name: String,
           result: Either[ErrorJson, Cotonoma]
       ) extends Msg
@@ -821,8 +857,13 @@ object EditorCoto {
     ): (Model, Cmd[Msg]) =
       (msg, context.repo.currentCotonoma) match {
         case (Msg.CotonomaNameInput(name), Some(cotonoma)) =>
-          model.copy(nameInput = name)
-            .validate(cotonoma.nodeId)
+          val next = model.copy(nameInput = name)
+          if (PanelBuild.editor && model.imeActive)
+            (
+              next.copy(validation = Validation.Result.notYetValidated),
+              Cmd.none
+            )
+          else next.validate(cotonoma.nodeId)
 
         case (Msg.ImeCompositionStart, _) =>
           (model.copy(imeActive = true), Cmd.none)
@@ -835,7 +876,11 @@ object EditorCoto {
             }
           )
 
-        case (Msg.CotonomaByName(name, Right(cotonoma)), _) =>
+        case (Msg.CotonomaByName(visit, revision, name, _), _)
+            if visit != model.visit || revision != model.validationRevision || name != model.name =>
+          (model, Cmd.none)
+
+        case (Msg.CotonomaByName(_, _, name, Right(cotonoma)), _) =>
           if (cotonoma.name == model.name)
             (
               model.modify(_.validation).setTo(
@@ -852,7 +897,7 @@ object EditorCoto {
           else
             (model, Cmd.none)
 
-        case (Msg.CotonomaByName(name, Left(error)), _) =>
+        case (Msg.CotonomaByName(_, _, name, Left(error)), _) =>
           if (name == model.name && error.code == "not-found")
             (model.copy(validation = Validation.Result.validated), Cmd.none)
           else
@@ -903,7 +948,7 @@ object EditorCoto {
           onCtrlEnter: Option[() => Unit],
           onDraftCommitted: Msg => Unit
       ) =
-        component(
+        view(
           Props(
             model,
             placeholder,
@@ -913,6 +958,9 @@ object EditorCoto {
             onDraftCommitted
           )
         )
+
+      private def view(p: Props): ReactNode =
+        if (PanelBuild.editor) DraftEditor(p) else component(p)
 
       val component = FunctionalComponent[Props] { props =>
         val (nameDraft, setNameDraft) = useState(props.model.nameInput)

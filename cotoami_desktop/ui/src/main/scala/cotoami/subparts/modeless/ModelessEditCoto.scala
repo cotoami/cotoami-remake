@@ -68,7 +68,7 @@ object ModelessEditCoto {
       (
         copy(saving = true),
         (if (original.isCotonoma) saveCotonoma(cotonomas) else saveCoto)
-          .map(Msg.Saved(_).into).toCmd
+          .map(Msg.Saved(cotoForm.visit, _).into).toCmd
       )
 
     private def saveCoto: IO[Either[ErrorJson, Coto]] =
@@ -121,7 +121,7 @@ object ModelessEditCoto {
     case class CotoFormMsg(submsg: CotoForm.Msg) extends Msg
     case class CotonomaFormMsg(submsg: CotonomaForm.Msg) extends Msg
     case object Save extends Msg
-    case class Saved(result: Either[ErrorJson, Coto]) extends Msg
+    case class Saved(visit: Long, result: Either[ErrorJson, Coto]) extends Msg
   }
 
   def dialogOrderAction(msg: Msg): Option[ModelessDialogOrder.Action] =
@@ -188,10 +188,14 @@ object ModelessEditCoto {
           default.copy(_1 = Some(updated), _3 = cmd)
         }
 
-      case (Msg.Saved(Right(_)), Some(current)) =>
+      case (Msg.Saved(visit, _), Some(current))
+          if visit != current.cotoForm.visit =>
+        default
+
+      case (Msg.Saved(_, Right(_)), Some(current)) =>
         (Some(current.copy(saving = false)), context.geomap, close)
 
-      case (Msg.Saved(Left(e)), Some(current)) =>
+      case (Msg.Saved(_, Left(e)), Some(current)) =>
         default.copy(
           _1 =
             Some(current.copy(saving = false, error = Some(e.default_message)))

@@ -32,6 +32,9 @@ import cotoami.subparts.modeless.ModelessNewCoto
 import cotoami.subparts.SectionGeomap.{Model => Geomap}
 
 object SectionFlowInput {
+  import marubinotto.vdom.html as v
+  import marubinotto.react.VDomHost
+
   final val DraftStorageKey = "NewCotoDraft"
 
   case class Options(
@@ -51,8 +54,13 @@ object SectionFlowInput {
       focused: Boolean = false,
       interacting: Boolean = false,
       posting: Boolean = false,
-      persistDraft: Boolean = true
+      persistDraft: Boolean = true,
+      pendingPost: Option[String] = None
   ) {
+    def finishPost(id: String): Model =
+      if (pendingPost.contains(id)) copy(posting = false, pendingPost = None)
+      else this
+
     def onFocusChange: Model =
       copy(posting = false).pipe { model =>
         form match {
@@ -83,6 +91,7 @@ object SectionFlowInput {
           case form: CotoForm.Model     => CotoForm.Model()
           case form: CotonomaForm.Model => CotonomaForm.Model()
         },
+        interacting = false,
         folded = !focused
       )
 
@@ -103,7 +112,7 @@ object SectionFlowInput {
         form match {
           case form: CotoForm.Model =>
             Browser.getLocalStorage(DraftStorageKey).toCmd.map(
-              Msg.ContentRestored(_).into
+              Msg.ContentRestored(form.visit, _).into
             )
           case _ => Cmd.none
         }
@@ -130,11 +139,12 @@ object SectionFlowInput {
     case object OpenNewCotoModal extends Msg
     case class CotoFormMsg(submsg: CotoForm.Msg) extends Msg
     case class CotonomaFormMsg(submsg: CotonomaForm.Msg) extends Msg
-    case class ContentRestored(content: Option[String]) extends Msg
+    case class ContentRestored(visit: Long, content: Option[String]) extends Msg
     case class ReplaceCotoDraft(content: String, preview: Boolean) extends Msg
     case class SetFolded(folded: Boolean) extends Msg
     case object Focus extends Msg
     case object Blur extends Msg
+    case class AfterInteraction(visit: Long, action: Msg) extends Msg
     case object InteractionStart extends Msg
     case object InteractionEnd extends Msg
     case object Clear extends Msg
@@ -165,8 +175,12 @@ object SectionFlowInput {
       )
     val default = (model, context.geomap, waitingPosts, Cmd.none)
     (msg, model.form, context.repo.currentCotonoma) match {
+      case (Msg.AfterInteraction(visit, action), _, _) =>
+        if (model.form.visit == visit) update(action, model, waitingPosts)
+        else default
+
       case (Msg.SetCotoForm, _, _) =>
-        model.copy(form = CotoForm.Model()) match {
+        model.copy(form = CotoForm.Model(), interacting = false) match {
           case model =>
             default.copy(
               _1 = model,
@@ -179,7 +193,7 @@ object SectionFlowInput {
 
       case (Msg.SetCotonomaForm, cotoForm: CotoForm.Model, _) =>
         default.copy(
-          _1 = model.copy(form = CotonomaForm.Model()),
+          _1 = model.copy(form = CotonomaForm.Model(), interacting = false),
           _2 =
             // If the focused location has been set by EXIF info,
             // Swithcing to CotonomaForm will abandon the focused location
@@ -246,7 +260,8 @@ object SectionFlowInput {
           }
       }
 
-      case (Msg.ContentRestored(Some(content)), form: CotoForm.Model, _) =>
+      case (Msg.ContentRestored(visit, Some(content)), form: CotoForm.Model, _)
+          if visit == form.visit =>
         default.copy(
           _1 =
             if (form.contentInput.isBlank)
@@ -308,10 +323,17 @@ object SectionFlowInput {
         )
       }
 
+      case (Msg.Post, _, _) if PanelBuild.editor && !model.readyToPost =>
+        default
+
       case (Msg.Post, form: CotoForm.Model, Some(cotonoma)) => {
-        val postId = WaitingPost.newPostId()
+        val postId = s"${WaitingPost.newPostId()}-${form.visit}"
         model
-          .copy(posting = true, focused = model.focused && !form.inPreview)
+          .copy(
+            posting = true,
+            pendingPost = Some(postId),
+            focused = model.focused && !form.inPreview
+          )
           .clear
           .pipe { model =>
             default.copy(
@@ -331,8 +353,8 @@ object SectionFlowInput {
       }
 
       case (Msg.Post, form: CotonomaForm.Model, Some(cotonoma)) => {
-        val postId = WaitingPost.newPostId()
-        model.copy(posting = true).clear match {
+        val postId = s"${WaitingPost.newPostId()}-${form.visit}"
+        model.copy(posting = true, pendingPost = Some(postId)).clear match {
           case model =>
             default.copy(
               _1 = model,
@@ -345,13 +367,13 @@ object SectionFlowInput {
 
       case (Msg.CotoPosted(postId, Right(_)), _, _) =>
         default.copy(
-          _1 = model.copy(posting = false),
+          _1 = model.finishPost(postId),
           _3 = waitingPosts.remove(postId)
         )
 
       case (Msg.CotoPosted(postId, Left(e)), _, _) => {
         default.copy(
-          _1 = model.copy(posting = false),
+          _1 = model.finishPost(postId),
           _3 = waitingPosts.setError(
             postId,
             s"Couldn't post this coto: ${js.JSON.stringify(e)}"
@@ -362,14 +384,14 @@ object SectionFlowInput {
 
       case (Msg.CotonomaPosted(postId, Right((_, _))), _, _) =>
         default.copy(
-          _1 = model.copy(posting = false),
+          _1 = model.finishPost(postId),
           _3 = waitingPosts.remove(postId)
         )
 
       case (Msg.CotonomaPosted(postId, Left(e)), _, _) => {
         val error = js.JSON.stringify(e)
         default.copy(
-          _1 = model.copy(posting = false),
+          _1 = model.finishPost(postId),
           _3 = waitingPosts.setError(
             postId,
             s"Couldn't post this cotonoma: ${error}"
@@ -411,7 +433,11 @@ object SectionFlowInput {
       options: Options = Options()
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     def finishInteraction(): Unit =
-      dom.window.setTimeout(() => dispatch(Msg.InteractionEnd), 0)
+      dom.window.setTimeout(
+        () =>
+          dispatch(Msg.AfterInteraction(model.form.visit, Msg.InteractionEnd)),
+        0
+      )
 
     section(
       className := optionalClasses(
@@ -427,7 +453,9 @@ object SectionFlowInput {
           () =>
             dom.document.activeElement match {
               case active: dom.Node if container.contains(active) =>
-              case _ => dispatch(Msg.Blur)
+              case _ if dom.document.contains(container)          =>
+                dispatch(Msg.AfterInteraction(model.form.visit, Msg.Blur))
+              case _ => ()
             },
           0
         )
@@ -476,54 +504,119 @@ object SectionFlowInput {
       currentCotonoma: Cotonoma,
       options: Options
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    marubinotto.react.html.header()(
-      Option.when(options.showPostTo) {
-        section(
-          className := "posting-to",
-          onDoubleClick := (_ =>
-            context.repo.cotos.get(currentCotonoma.cotoId)
-              .foreach(coto => dispatch(ModelessCoto.Msg.Open(coto)))
-          )
+    if (PanelBuild.editor) {
+      def switchButton(
+          css: String,
+          icon: String,
+          label: String,
+          active: Boolean,
+          msg: Msg
+      ) =
+        v.button(
+          v.className := css,
+          v.disabled := active,
+          v.onClick := (_ => dispatch(msg))
         )(
-          context.repo.nodes.get(currentCotonoma.nodeId)
-            .map(PartsNode.imgNode(_)),
-          currentCotonoma.name
+          v.span(v.className := "label")(
+            v.span(v.className := "material-symbols")(icon),
+            label
+          )
         )
-      },
-      Option.when(options.allowCotonomaForm) {
-        section(
-          className := optionalClasses(
-            Seq(
-              ("coto-type-switch", true),
-              ("cotonoma-disabled", !context.repo.canPostCotonoma)
-            )
-          )
-        )(
-          button(
-            className := "new-coto default",
-            disabled := model.form.isInstanceOf[CotoForm.Model],
-            onClick := (_ => dispatch(Msg.SetCotoForm))
-          )(
-            span(className := "label")(
-              materialSymbol(Coto.IconName),
-              context.i18n.text.Coto
-            )
-          ),
-          Option.when(context.repo.canPostCotonoma) {
-            button(
-              className := "new-cotonoma default",
-              disabled := model.form.isInstanceOf[CotonomaForm.Model],
-              onClick := (_ => dispatch(Msg.SetCotonomaForm))
+      VDomHost.header(
+        v.group()(
+          Option.when(options.showPostTo) {
+            v.section(
+              v.className := "posting-to",
+              v.onDoubleClick := (_ =>
+                context.repo.cotos.get(currentCotonoma.cotoId)
+                  .foreach(coto => dispatch(ModelessCoto.Msg.Open(coto)))
+              )
             )(
-              span(className := "label")(
-                materialSymbol(Cotonoma.IconName),
-                context.i18n.text.Cotonoma
+              context.repo.nodes.get(currentCotonoma.nodeId).map(node =>
+                v.img(
+                  v.className := "node-icon",
+                  v.alt := node.name,
+                  v.src := node.iconUrl
+                )()
+              ),
+              currentCotonoma.name
+            )
+          },
+          Option.when(options.allowCotonomaForm) {
+            val allowed = context.repo.canPostCotonoma
+            v.section(
+              v.className := (if (allowed) "coto-type-switch"
+                              else "coto-type-switch cotonoma-disabled")
+            )(
+              switchButton(
+                "new-coto default",
+                Coto.IconName,
+                context.i18n.text.Coto,
+                model.form.isInstanceOf[CotoForm.Model],
+                Msg.SetCotoForm
+              ),
+              Option.when(allowed)(
+                switchButton(
+                  "new-cotonoma default",
+                  Cotonoma.IconName,
+                  context.i18n.text.Cotonoma,
+                  model.form.isInstanceOf[CotonomaForm.Model],
+                  Msg.SetCotonomaForm
+                )
               )
             )
           }
         )
-      }
-    )
+      )
+    } else
+      marubinotto.react.html.header()(
+        Option.when(options.showPostTo) {
+          section(
+            className := "posting-to",
+            onDoubleClick := (_ =>
+              context.repo.cotos.get(currentCotonoma.cotoId)
+                .foreach(coto => dispatch(ModelessCoto.Msg.Open(coto)))
+            )
+          )(
+            context.repo.nodes.get(currentCotonoma.nodeId)
+              .map(PartsNode.imgNode(_)),
+            currentCotonoma.name
+          )
+        },
+        Option.when(options.allowCotonomaForm) {
+          section(
+            className := optionalClasses(
+              Seq(
+                ("coto-type-switch", true),
+                ("cotonoma-disabled", !context.repo.canPostCotonoma)
+              )
+            )
+          )(
+            button(
+              className := "new-coto default",
+              disabled := model.form.isInstanceOf[CotoForm.Model],
+              onClick := (_ => dispatch(Msg.SetCotoForm))
+            )(
+              span(className := "label")(
+                materialSymbol(Coto.IconName),
+                context.i18n.text.Coto
+              )
+            ),
+            Option.when(context.repo.canPostCotonoma) {
+              button(
+                className := "new-cotonoma default",
+                disabled := model.form.isInstanceOf[CotonomaForm.Model],
+                onClick := (_ => dispatch(Msg.SetCotonomaForm))
+              )(
+                span(className := "label")(
+                  materialSymbol(Cotonoma.IconName),
+                  context.i18n.text.Cotonoma
+                )
+              )
+            }
+          )
+        }
+      )
 
   private def formCoto(
       form: CotoForm.Model,
@@ -560,16 +653,7 @@ object SectionFlowInput {
         div(className := "post")(
           CotoForm.sectionValidationError(form),
           section(className := "post")(
-            div(className := "buttons")(
-              buttonClear(model),
-              div(className := "primary-buttons")(
-                CotoForm.buttonPreview(form)(using
-                  context,
-                  submsg => dispatch(Msg.CotoFormMsg(submsg))
-                ),
-                buttonPost(model)
-              )
-            )
+            buttons(model, Some(form))
           )
         )
       )
@@ -589,15 +673,62 @@ object SectionFlowInput {
       div(className := "post")(
         Validation.sectionValidationError(form.validation),
         section(className := "post")(
-          div(className := "buttons")(
-            buttonClear(model),
-            div(className := "primary-buttons")(
-              buttonPost(model)
+          buttons(model, None)
+        )
+      )
+    )
+
+  private def buttons(model: Model, form: Option[CotoForm.Model])(using
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ): ReactNode =
+    if (PanelBuild.editor)
+      VDomHost(
+        "buttons",
+        v.group()(
+          v.button(
+            v.className := "clear contrast outline",
+            v.disabled := (model.posting || !model.hasContents),
+            v.onClick := (_ => dispatch(Msg.Clear))
+          )(context.i18n.text.Clear),
+          v.div(v.className := "primary-buttons")(
+            form.map(f =>
+              v.button(
+                v.className := "preview contrast outline",
+                v.disabled := !f.validate.validated,
+                v.onClick := (_ =>
+                  dispatch(Msg.CotoFormMsg(CotoForm.Msg.TogglePreview))
+                )
+              )(
+                if (f.inPreview) context.i18n.text.Edit
+                else context.i18n.text.Preview
+              )
+            ),
+            v.button(
+              v.className := "post",
+              v.disabled := !model.readyToPost,
+              v.ariaBusy := model.posting.toString,
+              v.onClick := (_ => dispatch(Msg.Post))
+            )(
+              context.i18n.text.Post,
+              v.span(v.className := "shortcut-help")("(Ctrl + Enter)")
             )
           )
         )
       )
-    )
+    else
+      div(className := "buttons")(
+        buttonClear(model),
+        div(className := "primary-buttons")(
+          form.map(f =>
+            CotoForm.buttonPreview(f)(using
+              context,
+              submsg => dispatch(Msg.CotoFormMsg(submsg))
+            )
+          ),
+          buttonPost(model)
+        )
+      )
 
   private def buttonClear(
       model: Model
@@ -632,6 +763,14 @@ object SectionFlowInput {
       title := context.i18n.text.ModelessNewCoto_title,
       disabled := model.posting,
       onMouseDown := (e => {
+        if (PanelBuild.editor) {
+          val editor = e.currentTarget.asInstanceOf[dom.Element].closest(
+            ".flow-input-editor-shell"
+          )
+          val active = dom.document.activeElement
+          if (editor != null && editor.contains(active))
+            active.asInstanceOf[dom.HTMLElement].blur()
+        }
         e.preventDefault()
         e.stopPropagation()
       }),

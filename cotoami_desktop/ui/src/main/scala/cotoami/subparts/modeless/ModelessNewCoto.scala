@@ -34,7 +34,7 @@ object ModelessNewCoto {
       (
         copy(posting = true),
         CotoBackend.post(cotoForm.toBackendInput, postTo.id).toCmd
-          .map(Msg.Posted(_).into)
+          .map(Msg.Posted(cotoForm.visit, _).into)
       )
 
     def save: Cmd.One[AppMsg] =
@@ -47,7 +47,7 @@ object ModelessNewCoto {
 
     def restore: Cmd.One[AppMsg] =
       Browser.getLocalStorage(SectionFlowInput.DraftStorageKey).toCmd
-        .map(Msg.ContentRestored(_).into)
+        .map(Msg.ContentRestored(cotoForm.visit, _).into)
   }
 
   object Model {
@@ -71,9 +71,9 @@ object ModelessNewCoto {
     case object RequestClose extends Msg
     case object Close extends Msg
     case class CotoFormMsg(submsg: CotoForm.Msg) extends Msg
-    case class ContentRestored(content: Option[String]) extends Msg
+    case class ContentRestored(visit: Long, content: Option[String]) extends Msg
     case object Post extends Msg
-    case class Posted(result: Either[ErrorJson, Coto]) extends Msg
+    case class Posted(visit: Long, result: Either[ErrorJson, Coto]) extends Msg
   }
 
   def dialogOrderAction(msg: Msg): Option[ModelessDialogOrder.Action] =
@@ -142,7 +142,11 @@ object ModelessNewCoto {
           )
         }
 
-      case (Msg.ContentRestored(Some(content)), Some(current)) =>
+      case (Msg.ContentRestored(visit, _), Some(current))
+          if visit != current.cotoForm.visit =>
+        default
+
+      case (Msg.ContentRestored(_, Some(content)), Some(current)) =>
         current.cotoForm.pipe { form =>
           if (form.contentInput.isBlank)
             default.copy(
@@ -153,7 +157,7 @@ object ModelessNewCoto {
             default
         }
 
-      case (Msg.ContentRestored(None), Some(_)) =>
+      case (Msg.ContentRestored(_, None), Some(_)) =>
         default
 
       case (Msg.Post, Some(current)) =>
@@ -165,14 +169,18 @@ object ModelessNewCoto {
           case None => default
         }
 
-      case (Msg.Posted(Right(_)), Some(current)) =>
+      case (Msg.Posted(visit, _), Some(current))
+          if visit != current.cotoForm.visit =>
+        default
+
+      case (Msg.Posted(_, Right(_)), Some(current)) =>
         (
           Some(current.copy(posting = false)),
           context.geomap,
           close
         )
 
-      case (Msg.Posted(Left(e)), Some(current)) =>
+      case (Msg.Posted(_, Left(e)), Some(current)) =>
         default.copy(
           _1 =
             Some(current.copy(posting = false, error = Some(e.default_message)))

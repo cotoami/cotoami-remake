@@ -330,6 +330,101 @@ object MarkdownEditor {
     )
   }
 
+  /** Native surface shares the tokenizer and editing rules with the React view.
+    */
+  def nativeView(
+      text: String,
+      numbers: Boolean,
+      events: Seq[marubinotto.vdom.html.Mod],
+      confirming: () => Boolean,
+      change: String => Unit,
+      shortcut: dom.KeyboardEvent => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    val lines = tokenizeLines(text.split("\n", -1).toSeq)
+    val tokens = lines.map { line =>
+      if (line.forall(_.text.isEmpty)) Seq(v.span()("\u00a0"))
+      else
+        line.map(t => v.span(v.className := t.className.getOrElse(""))(t.text))
+    }
+    def keyDown(e: dom.KeyboardEvent): Unit = {
+      val area = e.currentTarget.asInstanceOf[dom.HTMLTextAreaElement]
+      val start = area.selectionStart
+      val end = area.selectionEnd
+      val edit =
+        if (confirming() || nativeComposing(e)) None
+        else if (e.key == "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey)
+          editOnEnter(area.value, start, end)
+        else if (e.key == "Tab") editOnTab(area.value, start, end, e.shiftKey)
+        else None
+      edit match {
+        case Some(value) =>
+          e.preventDefault()
+          change(value.value)
+          area.setSelectionRange(value.selectionStart, value.selectionEnd)
+        case None => shortcut(e)
+      }
+    }
+    v.div(
+      v.className := (if (numbers) "markdown-editor with-line-numbers"
+                      else "markdown-editor")
+    )(
+      Option.when(numbers) {
+        v.div(v.className := "line-numbers")(
+          lines.indices.map(i => v.div(v.className := "line-number")(i + 1))
+        )
+      },
+      v.div(v.className := "editor-surface")(
+        v.pre(v.className := "highlight-layer")(
+          tokens.zipWithIndex.flatMap((line, i) =>
+            if (i == tokens.size - 1) line else line :+ v.br()()
+          )
+        ),
+        v.div(v.className := "measure-layer")(
+          tokens.map(line => v.div(v.className := "measure-line")(line))
+        ),
+        v.textarea(
+          (events ++ Seq(
+            v.value := text,
+            v.spellCheck := false,
+            v.onKeyDown := keyDown,
+            v.onScroll := (e =>
+              syncNative(e.currentTarget.asInstanceOf[dom.HTMLTextAreaElement])
+            )
+          ))*
+        )()
+      )
+    )
+  }
+
+  def nativeComposing(e: dom.KeyboardEvent): Boolean =
+    e.asInstanceOf[js.Dynamic].isComposing.asInstanceOf[js.UndefOr[
+      Boolean
+    ]].getOrElse(false) ||
+      e.keyCode == 229
+
+  def syncNative(area: dom.HTMLTextAreaElement): Unit = {
+    val editor = area.closest(".markdown-editor")
+    if (editor != null) {
+      val range = area.scrollHeight - area.clientHeight
+      def sync(selector: String): Unit = {
+        val layer = editor.querySelector(selector).asInstanceOf[dom.HTMLElement]
+        if (layer != null) {
+          layer.scrollTop =
+            if (range <= 0) 0
+            else
+              area.scrollTop / range * math.max(
+                0,
+                layer.scrollHeight - layer.clientHeight
+              )
+          if (selector == ".highlight-layer") layer.scrollLeft = area.scrollLeft
+        }
+      }
+      sync(".highlight-layer")
+      sync(".line-numbers")
+    }
+  }
+
   private def renderLine(
       lineTokens: Seq[Token],
       lineIndex: Int
