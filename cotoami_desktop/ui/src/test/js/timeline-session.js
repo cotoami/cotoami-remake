@@ -306,6 +306,12 @@ export async function exercise({folder, articles, find, wait, until, input, requ
         delete globalThis.timelinePositive
       }
       if (census && !soak) result.indices.pressure = living()
+      if (lifetime) {
+        // The final 20-row return is outside constructor tracing. Check its
+        // DOM separately after idle, without dereferencing between samples.
+        await wait(15000)
+        result.indices.afterIdle = living()
+      }
       if (!census) result.total = record()
       if (!census) require(count > 0 && allocations.Article > 0 && allocations.Model > 0, "missing instrumentation")
     }
