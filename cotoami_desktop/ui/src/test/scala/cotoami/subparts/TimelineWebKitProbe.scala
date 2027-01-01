@@ -14,6 +14,16 @@ object TimelineWebKitProbe {
   import TimelineReplay.*
   private val api = js.Dynamic.global.globalThis
 
+  // Compare a callback created outside the scope containing the finalizer
+  // with the inline callback below. Both dispatch to the same Runtime.
+  @scala.noinline
+  private def isolated(runtime: marubinotto.fui.Runtime[Int, Int]): js.Function1[Int, Unit] =
+    (step: Int) => runtime.dispatch(step)
+
+  @scala.noinline
+  private def gated(dispatch: Int => Unit): js.Function1[Int, Unit] =
+    (step: Int) => dispatch(step)
+
   private def mount(host: dom.Element, image: dom.Blob): js.Promise[Unit] = {
     val photo = post(0).copy(mediaBlob = Some((image, "image/svg+xml")), summary = Some("fold"))
     val diagram = post(199).copy(content = Some("```mermaid\ngraph TD\nA-->B\n```"))
@@ -23,7 +33,18 @@ object TimelineWebKitProbe {
       val view = new TimelineView(work => { api.enqueued(); enqueue(work) })
       Program[Int, Int](
         _ => (0, Cmd.none),
-        (step, _) => {
+        (step, dispatch) => {
+          if (step == 0) {
+            // Keep each reference separate. A closure calling runtime.dispatch
+            // owns the handle, unlike the gate actually passed to the view.
+            api.track("gate", dispatch.asInstanceOf[js.Any])
+            api.track("enqueue", enqueue.asInstanceOf[js.Any])
+            api.track("view", view.asInstanceOf[js.Any])
+            api.changeRows = gated(dispatch)
+            api.timelinePaths.gate = dispatch.asInstanceOf[js.Any]
+            api.timelinePaths.enqueue = enqueue.asInstanceOf[js.Any]
+            api.timelinePaths.view = view.asInstanceOf[js.Any]
+          }
           val edited = initial.updated(1, post(1).copy(content = Some(s"revision-$step")))
           val rows = if (step > 20) post(201) +: edited else edited
           val context = model(rows)
@@ -39,7 +60,12 @@ object TimelineWebKitProbe {
     owner.allocated.flatMap { (runtime, release) =>
       IO {
         api.track("runtime", runtime.asInstanceOf[js.Any])
-        api.changeRows = ((step: Int) => runtime.dispatch(step)): js.Function1[Int, Unit]
+        api.track("program", runtime.program.asInstanceOf[js.Any])
+        api.timelinePaths.runtime = runtime.asInstanceOf[js.Any]
+        api.timelinePaths.program = runtime.program.asInstanceOf[js.Any]
+        api.timelinePaths.isolated = isolated(runtime)
+        api.track("isolated", api.timelinePaths.isolated)
+        api.timelinePaths.inline = ((step: Int) => runtime.dispatch(step)): js.Function1[Int, Unit]
         val stop: js.Function0[js.Promise[Unit]] = () => release.guarantee(IO(photo.revokeMediaUrl())).unsafeToPromise()
         api.disposeRows = stop
       }

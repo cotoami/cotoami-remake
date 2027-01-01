@@ -69,17 +69,20 @@ for (const op of ["add", "remove"]) {
 // which detached owners keep other objects reachable, independent of GC timing.
 const held = []
 const controls = ["host", "row", "dialog", "animation", "dispatch", "dispose", "scope", "none"]
+const paths = ["runtime", "gate", "enqueue", "view", "program", "released", "dispose", "none"]
+const closures = ["inline", "isolated", "dispatch", "dispose", "inline", "isolated", "released", "none"]
 async function visit(finish, hold = "none") {
   const scope = {}
   track("scope", scope)
-  const host = document.body.appendChild(document.createElement("div"))
+  let host = document.body.appendChild(document.createElement("div"))
   const image = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>'],
     {type:"image/svg+xml"})
+  globalThis.timelinePaths = {}
   await mountRows(host, image)
   const find = selector => host.querySelector(selector)
   await until(() => find(".zoomable-image"), "mount")
-  const row = find(".post")
-  const trigger = find(".select-check-box")
+  let row = find(".post")
+  let trigger = find(".select-check-box")
   track("row", row)
   track("other", host.querySelectorAll(".post")[22])
   track("control", document.createElement("section"))
@@ -97,25 +100,34 @@ async function visit(finish, hold = "none") {
   check(messages === before + 1, "positive event control")
   find(".zoomable-image").click()
   await until(() => find("dialog[open] img")?.naturalWidth, "viewer")
-  const dialog = find("dialog")
+  let dialog = find("dialog")
   track("dialog", dialog)
   check(counts.ResizeObserver === 2 && active > 200, "attached owners")
   const peak = active
   changeRows(21)
   await until(() => find('[data-flip-id="201"]'), "prepend")
-  const motion = row.getAnimations()
-  const owners = { host, row, dialog, animation: motion[0], dispatch: changeRows, dispose: disposeRows, scope }
+  let motion = row.getAnimations()
+  let owners = { host, row, dialog, animation: motion[0], dispatch: changeRows, dispose: disposeRows, scope }
   for (const key of ["animation", "dispatch", "dispose"]) {
     if (owners[key]) track(key, owners[key])
   }
-  if (hold !== "none") held.push(owners[hold])
+  if (hold !== "none" && hold !== "released") {
+    const value = owners[hold] ?? globalThis.timelinePaths[hold]
+    check(value, "missing hold " + hold)
+    held.push(value)
+  }
+  track("inline", globalThis.timelinePaths.inline)
+  delete globalThis.timelinePaths
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
   check(reduced || motion.length, "in flight")
   if (finish) {
     await Promise.all(motion.map(a => a.finished))
     await until(() => motion.every(a => !a.onfinish && !a.oncancel), "finish callbacks")
   }
-  await disposeRows()
+  let released = disposeRows()
+  track("released", released)
+  if (hold === "released") held.push(released)
+  await released
   delete globalThis.changeRows
   delete globalThis.disposeRows
   host.remove()
@@ -130,13 +142,20 @@ async function visit(finish, hold = "none") {
     !a.timeline && a.playState === "idle"), "animation leak")
   check(!active && !counts.ResizeObserver && !counts.IntersectionObserver && !urls.size,
     JSON.stringify({active, counts, urls: urls.size}))
-  return {hold, finish, peak, active, motion: motion.length, ...counts, urls: urls.size}
+  const result = {hold, finish, peak, active, motion: motion.length, ...counts, urls: urls.size}
+  // Keep scope as an independent sentinel for retention of this async frame.
+  if (globalThis.timelineOwnership === "clear") {
+    owners = released = motion = dialog = trigger = row = host = null
+  }
+  return result
 }
 
 async function run() {
   const rounds = []
-  const diagnostic = globalThis.timelineOwnership === true
-  for (let i = 0; i < 8; i++) rounds.push(await visit(i % 2 === 1, diagnostic ? controls[i] : "none"))
+  const diagnostic = globalThis.timelineOwnership === "closures" ? closures :
+    globalThis.timelineOwnership === "paths" ? paths :
+    globalThis.timelineOwnership === true ? controls : null
+  for (let i = 0; i < 8; i++) rounds.push(await visit(i % 2 === 1, diagnostic ? diagnostic[i] : "none"))
   // Give the engine opportunities to collect, without assuming deterministic GC.
   async function sample() {
     for (let i = 0; i < 180; i++) {
