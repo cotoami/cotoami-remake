@@ -42,7 +42,7 @@ object Main {
     run.unsafeRunAndForget()
 
   // Value equality preserves the identity of the underlying runtime callback.
-  private case class AppDispatch(send: Msg => Unit) extends (Into[Msg] => Unit) {
+  private[cotoami] case class AppDispatch(send: Msg => Unit, timeline: Option[TimelineView]) extends (Into[Msg] => Unit) {
     def apply(msg: Into[Msg]): Unit = send(msg.into)
   }
 
@@ -53,20 +53,24 @@ object Main {
       if (BrowserApp.isCurrentWindow(currentUrl)) {
         BrowserApp.run(container)
       } else {
-        val program = Program[Model, Msg](
-          init,
-          (model: Model, dispatch: Msg => Unit) =>
-            view(model, AppDispatch(dispatch)),
-          update,
-          subscriptions,
-          Some(Msg.UrlChanged.apply),
-          skipUnchanged = true
-        )
-        Browser.run(
-          container,
+        def create(timeline: Option[TimelineView]) = {
+          val program = Program[Model, Msg](
+            init,
+            (model: Model, dispatch: Msg => Unit) =>
+              view(model, AppDispatch(dispatch, timeline)),
+            update,
+            subscriptions,
+            Some(Msg.UrlChanged.apply),
+            skipUnchanged = true
+          )
           if (marubinotto.RenderMetricsBuild.installed) MeasuredProgram(program)
           else program
-        )
+        }
+        if (PanelBuild.timeline)
+          Browser.runWith[Model, Msg, ReactNode](container, Renderer.react)(
+            enqueue => create(Some(new TimelineView(enqueue)))
+          )
+        else Browser.run(container, create(None))
       }
     }
   }

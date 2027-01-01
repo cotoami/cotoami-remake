@@ -395,22 +395,31 @@ object SectionTimeline {
             )
           )
         )(
-          Flipper(
-            element = "div",
-            className = "posts",
-            flipKey = cotos.length.toString()
-          )(
-            (model.waitingPosts.posts.map(sectionWaitingPost) ++
-              cotos.map { coto =>
-                Flipped(key = coto.id.uuid, flipId = coto.id.uuid)(
-                  sectionPost(coto, options, day)
-                ): ReactNode
-              } :+
-              div(
-                className := "more",
-                aria - "busy" := model.loading.toString()
-              )())*
-          )
+          dispatch match {
+            case cotoami.Main.AppDispatch(_, Some(view)) if PanelBuild.timeline =>
+              val waiting = model.waitingPosts.posts
+              marubinotto.components.MotionList(
+                view.posts(cotos, waiting, model.loading, options, day),
+                waiting.map(p => s"waiting:${p.postId}").toVector ++ cotos.map(_.id.uuid)
+              )
+            case _ =>
+              Flipper(
+                element = "div",
+                className = "posts",
+                flipKey = cotos.length.toString()
+              )(
+                (model.waitingPosts.posts.map(sectionWaitingPost) ++
+                  cotos.map { coto =>
+                    Flipped(key = coto.id.uuid, flipId = coto.id.uuid)(
+                      sectionPost(coto, options, day)
+                    ): ReactNode
+                  } :+
+                  div(
+                    className := "more",
+                    aria - "busy" := model.loading.toString()
+                  )())*
+              )
+          }
         ).withKey(currentCotonomaId.uuid),
         Option.when(model.newPostsAvailable) {
           button(

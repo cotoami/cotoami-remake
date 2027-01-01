@@ -76,6 +76,7 @@ Compile / sourceGenerators += Def.task {
   val fullFooter = enabled && sys.env.get("COTOAMI_VDOM_FOOTER").contains("1")
   val dialogs = enabled && sys.env.get("COTOAMI_VDOM_DIALOGS").contains("1")
   val navigation = enabled && sys.env.get("COTOAMI_VDOM_NAVIGATION").contains("1")
+  val timeline = enabled && sys.env.get("COTOAMI_VDOM_TIMELINE").contains("1")
   val messages = enabled && sys.env.get("COTOAMI_VDOM_MESSAGES").contains("1")
   val flowHeader = enabled && sys.env.get("COTOAMI_VDOM_FLOW_HEADER").contains("1")
   val searchHeader = enabled && sys.env.get("COTOAMI_VDOM_SEARCH_HEADER").contains("1")
@@ -88,6 +89,7 @@ object FooterBuild {
   @inline def fullFooter: Boolean = $fullFooter
 }
 object PanelBuild {
+  @inline def timeline: Boolean = $timeline
   @inline def flowHeader: Boolean = $flowHeader
   @inline def searchHeader: Boolean = $searchHeader
   @inline def dialogs: Boolean = $dialogs

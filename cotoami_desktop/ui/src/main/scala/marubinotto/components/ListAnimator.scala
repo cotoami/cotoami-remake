@@ -19,18 +19,20 @@ private final class ListAnimator {
   }
 
   // List-relative coordinates exclude scrolling of the surrounding pane.
-  def measure(list: dom.Element): Layout = {
-    val origin = list.getBoundingClientRect()
+  def measure(list: dom.Element, viewport: Option[dom.Element] = None): Layout = {
+    val origin = viewport.getOrElse(list).getBoundingClientRect()
+    val left = origin.left - viewport.fold(0.0)(_.scrollLeft.toDouble)
+    val top = origin.top - viewport.fold(0.0)(_.scrollTop.toDouble)
     val items = list.querySelectorAll(":scope > [data-flip-id]")
     (0 until items.length).iterator.map { i =>
       val item = items(i).asInstanceOf[dom.Element]
       val rect = item.getBoundingClientRect()
       item.getAttribute("data-flip-id") ->
-        Position(item, rect.left - origin.left, rect.top - origin.top)
+        Position(item, rect.left - left, rect.top - top)
     }.toMap
   }
 
-  def play(list: dom.Element, before: Layout): Unit = {
+  def play(list: dom.Element, before: Layout, viewport: Option[dom.Element] = None): Unit = {
     // The snapshot includes any in-flight displacement. Remove it before
     // measuring the new layout, then start all animations after the last read.
     cancel()
@@ -42,9 +44,9 @@ private final class ListAnimator {
     )
       return
 
-    val after = measure(list)
+    val after = measure(list, viewport)
     after.foreach { case (id, target) =>
-      before.get(id).foreach { start =>
+      before.get(id).filter(p => viewport.isEmpty || (p.element eq target.element)).foreach { start =>
         val dx = start.x - target.x
         val dy = start.y - target.y
         val item = target.element.asInstanceOf[js.Dynamic]

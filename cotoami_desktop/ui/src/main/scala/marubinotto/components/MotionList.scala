@@ -1,0 +1,70 @@
+package marubinotto.components
+
+import org.scalajs.dom
+import scala.scalajs.js
+import scala.scalajs.js.annotation.JSImport
+import marubinotto.react.{React, ReactNode}
+import marubinotto.vdom.{Root, VNode}
+
+/** React owns the viewport and empty host. One Root owns all posts inside. */
+object MotionList {
+  def apply(tree: VNode, order: Vector[String], key: String = "posts"): ReactNode =
+    React.createElement(
+      js.constructorOf[MotionHost].asInstanceOf[js.Object],
+      js.Dynamic.literal(key = key, tree = tree.asInstanceOf[js.Any],
+        order = order.asInstanceOf[js.Any])
+    )
+}
+
+private trait MotionProps extends js.Object {
+  val tree: VNode
+  val order: Vector[String]
+}
+
+@js.native
+@JSImport("react", "Component")
+private class MotionComponent(@scala.annotation.unused initial: MotionProps)
+    extends js.Object {
+  val props: MotionProps = js.native
+}
+
+private class MotionHost(initial: MotionProps) extends MotionComponent(initial) {
+  private val ref = js.Dynamic.literal(current = null)
+  private val animator = new ListAnimator
+  private var root: Root = scala.compiletime.uninitialized
+  private def list = ref.current.asInstanceOf[dom.Element]
+  private def viewport = Option(list.closest(".scroll-viewport"))
+    .filter(_ => list.ownerDocument.contains(list))
+
+  def render(): js.Any = ReactNode.toJs(
+    React.createElement("div", js.Dynamic.literal(className = "posts", ref = ref))
+  )
+
+  def componentDidMount(): Unit = {
+    root = new Root(list)
+    root.render(props.tree)
+  }
+
+  // Read before React changes preceding siblings, in viewport coordinates.
+  def getSnapshotBeforeUpdate(previous: MotionProps): Option[(dom.Element, ListAnimator.Layout)] =
+    if (previous.order == props.order) None
+    else viewport.map(v => v -> animator.measure(list, Some(v)))
+
+  def componentDidUpdate(
+      previous: MotionProps,
+      @scala.annotation.unused state: js.Any,
+      snapshot: Option[(dom.Element, ListAnimator.Layout)]
+  ): Unit = {
+    root.render(props.tree)
+    if (previous.order != props.order) snapshot match {
+      case Some((v, before)) if viewport.contains(v) =>
+        animator.play(list, before, Some(v))
+      case _ => animator.cancel()
+    }
+  }
+
+  def componentWillUnmount(): Unit = {
+    animator.cancel()
+    if (root != null) root.unmount()
+  }
+}

@@ -1,0 +1,224 @@
+package cotoami.subparts
+
+import cotoami.{Context, Into, Msg}
+import cotoami.models.*
+import cotoami.subparts.modeless.{ModelessCoto, ModelessEditCoto, ModelessNodeProfile, ModelessSubcoto}
+import marubinotto.components.{ImageViewer, VMarkdown}
+import marubinotto.vdom.*
+import html.*
+
+/** One set of stable kinds per application. Mounted state belongs to the list root. */
+private[cotoami] final class TimelineView(
+    enqueue: Local.Work => Unit,
+    onShell: () => Unit = () => (),
+    onBody: () => Unit = () => ()
+) {
+  private val markdown = new VMarkdown(enqueue)
+  private val disclosure = Local.Kind[Boolean]()
+  private val content = Memo.Kind[TimelineBody](TimelineArticle.sameBody)(body)
+  private val articleView = Memo.Kind[TimelineArticle](TimelineArticle.same)(shell)
+
+  def posts(posts: Seq[Coto], waiting: Seq[WaitingPost], loading: Boolean,
+      options: SectionTimeline.Options, day: java.time.LocalDate)(
+      using context: Context, dispatch: Into[Msg] => Unit
+  ): VNode = group()(
+    waiting.map(p => waitingRow(p, context)),
+    posts.map { post =>
+      val id = post.id.uuid
+      section(key := s"post:$id", className := "post flow-entry", attr("data-flip-id") := id)(
+        context.repo.cotos.getOriginal(post).map { coto =>
+          val input = TimelineArticle.resolve(SectionTimeline.Row(coto, post, options, day, context, dispatch))
+          articleView(input, Some(coto.id.uuid))
+        }
+      )
+    },
+    div(key := "more", className := "more", attr("aria-busy") := loading.toString)()
+  )
+
+  private def waitingRow(post: WaitingPost, ctx: Context): VNode = {
+    val label = post.nameAsCotonoma.map { name =>
+      section(className := "cotonoma-label")(
+        span(className := "cotonoma")(ctx.repo.nodes.get(post.postedIn.nodeId).map(PanelNodes.image(_)), name)
+      )
+    }
+    val browser = TimelineArticle.browser(ctx)
+    section(key := s"waiting:${post.postId}", className := "waiting-post flow-entry", attr("aria-busy") := "true")(
+      article(className := "coto")(
+        post.error.map(e => section(className := "error")(e)),
+        div(className := "body")(div(className := "content")(
+          label.getOrElse(renderContent(post, false, true, ctx.uiState.getOrElse(UiState()).isDarkMode,
+            ctx.i18n.text.imageViewer, browser.open))
+        ))
+      )
+    )
+  }
+
+  private def body(input: TimelineBody): VNode = {
+    onBody()
+    val c = input.coto
+    val send = input.dispatch
+    val open = input.browser.fold[String => Unit](url => send(PaneStock.Msg.OpenBrowser(url)))(_.open)
+    div(className := "content")(
+      input.room.map { room =>
+        section(className := "cotonoma-label")(
+          Tag("a")(className := "cotonoma", attr("title") := room.name,
+            onClick := (e => { e.preventDefault(); send(Msg.FocusCotonoma(room)) }))(
+            input.icon.map(PanelNodes.image(_)), room.name)
+        )
+      },
+      Option.when(input.room.isEmpty || c.mediaUrl.isDefined || c.content.exists(!_.isBlank))(
+        renderContent(c, input.room.isDefined, false, input.dark, input.language.text.imageViewer, open)
+      )
+    )
+  }
+
+  private def renderContent(c: CotoContent, room: Boolean, expanded: Boolean,
+      dark: Boolean, labels: ImageViewer.Labels, openUrl: String => Unit): VNode = {
+    def text = section(className := "text-content")(
+      markdown(c.content.getOrElse(""), dark, labels, openUrl)
+    )
+    section(className := (if (room) "coto-content cotonoma-content" else "coto-content"))(
+      c.mediaUrl.map { (url, mime) =>
+        section(className := "media-content")(
+          Option.when(mime.startsWith("image/"))(markdown.viewer.preview(url, labels))
+        )
+      },
+      c.summary.filter(_ => !room) match {
+        case None => text
+        case Some(summary) => disclosure(expanded, enqueue) { (open, set) =>
+          val toggle = onClick := (e => { e.stopPropagation(); set(!_) })
+          div(className := "collapsible-content")(
+            section(className := "summary")(
+              button(className := "content-toggle default", toggle)(
+                PanelNodes.icon(if (open) "keyboard_double_arrow_up" else "keyboard_double_arrow_down")),
+              span(className := "summary", toggle)(summary)),
+            Option.when(open)(div(className := "details")(text)))
+        }
+      }
+    )
+  }
+
+  private def toolbar(row: TimelineArticle): VNode = {
+    val c = row.body.coto
+    val send = row.body.dispatch
+    val labels = row.body.language.text
+    def tool(name: String, label: String, icon: String, busy: Boolean = false)(action: => Unit) =
+      button(key := name, className := s"default tool $name", disabled := busy,
+        attr("data-placement") := "left",
+        (if (busy && name != "pin-coto") identity[VNode.Fields] else attr("data-tooltip") := label),
+        onMouseOver := (_.stopPropagation()),
+        onClick := (e => { e.stopPropagation(); if (!busy) action }))(PanelNodes.icon(icon))
+
+    section(className := "coto-toolbar")(
+      Option.when(row.newIto)(
+        tool("new-ito", labels.Ito, Ito.NewIconName)(
+          send(Modal.Msg.OpenModal(Modal.NewIto(c.id))))),
+      Option.when(row.pin)(
+        tool("pin-coto", labels.Pin, "push_pin", row.pinning)(send(Msg.Pin(c.id)))),
+      Option.when(row.edit)(
+        tool("edit-coto", labels.Edit, "edit", row.editing)(
+          send(ModelessEditCoto.Msg.Open(c)))),
+      Option.when(row.add)(
+        tool("add-sub-coto", labels.WriteSubcoto, "add", row.adding)(
+          send(ModelessSubcoto.Msg.Open(c.id, None, None)))),
+      Option.when(row.repost)(
+        tool("repost-coto", labels.Repost, Coto.RepostIconName)(
+          row.dialog.foreach(m => send(Modal.Msg.OpenModal(m))))),
+      Option.when(row.promote)(
+        tool("promote-to-cotonoma", labels.Promote, "drive_folder_upload")(
+          send(Modal.Msg.OpenModal(Modal.Promote(c))))),
+      Option.when(row.delete)(
+        tool("delete-coto", labels.Delete, "delete")(
+          send(Modal.Msg.OpenModal(Modal.Confirm(
+            if (row.self) labels.ConfirmDeleteCoto
+            else labels.ConfirmDeleteOthersCoto(row.author.map(n => PartsNode.spanNode(n)(using send))),
+            cotoami.repository.Root.Msg.DeleteCoto(c.id)))))),
+      Option.when(row.traverse)(
+        tool("traverse", labels.Traverse, "arrow_forward")(
+          send(SectionTraversals.Msg.OpenTraversal(c.id)))),
+      if (row.selected) tool("select-check-box", labels.Deselect, "check_box")(send(Msg.Deselect(c.id)))
+      else tool("select-check-box", labels.Select, "check_box_outline_blank")(send(Msg.Select(c.id))))
+  }
+
+  private def shell(row: TimelineArticle): VNode = {
+    onShell()
+    if (marubinotto.RenderMetricsBuild.installed) marubinotto.RenderMetrics.article()
+    val c = row.body.coto
+    val send = row.body.dispatch
+    val css = marubinotto.optionalClasses(Seq(
+      ("coto selectable", true), ("selected", row.selected), ("being-deleted", row.deleting)))
+    article(className := css, onDoubleClick := (_ => send(ModelessCoto.Msg.Open(c))))(
+      Option.when(row.unread)(span(className := "material-symbols font-fill unread-mark")("brightness_1")),
+      Option.when(!c.isRepost)(toolbar(row)),
+      row.repeated.map { repost =>
+        section(className := "repost-header")(
+          Option.when(!repost.bySelf)(
+            Tag("address")(className := "reposter")(repost.author.map(n => PanelNodes.profile(n)(using send)))
+          ),
+          span(className := "material-symbols repost-icon")("repeat"),
+          repost.room.map(r => Tag("a")(className := "reposted-in",
+            onClick := (e => { e.preventDefault(); send(Msg.FocusCotonoma(r)) }))(r.name)),
+          Option.when(repost.editable)(
+            button(className := "default tool delete-repost", attr("data-tooltip") := "Undo repost",
+              attr("data-placement") := "right", onMouseOver := (_.stopPropagation()),
+              onClick := (e => {
+                e.stopPropagation()
+                send(Modal.Msg.OpenModal(Modal.Confirm("Are you sure you want to undo the repost?",
+                  cotoami.repository.Root.Msg.DeleteCoto(repost.post.id))))
+              }))(PanelNodes.icon("close"))
+          )
+        )
+      },
+      Option.when(row.parents.nonEmpty)(Tag("ul")(className := "parents")(
+        row.parents.map { (parent, ito, author) =>
+          Tag("li")(key := ito.id.uuid)(button(className := "parent default",
+            onClick := (_ => send(Msg.FocusCoto(parent.id))))(
+            author.map(PanelNodes.image(_, "author")), parent.abbreviate.getOrElse("")))
+        })),
+      Tag("header")()(attributes(row), Option.when(!row.self)(
+        Tag("address")(className := "author")(row.author.map(n => PanelNodes.profile(n)(using send)))
+      )),
+      div(className := "body")(content(row.body)),
+      Tag("footer")()(Tag("time")(className := "posted-at",
+        attr("title") := row.time.formatDateTime(c.createdAt), onClick := (_.stopPropagation()))(
+        row.time.display(c.createdAt))),
+      div(className := "padding-bottom")(
+        Option.when(row.details)(div(className := "has-details")(
+          button(className := "default tool open-details", attr("data-placement") := "bottom",
+            onMouseOver := (_.stopPropagation()),
+            onClick := (e => { e.stopPropagation(); send(Msg.FocusCoto(c.id)) }))(
+            PanelNodes.icon("view_headline"))
+        )))
+    )
+  }
+
+  private def attributes(row: TimelineArticle): VNode = {
+    val send = row.body.dispatch
+    val c = row.body.coto
+    div(className := "attributes")(
+      Tag("ul")(className := "other-cotonomas")(row.rooms.map { room =>
+        Tag("li")(key := room.id.uuid)(Tag("a")(className := "also-posted-in",
+          onClick := (e => {
+            e.preventDefault()
+            e.stopPropagation()
+            send(Msg.FocusCotonoma(room))
+          }))(room.name))
+      }),
+      c.dateTimeRange.map(range => button(className := "time-range default",
+        attr("title") := row.time.formatDateTime(range.start), onClick := (_.stopPropagation()))(
+        PanelNodes.icon("calendar_month"), span(className := "date")(row.time.formatDate(range.start)))),
+      c.geolocation.map { location =>
+        button(className := ("geolocation default" + (if (row.focused) " focused" else "")),
+          onClick := (e => {
+            e.stopPropagation()
+            if (row.focused) send(SectionGeomap.Msg.FocusLocation(None))
+            else send(PaneStock.Msg.FocusGeolocation(location))
+          }))(PanelNodes.icon("location_on"))
+      },
+      Option.when(row.pinned)(div(className := "pinned", attr("title") := "Pinned")(PanelNodes.icon("push_pin"))),
+      row.remote.map(n => div(className := "remote-node-icon",
+        attr("title") := row.body.language.text.Coto_inRemoteNode(n.name),
+        onClick := (_ => send(ModelessNodeProfile.Msg.Open(n.id))))(PanelNodes.image(n)))
+    )
+  }
+}

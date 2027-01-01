@@ -9,12 +9,13 @@ import org.scalajs.dom
 class TimelineSliceSpec extends MountedContent {
   import TimelineReplay.*
 
-  for (lane <- Seq("react", "host", "direct", "host-row", "direct-row", "host-body", "direct-body",
+  for (lane <- Seq("production", "react", "host", "direct", "host-row", "direct-row", "host-body", "direct-body",
       "react-project", "host-inner", "direct-inner", "host-outer", "direct-outer",
       "host-nested", "direct-nested", "host-project", "direct-project")) {
     test(s"$lane: real repository delivery, focus, controls and content") {
       mounted { (root, host, _) =>
         val slice = TimelineSlice(lane.split("-").last)
+        val production = new TimelineView(slice.queue.local)
         val direct = Option.when(lane.startsWith("direct"))(vdom.Root(host))
         val location = Geolocation(10, 20)
         val a = post(1).copy(geolocation = Some(location))
@@ -41,6 +42,10 @@ class TimelineSliceSpec extends MountedContent {
         val base = Frame(m, posts.map(_.id), send)
         def show(f: Frame): Unit = direct match {
           case Some(d) => d.render(slice(f))
+          case None if lane == "production" =>
+            Sync(() => root.render(marubinotto.components.MotionList(
+              production.posts(f.ids.map(f.model.repo.cotos.map), Nil, false, f.options, f.today)(
+                using f.model, f.send), f.ids.map(_.uuid), "posts")))
           case None => Sync(() => root.render(if (lane.startsWith("host")) react.Bridge(slice(f)) else f.render(lane == "react-project")))
         }
         def q(s: String) = host.querySelector(s).asInstanceOf[dom.HTMLElement]
@@ -166,6 +171,7 @@ class TimelineSliceSpec extends MountedContent {
     test(s"$lane: unresolved reposts, independent disclosure and dead visits") {
       mounted { (root, host, _) =>
         val slice = TimelineSlice(lane.split("-").last)
+        val production = new TimelineView(slice.queue.local)
         val direct = Option.when(lane.startsWith("direct"))(vdom.Root(host))
         val a = post(1).copy(summary = Some("Folded"))
         val posts = Vector(post(2), post(3)).map(_.copy(repostOfId = Some(a.id)))
@@ -174,6 +180,10 @@ class TimelineSliceSpec extends MountedContent {
         val frame = Frame(ready, posts.map(_.id), _ => ())
         def show(f: Frame, key: String = "list"): Unit = direct match {
           case Some(d) => d.render(slice(f))
+          case None if lane == "production" =>
+            Sync(() => root.render(marubinotto.components.MotionList(
+              production.posts(f.ids.map(f.model.repo.cotos.map), Nil, false, f.options, f.today)(
+                using f.model, f.send), f.ids.map(_.uuid), key)))
           case None => Sync(() => root.render(if (lane.startsWith("host")) react.Bridge(slice(f)).withKey(key) else f.render(lane == "react-project")))
         }
         def q(s: String) = host.querySelector(s).asInstanceOf[dom.HTMLElement]
@@ -200,7 +210,7 @@ class TimelineSliceSpec extends MountedContent {
           slice.queue.drain()
           show(frame)
           assert(q("strong") == null)
-          if (lane.startsWith("host")) {
+          if (lane.startsWith("host") || lane == "production") {
             val old = q(".post")
             slice.reset()
             show(frame, "other")
