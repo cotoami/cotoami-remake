@@ -2234,3 +2234,25 @@ COTOAMI_VDOM_PATH=0 で再ビルド。ソース単位の切り戻しは 56aba9d4
 比較できるようにする。エディタの実機 IME と P6・P7、一覧展開前の
 10D(5) の P7 は個別に扱う。10G 後の DSL-2 で import と接頭辞を整理し、
 実際の名前衝突と低レベル構築の再監査、両エントリの依存確認、10G との比較を行う。
+
+## 10E BrowserShell
+
+### React 基準 8215f91a
+
+- browser/App はクエリ不成立なら空 div。成立時は独立ウィンドウのタイトルを更新。
+  PaneStock は固定ラベルの埋め込みで、モーダルによる抑止と明示的な detach/attach、
+  別窓化と閉じる操作を持つ。両方とも履歴、ダウンロードとタイムラインは親の React 要素。
+- browser-state の購読後、scaleFactor と innerSize から上端の差を加えた slot の
+  論理座標で attach。Rust はラベルを再利用し、位置を0以上、サイズを1以上に制限。
+  toolbar と slot の ResizeObserver、2フレーム後の再測定、window resize と
+  50 ms 後の補正。履歴とダウンロードは排他。タイムライン幅と開閉で SplitPane を再作成。
+- 空ページは空文字、テーマ同期。入力中は実 URL が変わっても下書きを保持、blur で戻す。
+  Go の mousedown はフォーカスを奪わない。URL 正規化、検索、無効入力のエラー、
+  戻る・進む・再読込、親の要求と履歴からの移動。読込完了時に URL が一致すれば
+  2フレーム後にスクロール復元。state、scroll、selection-state、selection-capture の
+  4購読。選択範囲の表示と clip/post は権限と URL に依存。タイトルと選択の
+  React state は読み手なし。capture 要求 ID の ref は常に None。
+- pagehide、beforeunload、閉じる、unmount は attached の場合だけ close。
+  WKWebView の遅延試験では登録完了後の解約は成功。attach 完了前の unmount は
+  close 0回、破棄後の state 通知3回。resize 完了待ちでは close 1回、破棄後の通知1回。
+  候補ではこの2件を修正対象にする。
