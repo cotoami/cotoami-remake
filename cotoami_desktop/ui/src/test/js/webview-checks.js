@@ -26,7 +26,7 @@ function key(field, key, options = {}) {
   field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...options }))
 }
 
-async function compare(metrics, index = 0) {
+async function compare(metrics, index = 0, commits = false) {
   const article = document.querySelectorAll(articles)[index]
   require(article.textContent.includes(index ? "Post 0999" : "Post 1000"), "selection target")
   const times = []
@@ -48,7 +48,70 @@ async function compare(metrics, index = 0) {
   require(!document.hidden, "hidden during comparison")
   const samples = metrics?.stop().samples
   require(!samples || samples.length === 220 && samples.every(s => s.status === "ok"), "overlap")
+  if (commits) {
+    const id = article.closest("[data-flip-id]").dataset.flipId
+    require(samples?.every((s, i) => s.scenario === "P5" && s.target === id &&
+      s.action === (i % 2 ? "deselect" : "select") && Number.isFinite(s.commitMs) &&
+      s.revision === s.committedRevision && s.revision > (samples[i-1]?.revision ?? 0)),
+      "unmatched P5 commit")
+    return samples.map(({action, revision, committedRevision, commitMs, articles, markdown}) =>
+      ({action, revision, committedRevision, commitMs, articles, markdown}))
+  }
   return times
+}
+
+// Dedicated debug build only. Start after attaching the Web Inspector.
+// Do not enable the render counters or keep the recording in app memory.
+async function inspectSelection() {
+  const viewport = find(".timeline .scroll-viewport")
+  for (let n = 40; n <= 200; n += 20) {
+    viewport.scrollTop = viewport.scrollHeight
+    await until(() => document.querySelectorAll(articles).length === n, "page")
+    await wait(300)
+  }
+  viewport.scrollTop = 0
+  const button = document.body.appendChild(document.createElement("button"))
+  button.style.cssText = "position:fixed;top:50px;left:24px;width:180px;z-index:2147483647"
+  button.textContent = "Start P5"
+  await new Promise(resolve => button.addEventListener("click", resolve, {once: true}))
+  button.disabled = true
+  button.textContent = "Recording P5"
+  try {
+    require(document.querySelectorAll(articles).length === 200, "wrong size")
+    console.timeStamp?.("P5 begin")
+    const times = await compare()
+    console.timeStamp?.("P5 end")
+    button.textContent = "P5 complete"
+    return times.length
+  } catch (error) {
+    button.textContent = "P5 failed"
+    throw error
+  }
+}
+
+async function selectionCommits(metrics) {
+  require(metrics && metrics.loaded === 20, "missing metrics or initial page")
+  const results = []
+  for (const size of [20, 200]) {
+    while (metrics.loaded < size) {
+      const expected = metrics.loaded + 20
+      metrics.nextPage()
+      await until(() => metrics.loaded === expected &&
+        document.querySelectorAll(articles).length === expected, "page")
+      await wait(300)
+    }
+    const rows = [...document.querySelectorAll(articles)]
+    require(rows.length === size, "wrong size")
+    for (let set = 0; set < 3; set++) {
+      await wait(500)
+      for (const index of [0, 1]) {
+        const samples = await compare(metrics, index, true)
+        require(rows[index] === document.querySelectorAll(articles)[index], "row replaced")
+        results.push({size, set, index, samples})
+      }
+    }
+  }
+  return results
 }
 
 // Use the same endpoint and warm-ups as compare, with one series per post.

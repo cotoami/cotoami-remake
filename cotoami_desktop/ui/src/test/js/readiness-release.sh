@@ -20,6 +20,7 @@ case "$2" in
     identifier=app.cotoami.webviewreplay ;;
   check)
     export VITE_CHECK_FIXTURE="$base/check-$id" VITE_RENDER_METRICS=0
+    if [ "${COTOAMI_CHECK_TIMELINE:-}" = commits ]; then export VITE_RENDER_METRICS=1; fi
     app="Readiness Checks $id"
     identifier=app.cotoami.webviewchecks ;;
   *) exit 1 ;;
@@ -35,9 +36,13 @@ else
 fi
 cd ../tauri
 config=$(printf '{"identifier":"%s","productName":"%s","build":{"beforeBuildCommand":"","frontendDist":"../ui/%s"},"bundle":{"createUpdaterArtifacts":false}}' "$identifier" "$app" "$out")
-cargo tauri build --features render-metrics --bundles app --config "$config"
+features=render-metrics
+if [ "$2" = check ] && [ "${COTOAMI_CHECK_TIMELINE:-}" = inspect ]; then
+  features=render-metrics,tauri/devtools
+fi
+cargo tauri build --features "$features" --bundles app --config "$config"
 if [ "$2" = check ] && [ "${COTOAMI_CHECK_TIMELINE:-}" = display ]; then
   echo "Launch with sh src/test/js/timeline-display.sh $id"
-else
+elif [ "${COTOAMI_CHECK_NO_OPEN:-}" != 1 ]; then
   open "target/release/bundle/macos/$app.app"
 fi

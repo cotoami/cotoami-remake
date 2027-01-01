@@ -1,6 +1,6 @@
 // Only loaded through readiness-check.mjs after checkWebView has verified
 // the dedicated app, synthetic database, room, empty editor and fresh session.
-export async function exercise({folder, articles, find, wait, until, input, require}, profile, repeat = false) {
+export async function exercise({folder, articles, find, wait, until, input, require}, profile, repeat = false, census = false) {
   const result = {profile, repeat, runs: [], width: innerWidth, height: innerHeight}
   const rows = () => [...document.querySelectorAll(articles)]
   const first = () => find(articles)
@@ -12,18 +12,29 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     ;(refs[key] ??= []).push(new WeakRef(obj))
     registry.register(obj, key)
   }
+  const byClass = Object.create(null)
+  const constructors = {app: 0, ui: 0, library: 0}
   if (profile) globalThis.timelineTrace = {
+    constructed(family, name) {
+      constructors[family]++
+      byClass[name] = (byClass[name] || 0) + 1
+    },
     pass(ms) { count++; elapsed += ms },
     allocate(key, obj) {
       const n = allocations[key] = (allocations[key] || 0) + 1
       if (key === "Model" || key === "Repository" || n % 200 === 1) watch(key, obj)
     }
   }
-  const record = () => ({passes: count, inputMs: elapsed, ...allocations})
+  const record = () => ({passes: count, inputMs: elapsed, ...allocations, ...(census ? constructors : {})})
   const offset = (now, prev) => Object.fromEntries(Object.entries(now).map(([k,v]) => [k,v-(prev[k]||0)]))
   function sample() {
     return Object.fromEntries(Object.entries(refs).map(([key, list]) =>
       [key, [list.length, list.filter(ref => ref.deref()).length, finalized[key] || 0]]))
+  }
+  // Return indices only. Never retain a dereferenced object across jobs.
+  function living() {
+    return Object.fromEntries(Object.entries(refs).map(([key, list]) =>
+      [key, list.flatMap((ref, index) => ref.deref() ? [index] : [])]))
   }
   function guard() {
     require(!document.hidden && sessionStorage.DatabaseFolder === folder &&
@@ -135,6 +146,10 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     await wait(600)
   }
   try {
+    if (census) {
+      await wait(12000) // Attach the scoped native recorder before the workload.
+      result.started = Date.now()
+    }
     // Reference patches for checking the capture's origin and CSS scale.
     if (!profile) {
       const mark = document.body.appendChild(document.createElement("div"))
@@ -157,6 +172,22 @@ export async function exercise({folder, articles, find, wait, until, input, requ
     if (profile) {
       await wait(1500)
       result.natural = sample()
+      if (census) {
+        result.ended = Date.now()
+        result.byClass = byClass
+        result.total = record()
+        require(constructors.app > 0 && constructors.ui > 0 && constructors.library > 0 &&
+          allocations.Model > 0 && allocations.Repository > 0, "missing census")
+        // End both measurement windows before the retention controls.
+        delete globalThis.timelineTrace
+        result.indices = {natural: living()}
+        await wait(5000)
+        result.indices.idle = living()
+        size = 20
+        await back()
+        await leave()
+        result.indices.revisited = living()
+      }
       // Separate from the timing and allocation observation windows.
       for (let i=0; i<180; i++) {
         const batch = Array.from({length:90000}, (_,index) => ({index}))
@@ -164,8 +195,9 @@ export async function exercise({folder, articles, find, wait, until, input, requ
         require(batch.length === 90000, "allocation")
       }
       result.pressure = sample()
-      result.total = record()
-      require(count > 0 && allocations.Article > 0 && allocations.Model > 0, "missing instrumentation")
+      if (census) result.indices.pressure = living()
+      else result.total = record()
+      if (!census) require(count > 0 && allocations.Article > 0 && allocations.Model > 0, "missing instrumentation")
     }
   } finally {
     if (profile) delete globalThis.timelineTrace

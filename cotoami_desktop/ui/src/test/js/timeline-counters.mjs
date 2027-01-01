@@ -1,6 +1,6 @@
 // Only used by the disposable readiness-check build. Fail closed if the
 // fullLinkJS output changes. No production source or linker settings change.
-export function profileTimeline(source, id) {
+export function profileTimeline(source, id, census = false) {
   const classes = {
     'cotoami.-Model.js': 'Model',
     'cotoami.repository.-Root.js': 'Repository',
@@ -9,12 +9,23 @@ export function profileTimeline(source, id) {
   }
   const name = id.split('/').pop()
   if (!id.includes('cotoami-opt/')) return
+  // Count emitted constructor calls, including super calls. This does not
+  // assign byte sizes to objects or cover inlined allocations.
+  let counted
+  if (census) {
+    counted = source.replace(/^function (\$c_[\w$]+)\([^\n]*\) \{$/gm, (line, cls) => {
+      const family = cls.startsWith("$c_Lcotoami_") ? "app" :
+        cls.startsWith("$c_Lmarubinotto_") ? "ui" : "library"
+      return line + '\n globalThis.timelineTrace?.constructed?.("' + family + '", "' + cls + '");'
+    })
+    source = counted
+  }
   if (Object.hasOwn(classes, name)) {
     const start = /^function \$c_Lcotoami_\w+\([^\n]*\) \{$/gm
     if (source.match(start)?.length !== 1) throw Error("constructor changed " + name)
     return source.replace(start, '$&\n globalThis.timelineTrace?.allocate("' + classes[name] + '", this);')
   }
-  if (name !== 'cotoami.subparts.-Timeline-View.js') return
+  if (name !== 'cotoami.subparts.-Timeline-View.js') return counted
   const signature = '(function(posts, waiting, loading, options, day, context, dispatch) {'
   const at = source.indexOf(signature)
   const end = source.indexOf('\n});', at)

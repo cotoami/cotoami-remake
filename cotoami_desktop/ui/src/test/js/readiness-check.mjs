@@ -3,7 +3,8 @@
 import {build} from 'vite'
 import {profileTimeline} from './timeline-counters.mjs'
 const mode = process.env.COTOAMI_CHECK_TIMELINE
-const instrument = mode === 'profile'
+const census = mode === 'memory'
+const instrument = mode === 'profile' || census
 const display = mode === 'display'
 await build({
   build:{outDir:process.argv[2]},
@@ -12,14 +13,16 @@ await build({
     enforce:'pre',
     transform(source,id){
       if(!id.endsWith('/src/test/js/webview-checks.js'))
-        return instrument ? profileTimeline(source, id) : undefined
+        return instrument ? profileTimeline(source, id, census) : undefined
       if (instrument || display)
         source = "import {exercise} from './timeline-session.js'\n" + source
       const start=source.indexOf('    const tests = batch.startsWith')
       const end=source.indexOf('    for (const [name, test]',start)
       if(start<0||end<start)throw Error('check driver changed')
       const checks = instrument || display
-        ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + instrument + ', ' + (display && process.env.COTOAMI_DISPLAY_REPEAT === '1') + ')'
+        ? 'session: () => exercise({folder, articles, find, wait, until, input, require}, ' + instrument + ', ' + (display && process.env.COTOAMI_DISPLAY_REPEAT === '1') + ', ' + census + ')'
+        : mode === 'commits' ? 'selectionCommits'
+        : mode === 'inspect' ? 'inspectSelection'
         : mode === 'repeat'
         ? 'restore, scroll, interrupt, menu, selections: () => selectionSets(20), repostVisits, selectionsPage: () => selectionSets(200), markdown, motion'
         : mode === '1'
