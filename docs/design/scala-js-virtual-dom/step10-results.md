@@ -2500,3 +2500,51 @@ dfd872dd は上記 10A の履歴値（ともに P6 は 33 / 33 ms）を参照。
 - 次は 10B。統合フッターは今回無効。以前の 68 回目の停止の原因は未確定。
   既定 React エディタで 10B の有無を比較し、遅延したモデルの反映と
   input 未受信の区別を優先する。10C、10D と BrowserShell の判定は変えない。
+
+## 10B draft follow-up
+
+### 下書きの同期
+
+React 版の本文・要約・名前で、親から届いた値を未通知の編集に
+上書きしていた。a2029e24 で 10E の Field を共有し、入力時に同期的に
+下書きを更新する。反映済みの値と送信済みの値を区別し、確定・ショートカット・
+タイマーが続いても同じ変更を再送しない。visit が変わると欄を再利用したまま
+下書きを作り直す。d97abcbf では、最初の編集中に保存値が復元され、その後
+空に戻した場合も空文字を通知するよう、両版の比較元を更新した。
+
+### Desktop release
+
+a2029e24、既定の React editor、macOS、独立した検証識別子と
+desktop-webview-v1 の baseline コピー。readiness-release.sh prepare 後、
+VITE_RENDER_METRICS=1 と専用 VITE_REPLAY_FIXTURE で Vite をビルド。
+識別子の末尾に番号を付け、検証バンドルと Rust の許可対象を一致させ、
+cargo tauri build --features render-metrics --bundles app 後に Rust を復元。
+各 1 セット、選択・ダイアログ・ウォームアップ込み。数値は順に
+20 / 200 / 1,000 件の p95（ms）。d97abcbf と d926ef9a はこの計測後。
+
+| 版 | P6 連続入力代理値 | P6 全文置換代理値 | P7 連続入力後 | P7 全文置換 |
+| --- | --- | --- | --- | --- |
+| [統合 110711](step10-results/a2029e24/10B/footer/report.csv) | 32 / 33 / 33 | 35 / 36 / 35 | 8 / 7 / 13 | 5 / 6 / 11 |
+| [10A 110712](step10-results/a2029e24/10B/path/report.csv) | 33 / 33 / 33 | 35 / 35 / 35 | 7 / 11 / 13 | 5 / 6 / 10 |
+
+editor-timing.py と replay-report.py --sets 1 で各サイズ 195 入力・100 同期、
+全 revision 一致、除外 0。50 ms 超の区間は[統合](step10-results/a2029e24/10B/footer/bursts.csv)・
+[10A](step10-results/a2029e24/10B/path/bursts.csv)とも各 15 組すべて 0 件（0%）。
+P7 は予算内。全文置換の代理値は 33 ms を超過。初回描画、割当、GC は未測定。
+
+### 回帰試験と判断
+
+- d926ef9a、WKWebView 21624.5.1.11.3。既定、FOOTER=1、EDITOR=1、
+  FOOTER=1 と EDITOR=1 に PATH=0 を併用した切戻し（各 COTOAMI_VDOM_ 接頭辞）
+  で sh src/test/js/editor-probe.sh と sbt test fullLinkJS が成功。
+  各 52 suites、310 件。入力 68 の 40 ms 後に 67 を反映しても 68 を保持し、
+  67 と 68 を順に各 1 回通知。名前と要約も保持。合成 IME 確定は本文通知と
+  post が各 1 回。物理 IME は未確認。統合設定の footer-probe.sh は 12 組、
+  Tab、Enter、Space、ポインター、パネル、破棄を通過。Node は 23 件通過。
+- 以前の停止時は 67 の commit が 68 より先だった。今回の遅延反映と同じ
+  原因かは不明。再発時は d926ef9a のリプレイで setter 直後、dispatch 直後、
+  同期待ちのどこで値が変わったかを切り分け、後者なら change 受信と
+  モデル反映の順序を確認する。診断に本文を出さない。
+- 10B は COTOAMI_VDOM_FOOTER=1 に限定。既定リンクは 10A のみで計測無効、
+  EditorProbe と draft-host なし。COTOAMI_VDOM_PATH=0 の切戻しを維持。
+  次の 10C では統合フッターを無効にし、今回の修正を含む既定版と比較する。

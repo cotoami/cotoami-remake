@@ -964,7 +964,11 @@ The full footer adds 5,888 uncompressed bytes over the path-only build.
 [Two release runs](scala-js-virtual-dom/step10-results.md#release-replay-hold)
 lost the expected draft publication on edit 68. The typing-only diagnostic
 passed on both builds and an instrumented full run also completed.
-Keep the full footer opt-in pending diagnosis.
+The [10B follow-up](scala-js-virtual-dom/step10-results.md#10b-draft-follow-up)
+fixed a reproducible late acknowledgement race in the React editor.
+Both release variants completed one set through 1,000. P6 burst proxies
+at 20 and 200 were 33/33 ms for path only and 32/33 ms with the footer.
+Keep the full footer opt-in pending attribution and paint evidence.
 [Step 10C](scala-js-virtual-dom/step10-results.md#10c--message-entries-and-connection-details)
 trials message rows and connection disclosure contents separately.
 Together they add 8,159 uncompressed bytes over the same revision's
