@@ -130,6 +130,29 @@ object NavigationChecks {
         parents = base.repo.nodes.parents.append(ParentNode(other.id, date, 0, None, None, false)),
         servers = base.repo.nodes.servers.put(server))
       val model = base.copy(repo = base.repo.copy(nodes = nodes))
+      locally {
+        given Model = model
+        var events = Vector.empty[Msg]
+        given (Into[Msg] => Unit) = msg => events :+= msg.into
+        val container = dom.document.createElement("div")
+        val root = marubinotto.vdom.Root(container)
+        val stack = Modal.Stack().open(Modal.ParentSync()).open(Modal.SwitchNode(node, other))
+        def showStack(value: Modal.Stack): Unit =
+          root.render(Modal.topDialog(model.copy(modalStack = value)).get.view)
+        try {
+          showStack(stack)
+          val close = container.querySelector("dialog.switch-node[open] header .close").asInstanceOf[dom.html.Button]
+          close.click()
+          showStack(stack.close(classOf[Modal.SwitchNode]))
+          close.click()
+          require(events == Vector(Modal.Msg.CloseModal(classOf[Modal.SwitchNode]).into))
+          require(container.querySelector("dialog.parent-sync header .close") == null)
+          require(container.querySelector("dialog.parent-sync[open]") != null)
+          root.render(PaneStock.mapContent(model, UiState()))
+          container.querySelector(".change-split-orientation").asInstanceOf[dom.html.Button].click()
+          require(events.last == PaneStock.Msg.SetMapOrientation(true).into)
+        } finally root.unmount()
+      }
       def switch(lang: String, busy: Boolean, error: Option[String] = None): Unit = {
         val ctx = model.copy(i18n = I18n.fromBcp47(lang))
         val text = ctx.i18n.text

@@ -165,17 +165,22 @@ object ModalNewClient {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    Modal.shell(
+    if (PanelBuild.dialogs) Modal.shell(spec(model))
+    else Modal.shell(
       dialogClasses = "new-client",
       closeButton = Some((classOf[Modal.NewClient], dispatch)),
       error = model.error
     )(
       h1()(context.i18n.text.ModalNewClient_title)
     )(
-      if (PanelBuild.dialogs)
-        marubinotto.react.VDomHost("dialog-body", candidate(model))
-      else reactBody(model)
+      reactBody(model)
     )
+
+  private[subparts] def spec(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog =
+    Modal.Dialog("new-client", "", context.i18n.text.ModalNewClient_title,
+      candidate(model), Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.NewClient]))), model.error)
 
   private def reactBody(model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit

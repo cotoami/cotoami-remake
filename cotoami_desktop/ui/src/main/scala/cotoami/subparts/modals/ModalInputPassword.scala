@@ -2,7 +2,7 @@ package cotoami.subparts.modals
 
 import scala.util.chaining._
 
-import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.react.ReactNode
 import marubinotto.vdom.html as v
 import org.scalajs.dom
 import marubinotto.react.html._
@@ -71,17 +71,23 @@ object ModalInputPassword {
       model: Model
   )(using dispatch: Into[AppMsg] => Unit): ReactNode = {
     val modalType = classOf[Modal.InputPassword]
-    Modal.shell(
+    if (PanelBuild.dialogs) Modal.shell(spec(model))
+    else Modal.shell(
       dialogClasses = "input-password",
       closeButton = Some((modalType, dispatch)),
       error = model.error
     )(
       h1()(Modal.spanTitleIcon("key"), model.title)
     )(
-      if (PanelBuild.dialogs) candidate(model)
-      else reactBody(model)
+      reactBody(model)
     )
   }
+
+  private[subparts] def spec(model: Model)(using
+      dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog =
+    Modal.Dialog("input-password", "key", model.title, candidate(model),
+      Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.InputPassword]))), model.error)
 
   private def reactBody(model: Model)(using dispatch: Into[AppMsg] => Unit): ReactNode = {
     val modalType = classOf[Modal.InputPassword]
@@ -121,8 +127,8 @@ object ModalInputPassword {
     )
   }
 
-  private def candidate(model: Model)(using dispatch: Into[AppMsg] => Unit): ReactNode =
-    VDomHost("dialog-body", v.group()(
+  private def candidate(model: Model)(using dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode =
+    v.group()(
       model.targetNode.map(node =>
         v.section(v.className := "target-node")(PanelNodes.profile(node))
       ),
@@ -155,5 +161,5 @@ object ModalInputPassword {
           )("OK")
         )
       )
-    ))
+    )
 }

@@ -7,7 +7,6 @@ import marubinotto.react.html._
 import cotoami.{Context, Into, Model => AppModel, Msg => AppMsg}
 import cotoami.backend.{DatabaseInfo, ErrorJson}
 import cotoami.subparts.{Modal, PanelBuild, PanelNodes}
-import marubinotto.react.VDomHost
 import marubinotto.vdom.html as v
 import org.scalajs.dom
 
@@ -75,17 +74,20 @@ object ModalSetOwnerPassword {
   }
 
   def apply(m: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
-    val t = context.i18n.text
-    if (PanelBuild.dialogs)
-      Modal.shell[Modal.SetOwnerPassword](
-        if (m.warning) "input-password" else "input-password set-owner-password",
-        Option.when(!m.busy)((kind, dispatch)),
-        if (m.warning) None else m.error
-      )(
-        h1()(if (m.warning) t.FieldOwnerPassword else if (m.changing) t.Owner_changeTitle else t.Owner_title)
-      )(VDomHost("dialog-body", candidate(m)))
+    if (PanelBuild.dialogs) Modal.shell(spec(m))
     else reactDialog(m)
   }
+
+  private[subparts] def spec(m: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog =
+    {
+      val t = context.i18n.text
+      Modal.Dialog(if (m.warning) "input-password" else "input-password set-owner-password", "",
+        if (m.warning) t.FieldOwnerPassword else if (m.changing) t.Owner_changeTitle else t.Owner_title,
+        candidate(m), Option.when(!m.busy)(() => dispatch(Modal.Msg.CloseModal(kind))),
+        if (m.warning) None else m.error, Some("owner-password"))
+    }
 
   private def reactDialog(m: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val t = context.i18n.text

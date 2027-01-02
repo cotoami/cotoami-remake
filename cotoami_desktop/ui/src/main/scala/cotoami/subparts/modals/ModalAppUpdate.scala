@@ -3,7 +3,7 @@ package cotoami.subparts.modals
 import scala.util.chaining._
 import scala.scalajs.js
 import cats.effect.{IO, Resource}
-import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.react.ReactNode
 import marubinotto.vdom.html as v
 import marubinotto.react.html
 import marubinotto.react.html._
@@ -121,7 +121,9 @@ object ModalAppUpdate {
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
-    Modal.shell(
+    if (PanelBuild.dialogs)
+      Modal.shell(spec(model))
+    else Modal.shell(
       dialogClasses = "app-update",
       closeButton = Some((classOf[Modal.AppUpdate], dispatch))
     )(
@@ -130,10 +132,15 @@ object ModalAppUpdate {
         context.i18n.text.ModalAppUpdate_title
       )
     )(
-      if (PanelBuild.dialogs) VDomHost("dialog-body", body(model))
-      else reactBody(model)
+      reactBody(model)
     )
   }
+
+  private[subparts] def spec(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog =
+    Modal.Dialog("app-update", "system_update_alt", context.i18n.text.ModalAppUpdate_title,
+        body(model), Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.AppUpdate]))))
 
   private def reactBody(model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit

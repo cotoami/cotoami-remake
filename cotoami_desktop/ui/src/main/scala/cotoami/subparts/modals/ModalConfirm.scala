@@ -56,7 +56,8 @@ object ModalConfirm {
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val modalType = classOf[Modal.Confirm]
-    Modal.view(
+    if (PanelBuild.dialogs) Modal.shell(spec(model))
+    else Modal.view(
       dialogClasses = "confirm",
       closeButton = Some((modalType, dispatch))
     )(
@@ -66,19 +67,7 @@ object ModalConfirm {
       )
     )(
       messageSection(model.message),
-      if (PanelBuild.dialogs)
-        marubinotto.react.VDomHost("buttons", v.group()(
-          v.button(
-            v.`type` := "button",
-            v.className := "cancel contrast outline",
-            v.onClick := (_ => dispatch(Modal.Msg.CloseModal(modalType)))
-          )(context.i18n.text.Cancel),
-          v.button(
-            v.`type` := "button",
-            v.onClick := (_ => dispatch(Msg.Confirm))
-          )(context.i18n.text.OK)
-        ))
-      else div(className := "buttons")(
+      div(className := "buttons")(
         button(
           `type` := "button",
           className := "cancel contrast outline",
@@ -93,20 +82,39 @@ object ModalConfirm {
   }
 
   private def messageSection(message: Message)(using dispatch: Into[AppMsg] => Unit): ReactNode =
-    if (PanelBuild.dialogs)
-      PanelNodes.sectionHost(("confirmation-message", message match {
-        case text: String => v.group()(text)
-        case DeleteOthersPrompt(author, before, after) =>
-          v.span(v.className := "delete-others-coto")(
-            before, author.map(PanelNodes.profile), after
-          )
-      }))
-    else
-      section(className := "confirmation-message")(message match {
-        case text: String => text
-        case DeleteOthersPrompt(author, before, after) =>
-          span(className := "delete-others-coto")(
-            before, author.map(cotoami.subparts.PartsNode.spanNode), after
-          )
-      })
+    section(className := "confirmation-message")(message match {
+      case text: String => text
+      case DeleteOthersPrompt(author, before, after) =>
+        span(className := "delete-others-coto")(
+          before, author.map(cotoami.subparts.PartsNode.spanNode), after
+        )
+    })
+
+  private[subparts] def spec(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog = {
+    val modalType = classOf[Modal.Confirm]
+    val message = model.message
+    Modal.Dialog("confirm", "check_circle", context.i18n.text.ModalConfirm_title,
+      v.group()(
+        v.section(v.className := "confirmation-message")(message match {
+          case text: String => v.group()(text)
+          case DeleteOthersPrompt(author, before, after) =>
+            v.span(v.className := "delete-others-coto")(
+              before, author.map(PanelNodes.profile), after
+            )
+        }),
+        v.div(v.className := "buttons")(
+          v.button(
+            v.`type` := "button",
+            v.className := "cancel contrast outline",
+            v.onClick := (_ => dispatch(Modal.Msg.CloseModal(modalType)))
+          )(context.i18n.text.Cancel),
+          v.button(
+            v.`type` := "button",
+            v.onClick := (_ => dispatch(Msg.Confirm))
+          )(context.i18n.text.OK)
+        )
+      ), Some(() => dispatch(Modal.Msg.CloseModal(modalType))))
+  }
 }

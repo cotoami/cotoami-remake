@@ -2,7 +2,8 @@ package cotoami.subparts
 
 import scala.util.chaining._
 import scala.reflect.{classTag, ClassTag}
-import marubinotto.react.ReactNode
+import marubinotto.react.{FunctionalComponent, ReactNode, VDomHost}
+import marubinotto.vdom.{VNode, html as v}
 import marubinotto.react.html._
 import com.softwaremill.quicklens._
 
@@ -430,12 +431,67 @@ object Modal {
       )
     )
 
+  case class Dialog(css: String, icon: String, title: String, content: VNode,
+      close: Option[() => Unit] = None, error: Option[String] = None, identity: Option[String] = None) {
+    def dialogKey: String = identity.getOrElse(css)
+    def heading: VNode =
+      v.group()(Option.when(icon.nonEmpty)(v.span(v.className := "title-icon")(PanelNodes.icon(icon))), title)
+    def articleView: VNode =
+      v.article()(
+        v.header()(
+          close.map(action => v.button(v.className := "close default", v.onClick := (_ => action()))()),
+          v.h1()(heading)
+        ),
+        error.map(message => v.section(v.className := "error")(message)),
+        v.div(v.key := dialogKey, v.className := "dialog-body")(content)
+      )
+    def view: VNode =
+      v.dialog(v.className := css, v.open := true,
+        v.attr("data-tauri-drag-region") := "true")(articleView)
+  }
+
+  private lazy val titleHost = FunctionalComponent[VNode] { title =>
+    h1(ref := VDomHost.useHost[org.scalajs.dom.HTMLElement](title))()
+  }
+
+  // Keep the close button focused even when a React-only dialog is underneath.
+  private[subparts] def shell(spec: Dialog): ReactNode =
+    dialog(className := spec.css, marubinotto.react.html.open := true,
+      data - "tauri-drag-region" := "true")(
+      article()(
+        header()(
+          spec.close.map(action => button(className := "close default", onClick := (_ => action()))),
+          titleHost(spec.heading)
+        ),
+        spec.error.map(message => section(className := "error")(message)),
+        VDomHost("dialog-body", spec.content).withKey(spec.dialogKey)
+      )
+    )
+
   def spanTitleIcon(iconName: String): ReactNode =
     span(className := "title-icon")(materialSymbol(iconName))
+
+  private[subparts] def topDialog(model: AppModel)(using Context, Into[AppMsg] => Unit): Option[Dialog] =
+    model.modalStack.top.flatMap {
+      case Confirm(m) => Some(ModalConfirm.spec(m))
+      case AppUpdate(m) => Some(ModalAppUpdate.spec(m))
+      case ParentSync(_) => Some(ModalParentSync.spec(model.parentSync))
+      case SwitchNode(m) => Some(ModalSwitchNode.spec(m))
+      case NewClient(m) => Some(ModalNewClient.spec(m))
+      case NewPassword(m) if PanelBuild.newPassword => Some(ModalNewPassword.spec(m))
+      case InputPassword(m) => Some(ModalInputPassword.spec(m))
+      case SetOwnerPassword(m) => Some(ModalSetOwnerPassword.spec(m))
+      case _ => None
+    }
 
   def apply(
       model: AppModel
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
+    if (PanelBuild.dialogs)
+      topDialog(model).map(shell(_)).getOrElse(remaining(model))
+    else remaining(model)
+
+  private def remaining(model: AppModel)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     model.modalStack.top.flatMap {
       case Confirm(modal) => Some(ModalConfirm(modal))
 

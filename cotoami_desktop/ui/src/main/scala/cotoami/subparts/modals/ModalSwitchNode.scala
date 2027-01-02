@@ -94,15 +94,16 @@ object ModalSwitchNode {
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val modalType = classOf[Modal.SwitchNode]
-    Modal.shell(
+    if (PanelBuild.dialogs)
+      Modal.shell(spec(model))
+    else Modal.shell(
       dialogClasses = "switch-node",
       closeButton = Some((modalType, dispatch)),
       error = model.switchingError
     )(
       h1()(Modal.spanTitleIcon(Node.SwitchIconName), context.i18n.text.ModalSwitchNode_title)
     )(
-      if (PanelBuild.dialogs) candidate(model)
-      else div(className := "dialog-body")(
+      div(className := "dialog-body")(
         section(className := "preview")(
           p(context.i18n.text.ModalSwitchNode_message),
           sectionNode(model.current, "current"),
@@ -126,13 +127,19 @@ object ModalSwitchNode {
     )
   }
 
-  private def candidate(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+  private[subparts] def spec(model: Model)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog =
+    Modal.Dialog("switch-node", Node.SwitchIconName, context.i18n.text.ModalSwitchNode_title,
+        candidate(model), Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.SwitchNode]))), model.switchingError)
+
+  private def candidate(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode = {
     def preview(node: Node, css: String) =
       v.section(v.className := css)(
         PanelNodes.profile(node),
         Option.when(context.repo.nodes.isLocal(node.id))(v.span(v.className := "is-local")("(local)"))
       )
-    marubinotto.react.VDomHost("dialog-body", v.group()(
+    v.group()(
       v.section(v.className := "preview")(
         v.p()(context.i18n.text.ModalSwitchNode_message),
         preview(model.current, "current"),
@@ -154,7 +161,7 @@ object ModalSwitchNode {
           v.onClick := (_ => if (model.readyToSwitch) dispatch(Msg.Switch))
         )(context.i18n.text.ModalSwitchNode_switch)
       )
-    ))
+    )
   }
 
   private def sectionNode(node: Node, elementClasses: String)(using

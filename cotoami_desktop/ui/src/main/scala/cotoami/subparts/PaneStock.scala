@@ -415,7 +415,9 @@ object PaneStock {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    div(className := "map fill")(
+    if (PanelBuild.dialogs)
+      marubinotto.react.VDomHost("map fill", mapContent(model, uiState))
+    else div(className := "map fill")(
       Option.when(uiState.geomapOpened) {
         SectionGeomap(model.geomap)
       },
@@ -442,6 +444,23 @@ object PaneStock {
         onClick = _ => dispatch(Msg.OpenModelessGeomap)
       )
     )
+
+  private[subparts] def mapContent(model: Model, uiState: UiState)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ) = {
+    import marubinotto.vdom.html as v
+    val text = context.i18n.text
+    val vertical = uiState.mapVertical
+    v.group()(
+      if (uiState.geomapOpened) SectionGeomap.view(model.geomap) else None,
+      PanelNodes.tool("default change-split-orientation overlay",
+        if (vertical) "splitscreen_top" else "splitscreen_left",
+        if (vertical) text.PaneStock_map_dockTop else text.PaneStock_map_dockLeft,
+        placement = "right")(dispatch(Msg.SetMapOrientation(!vertical))),
+      PanelNodes.tool("default open-modeless-geomap overlay", "open_in_new",
+        text.PaneStock_map_openModeless, placement = "right")(dispatch(Msg.OpenModelessGeomap))
+    )
+  }
 
   final val CotoGraphScrollableElementId = "scrollable-coto-graph"
 

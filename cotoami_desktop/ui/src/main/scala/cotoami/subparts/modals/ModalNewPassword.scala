@@ -1,6 +1,6 @@
 package cotoami.subparts.modals
 
-import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.react.ReactNode
 import marubinotto.vdom.html as v
 import marubinotto.react.html._
 
@@ -21,7 +21,8 @@ object ModalNewPassword {
       model: Model
   )(using dispatch: Into[AppMsg] => Unit): ReactNode = {
     val modalType = classOf[Modal.NewPassword]
-    Modal.shell(
+    if (PanelBuild.newPassword) Modal.shell(spec(model))
+    else Modal.shell(
       dialogClasses = "new-password",
       closeButton = Some((modalType, dispatch))
     )(
@@ -30,10 +31,15 @@ object ModalNewPassword {
         model.title
       )
     )(
-      if (PanelBuild.newPassword) candidate(model)
-      else reactBody(model)
+      reactBody(model)
     )
   }
+
+  private[subparts] def spec(model: Model)(using
+      dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog =
+    Modal.Dialog("new-password", "key", model.title, candidate(model),
+      Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.NewPassword]))))
 
   private def reactBody(model: Model)(using dispatch: Into[AppMsg] => Unit): ReactNode =
     div(className := "dialog-body")(
@@ -58,8 +64,8 @@ object ModalNewPassword {
       )
     )
 
-  private def candidate(model: Model)(using dispatch: Into[AppMsg] => Unit): ReactNode =
-    VDomHost("dialog-body", v.group()(
+  private def candidate(model: Model)(using dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode =
+    v.group()(
       model.principalNode.map { node =>
         v.section(v.className := "principal-node")(
           PanelNodes.profile(node)
@@ -79,5 +85,5 @@ object ModalNewPassword {
           v.onClick := (_ => dispatch(Modal.Msg.CloseModal(classOf[Modal.NewPassword])))
         )("OK")
       )
-    ))
+    )
 }

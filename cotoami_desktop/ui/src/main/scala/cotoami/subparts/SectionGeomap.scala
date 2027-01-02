@@ -333,8 +333,48 @@ object SectionGeomap {
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
+    if (PanelBuild.dialogs) content(model).map(tree => marubinotto.react.VDomHost(shell, tree))
+    else mapProps(model).map { map =>
+      div(className := shell)(
+        MapLibre.component(map),
+        model.focusedLocation.map(location =>
+          toolButton("edit", Some(context.i18n.text.ModelessNewCoto_title), "right", classes,
+            onClick = _ => post(location))
+        )
+      )
+    }
+
+  private val shell = "maplibre-map geomap-shell"
+  private val classes = "default post-coto-from-geomap overlay"
+  private def post(location: Geolocation)(using dispatch: Into[AppMsg] => Unit): Unit =
+    dispatch(ModelessNewCoto.Msg.Open(CotoForm.Model(geolocation = Some(location))))
+
+  private[subparts] def view(model: Model)(using Context, Into[AppMsg] => Unit) = {
+    import marubinotto.vdom.html as v
+    content(model).map(tree => v.div(v.className := shell)(tree))
+  }
+
+  private def content(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit) =
+    mapProps(model).map { map =>
+      import marubinotto.vdom.html as v
+      val tip = context.i18n.text.ModelessNewCoto_title
+      v.group()(
+        MapLibre.view(map),
+        model.focusedLocation.map(location =>
+          v.button(
+            v.className := s"default tool $classes",
+            v.dataTooltip := tip,
+            v.dataPlacement := "right",
+            v.onClick := (_ => post(location)),
+            v.onMouseOver := (_.stopPropagation())
+          )(v.span(v.className := "material-symbols")("edit"))
+        )
+      )
+    }
+
+  private def mapProps(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit) =
     model.remotePmtilesAvailable.map { remotePmtiles =>
-      val map = MapLibre.Props(
+      MapLibre.Props(
         id = "main-geomap",
         style = () =>
           generateStyle(
@@ -380,33 +420,6 @@ object SectionGeomap {
         onMarkerClick = Some(id => dispatch(Msg.MarkerClicked(id))),
         onFocusedLocationClick = Some(() => dispatch(Msg.FocusLocation(None)))
       )
-      val shell = "maplibre-map geomap-shell"
-      val classes = "default post-coto-from-geomap overlay"
-      val tip = context.i18n.text.ModelessNewCoto_title
-      def post(location: Geolocation): Unit =
-        dispatch(ModelessNewCoto.Msg.Open(CotoForm.Model(geolocation = Some(location))))
-
-      if (PanelBuild.dialogs) {
-        import marubinotto.vdom.html as v
-        marubinotto.react.VDomHost(shell, v.group()(
-          MapLibre.view(map),
-          model.focusedLocation.map(location =>
-            v.button(
-              v.className := s"default tool $classes",
-              v.dataTooltip := tip,
-              v.dataPlacement := "right",
-              v.onClick := (_ => post(location)),
-              v.onMouseOver := (_.stopPropagation())
-            )(v.span(v.className := "material-symbols")("edit"))
-          )
-        ))
-      } else
-        div(className := shell)(
-          MapLibre.component(map),
-          model.focusedLocation.map(location =>
-            toolButton("edit", Some(tip), "right", classes, onClick = _ => post(location))
-          )
-        )
     }
 
   private def toMarkerDefs(

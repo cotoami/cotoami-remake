@@ -64,7 +64,7 @@ object PaneFlow {
       coto: Coto
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     section(className := "focused-coto header-and-body")(
-      if (PanelBuild.flowHeader) navigation(context.i18n.text.Back)
+      if (PanelBuild.flowHeader) VDomHost.header(navigation(context.i18n.text.Back))
       else
         header(
           toolButton(
@@ -85,8 +85,8 @@ object PaneFlow {
       )
     )
 
-  private def navigation(backLabel: String)(using dispatch: Into[AppMsg] => Unit): ReactNode =
-    VDomHost.header(v.group()(
+  private[subparts] def navigation(backLabel: String)(using dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode =
+    v.group()(
       v.button(
         v.className := "default tool back",
         v.dataTooltip := backLabel,
@@ -100,5 +100,5 @@ object PaneFlow {
         v.onMouseOver := (_.stopPropagation()),
         v.onClick := (_ => dispatch(AppMsg.UnfocusCoto))
       )(v.span(v.className := "material-symbols")("close"))
-    ))
+    )
 }

@@ -57,22 +57,28 @@ object ModalParentSync {
       @unused _model: Model,
       parentSync: ParentSync
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    Modal.shell[Modal.ParentSync]("parent-sync", None)(
+    if (PanelBuild.dialogs)
+      Modal.shell(spec(parentSync))
+    else Modal.shell[Modal.ParentSync]("parent-sync", None)(
       h1()(Modal.spanTitleIcon("sync"), "Syncing with Remote Nodes")
     )(
-      if (PanelBuild.dialogs) candidate(parentSync)
-      else div(className := "dialog-body")(
+      div(className := "dialog-body")(
         Option.when(parentSync.syncing.nonEmpty)(sectionSyncing(parentSync)),
         Option.when(parentSync.synced.nonEmpty)(sectionSynced(parentSync))
       )
     )
 
-  private def candidate(sync: ParentSync)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+  private[subparts] def spec(parentSync: ParentSync)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog =
+    Modal.Dialog("parent-sync", "sync", "Syncing with Remote Nodes", candidate(parentSync))
+
+  private def candidate(sync: ParentSync)(using context: Context, dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode = {
     def node(id: Id[Node]) = context.repo.nodes.get(id).map(PanelNodes.profile).getOrElse(
       v.span(v.className := "node not-found")(s"Node not found: $id")
     )
     val busy = sync.syncing.nonEmpty
-    marubinotto.react.VDomHost("dialog-body", v.group()(
+    v.group()(
       Option.when(busy)(
         v.section(v.className := "syncing")(
           v.h2()("Syncing"),
@@ -116,7 +122,7 @@ object ModalParentSync {
           )
         )
       )
-    ))
+    )
   }
 
   private def sectionSyncing(
