@@ -9,6 +9,40 @@ private class RestoreObserver extends js.Object {
 }
 
 class ScrollRestoreSpec extends ReactMount {
+  test("removing a dragged scrollbar releases its pointer while connected") {
+    mounted { (root, host) =>
+      val g = js.Dynamic.global.globalThis
+      val resize = g.ResizeObserver
+      val mutation = g.MutationObserver
+      g.ResizeObserver = js.constructorOf[RestoreObserver]
+      g.MutationObserver = g.window.MutationObserver
+      try {
+        Flush(() => root.render(ScrollArea()(html.div()("rows"))))
+        val track = host.querySelector(".scroll-track.vertical")
+        val node = track.asInstanceOf[js.Dynamic]
+        var captured = Option.empty[Double]
+        var released = 0
+        node.setPointerCapture = ((id: Double) => captured = Some(id)): js.Function1[Double, Unit]
+        node.hasPointerCapture = ((id: Double) => captured.contains(id)): js.Function1[Double, Boolean]
+        node.releasePointerCapture = ((id: Double) => {
+          assert(host.contains(track) && captured.contains(id))
+          released += 1
+          captured = None
+        }): js.Function1[Double, Unit]
+        val down = js.Dynamic.newInstance(g.window.PointerEvent)(
+          "pointerdown", js.Dynamic.literal(bubbles = true, pointerId = 7, button = 0)
+        )
+        node.firstElementChild.dispatchEvent(down)
+        assert(captured.contains(7.0))
+        Flush(() => root.render(html.div()()))
+        assert(captured.isEmpty && released == 1)
+      } finally {
+        g.ResizeObserver = resize
+        g.MutationObserver = mutation
+      }
+    }
+  }
+
   test("read the connected viewport on removal and restore before a new jump") {
     mounted { (root, host) =>
       val g = js.Dynamic.global.globalThis

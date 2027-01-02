@@ -5,7 +5,6 @@ import org.scalajs.dom
 import org.scalajs.dom.html
 
 import marubinotto.react._
-import marubinotto.react.{React, ReactNode, SetStateHookCallback}
 import marubinotto.react.Hooks._
 import marubinotto.react.html._
 import marubinotto.react.SyntheticMouseEvent
@@ -62,14 +61,6 @@ object SplitPane {
 
   val PaneClassPrefix = "split-pane-"
 
-  case class Context(
-      vertical: Boolean,
-      reverse: Boolean,
-      primarySize: Int,
-      setPrimarySize: SetStateHookCallback[Int]
-  )
-  val splitPaneContext = React.createContext[Context](null)
-
   val component = FunctionalComponent[Props] { props =>
     val (primarySize, setPrimarySize) = useState(props.initialPrimarySize)
     val (moving, setMoving) = useState(false)
@@ -77,10 +68,8 @@ object SplitPane {
     val splitPaneRef = useDomRef[html.Div]()
     val separatorPosRef = useRef(Double.NaN)
 
-    // To allow the callbacks to access the up-to-date state.primarySize
-    // https://stackoverflow.com/a/60643670
+    // Several mouse moves can arrive before React commits a new size.
     val primarySizeRef = useRef(primarySize)
-    primarySizeRef.current = primarySize
 
     val onMouseDownOnSeparator =
       useCallback(
@@ -133,6 +122,7 @@ object SplitPane {
               newSize = newSize.max(0).min(splitPaneSize)
             }
 
+            primarySizeRef.current = newSize
             setPrimarySize(newSize)
             props.onResizing.foreach(_(newSize))
           }
@@ -144,15 +134,15 @@ object SplitPane {
       (_: dom.MouseEvent) => {
         setMoving(false)
         if (!separatorPosRef.current.isNaN()) {
+          separatorPosRef.current = Double.NaN
           props.onPrimarySizeChanged.map(_(primarySizeRef.current))
           props.onResizeEnd.map(_())
-          separatorPosRef.current = Double.NaN
         }
       },
       Seq(props.onPrimarySizeChanged, props.onResizeEnd)
     )
 
-    useEffect(
+    useLayoutEffect(
       () => {
         dom.document.addEventListener("mousemove", onMouseMove)
         dom.document.addEventListener("mouseup", onMouseUp)
@@ -170,6 +160,7 @@ object SplitPane {
       () => {
         if (props.resizable) {
           props.resize.parameter.foreach { newSize =>
+            primarySizeRef.current = newSize
             setPrimarySize(newSize)
             props.onPrimarySizeChanged.map(_(newSize))
           }
@@ -191,24 +182,20 @@ object SplitPane {
       ),
       ref := splitPaneRef
     )(
-      splitPaneContext.Provider(value =
-        Context(props.vertical, props.reverse, primarySize, setPrimarySize)
-      )(
-        Primary.component(props.primary),
-        div(
-          className := optionalClasses(
-            Seq(
-              ("separator", true),
-              ("moving", moving),
-              ("movable", props.resizable)
-            )
-          ),
-          onMouseDown := (onMouseDownOnSeparator(_))
-        )(
-          div(className := "separator-inner")
+      Primary.render(props.primary, props.vertical, props.reverse, primarySize),
+      div(
+        className := optionalClasses(
+          Seq(
+            ("separator", true),
+            ("moving", moving),
+            ("movable", props.resizable)
+          )
         ),
-        Secondary.component(props.secondary)
-      )
+        onMouseDown := (onMouseDownOnSeparator(_))
+      )(
+        div(className := "separator-inner")
+      ),
+      Secondary.render(props.secondary, props.vertical, props.reverse)
     )
   }
 
@@ -220,28 +207,7 @@ object SplitPane {
       def getChildren: Seq[ReactNode] = children
     }
 
-    def apply(
-        className: Option[String] = None,
-        onClick: Option[() => Unit] = None
-    )(children: ReactNode*) =
-      component(Props(className, onClick)(children*))
-
-    val component = FunctionalComponent[Props] { props =>
-      val primaryRef = useDomRef[html.Div]()
-      val Context(vertical, reverse, primarySize, setPrimarySize) =
-        useContext(splitPaneContext)
-
-      useEffect(
-        () => {
-          if (vertical) {
-            primaryRef.value.orNull.style.width = s"${primarySize}px"
-          } else {
-            primaryRef.value.orNull.style.height = s"${primarySize}px"
-          }
-        },
-        Seq(primarySize)
-      )
-
+    def render(props: Props, vertical: Boolean, reverse: Boolean, primarySize: Int): ReactNode =
       div(
         className := optionalClasses(
           Seq(
@@ -251,11 +217,11 @@ object SplitPane {
           )
         ),
         onClick := props.onClick,
-        ref := primaryRef
+        style := (if (vertical) js.Dynamic.literal(width = s"${primarySize}px")
+                  else js.Dynamic.literal(height = s"${primarySize}px"))
       )(
         props.getChildren*
       )
-    }
 
     private def positionalClass(
         vertical: Boolean,
@@ -277,16 +243,7 @@ object SplitPane {
       def getChildren: Seq[ReactNode] = children
     }
 
-    def apply(
-        className: Option[String] = None,
-        onClick: Option[() => Unit] = None
-    )(children: ReactNode*) =
-      component(Props(className, onClick)(children*))
-
-    val component = FunctionalComponent[Props] { props =>
-      val Context(vertical, reverse, primarySize, setPrimarySize) =
-        useContext(splitPaneContext)
-
+    def render(props: Props, vertical: Boolean, reverse: Boolean): ReactNode =
       div(
         className := optionalClasses(
           Seq(
@@ -297,7 +254,6 @@ object SplitPane {
         ),
         onClick := props.onClick
       )(props.getChildren*)
-    }
 
     private def positionalClass(
         vertical: Boolean,

@@ -45,6 +45,7 @@ private[browser] final class BrowserSession(
   private var inset = 0.0
   private var slot = Option.empty[dom.Element]
   private var frame = Option.empty[Int]
+  private var restoreFrame = Option.empty[Int]
   private var settle = Option.empty[Int]
   private val observer = new dom.ResizeObserver((_, _) => afterLayout())
 
@@ -115,8 +116,10 @@ private[browser] final class BrowserSession(
       if (!s.is_loading && target == url) {
         restore = None
         val id = generation
-        dom.window.requestAnimationFrame(_ =>
-          dom.window.requestAnimationFrame(_ =>
+        cancelRestore()
+        restoreFrame = Some(dom.window.requestAnimationFrame(_ => {
+          restoreFrame = Some(dom.window.requestAnimationFrame(_ => {
+            restoreFrame = None
             if (live(id) && state.actualUrl == target)
               invoke[Unit](
                 "browser_restore_scroll",
@@ -125,8 +128,8 @@ private[browser] final class BrowserSession(
                 if (live(id))
                   fail("Couldn't restore the browser scroll position", e)
               )
-          )
-        )
+          }))
+        }))
       }
     }
   }
@@ -145,8 +148,14 @@ private[browser] final class BrowserSession(
     restore = Some((request.url, request.scrollX, request.scrollY))
   }
 
-  private def navigate(url: String): Unit = {
+  private def cancelRestore(): Unit = {
+    restoreFrame.foreach(dom.window.cancelAnimationFrame)
+    restoreFrame = None
     restore = None
+  }
+
+  private def navigate(url: String): Unit = {
+    cancelRestore()
     overlay()
     send(Navigate(url))
     if (attached) command("browser_navigate", jso(url = url))
@@ -221,7 +230,9 @@ private[browser] final class BrowserSession(
   private def detach(): Unit = {
     generation += 1
     wanted = false
-    restore = None
+    cancelRestore()
+    settle.foreach(dom.window.clearTimeout)
+    settle = None
     resizing = false
     dirty = false
     if (attached) {
@@ -383,7 +394,6 @@ private[browser] final class BrowserSession(
     detach()
     observer.disconnect()
     frame.foreach(dom.window.cancelAnimationFrame)
-    settle.foreach(dom.window.clearTimeout)
     dom.window.removeEventListener("resize", onResize)
     dom.window.removeEventListener("beforeunload", unload)
     dom.window.removeEventListener("pagehide", unload)

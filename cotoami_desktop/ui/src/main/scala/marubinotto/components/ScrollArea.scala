@@ -233,6 +233,12 @@ object ScrollArea {
         root.addEventListener("mouseenter", enter)
         viewport.addEventListener("scroll", update)
         () => {
+          drag.current.foreach { d =>
+            drag.current = None
+            root.classList.remove("scroll-dragging")
+            if (d.bar.track.hasPointerCapture(d.id))
+              d.bar.track.releasePointerCapture(d.id)
+          }
           resize.disconnect()
           changes.disconnect()
           root.removeEventListener("mouseenter", enter)
@@ -304,7 +310,7 @@ object ScrollArea {
 
   private case class Drag(id: Double, bar: Bar, offset: Double)
 
-  private class Bar(track: Div, viewport: Div, vertical: Boolean) {
+  private class Bar(val track: Div, viewport: Div, vertical: Boolean) {
     val thumb = track.firstElementChild.asInstanceOf[Div]
     private def length(node: Div): Double =
       if (vertical) node.clientHeight else node.clientWidth
