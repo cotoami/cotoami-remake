@@ -97,6 +97,10 @@ impl RecentDatabases {
     }
 
     fn save_to_file<P: AsRef<Path>>(&self, path: P) -> Result<()> {
+        // A fresh profile can prune the recent list before any settings exist.
+        if let Some(parent) = path.as_ref().parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         let file = OpenOptions::new()
             .write(true)
             .create(true)
