@@ -126,6 +126,24 @@ object ModalEditIto {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[subparts] def spec(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog = {
+    import marubinotto.vdom.html as v
+    val text = context.i18n.text
+    val pin = context.repo.isPin(model.original)
+    def endpoint(css: String, id: Id[Coto]) =
+      v.section(v.className := css)(context.repo.cotos.get(id).map(lists.embedded(_, false)))
+    Modal.Dialog("edit-ito", if (pin) Ito.PinIconName else Ito.IconName,
+      if (pin) text.Pin else text.Ito, v.group()(
+      endpoint("source-coto", model.original.sourceCotoId),
+      v.section(v.className := "ito")(PartsIto.descriptionView(
+        model.descriptionInput, model.validate, value => dispatch(Msg.DescriptionInput(value)))),
+      endpoint("target-coto", model.original.targetCotoId),
+      v.div(v.className := "buttons")(actions(model))
+    ), Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.EditIto]))), model.error)
+  }
+
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
@@ -158,7 +176,7 @@ object ModalEditIto {
       section(className := "target-coto")(
         context.repo.cotos.get(model.original.targetCotoId).map(articleCoto)
       ),
-      if (cotoami.subparts.PanelBuild.dialogs) actions(model)
+      if (cotoami.subparts.PanelBuild.dialogs) marubinotto.react.VDomHost("buttons", actions(model))
       else div(className := "buttons")(
         button(
           className := "disconnect contrast outline",
@@ -189,10 +207,10 @@ object ModalEditIto {
 
   private def actions(model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     import marubinotto.vdom.html as v
     val text = context.i18n.text
-    marubinotto.react.VDomHost("buttons", v.group()(
+    v.group()(
       v.button(
         v.className := "disconnect contrast outline",
         v.disabled := !model.readyToDisconnect,
@@ -210,7 +228,7 @@ object ModalEditIto {
         v.ariaBusy := model.saving.toString,
         v.onClick := (_ => if (model.readyToSave) dispatch(Msg.Save))
       )(text.Save)
-    ))
+    )
   }
 
   private def sectionIto(

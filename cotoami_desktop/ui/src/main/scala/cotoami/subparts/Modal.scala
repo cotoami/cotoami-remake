@@ -474,6 +474,9 @@ object Modal {
 
   private[subparts] def topDialog(model: AppModel)(using Context, Into[AppMsg] => Unit): Option[Dialog] =
     model.modalStack.top.flatMap {
+      case EditIto(m) => ArticleLists.current.map(ModalEditIto.spec(m, _))
+      case NewIto(m) => ArticleLists.current.map(ModalNewIto.spec(m, _))
+      case Incorporate(m) => ArticleLists.current.map(ModalIncorporate.spec(m, _))
       case Welcome(m) => model.systemInfo.map(info => ModalWelcome.spec(m, info.recent_databases.toSeq))
       case Clients(m) => Some(ModalClients.spec(m))
       case NodeIcon(m) => Some(ModalNodeIcon.spec(m))

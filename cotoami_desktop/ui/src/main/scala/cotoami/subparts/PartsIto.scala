@@ -95,8 +95,14 @@ object PartsIto {
       onChange: String => Unit,
       showInput: Boolean = true
   )(using context: Context): ReactNode = {
+    PanelNodes.sectionHost(("ito", descriptionView(description, validation, onChange, showInput)))
+  }
+
+  def descriptionView(description: String, validation: Validation.Result,
+      onChange: String => Unit, showInput: Boolean = true
+  )(using context: Context): marubinotto.vdom.VNode = {
     import marubinotto.vdom.html as v
-    PanelNodes.sectionHost(("ito", v.group()(
+    v.group()(
       v.div(v.className := "ito-icon")(PanelNodes.icon("arrow_downward")),
       Option.when(showInput) {
         v.div(v.className := "description")(
@@ -113,7 +119,7 @@ object PartsIto {
           )
         )
       }
-    )))
+    )
   }
 
   def inputDescription(

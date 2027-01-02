@@ -348,8 +348,16 @@ object NavigationChecks {
       val session = ClientNodeSession(
         scala.scalajs.js.Dynamic.literal(child_privileges = null).asInstanceOf[ClientNodeSessionJson],
         other, None)
-      def preview(busy: Boolean): Unit = render(ModalIncorporate(ModalIncorporate.Model(
-        nodeSession = Some(session), incorporating = busy))(using model, send(9)))
+      val timeline = new TimelineView(_.run())
+      def showDialog(app: Model, i: Int, modal: Modal): Unit = {
+        val state = app.copy(modalStack = app.modalStack.open(modal))
+        val dispatch = cotoami.Main.AppDispatch(m => calls :+= (i -> m), Some(timeline))
+        if (PanelBuild.dialogs && PanelBuild.lists)
+          require(Modal.topDialog(state)(using state, dispatch).isDefined)
+        render(Modal(state)(using state, dispatch))
+      }
+      def preview(busy: Boolean): Unit = showDialog(model, 9, Modal.Incorporate(ModalIncorporate.Model(
+        nodeSession = Some(session), incorporating = busy)))
       preview(false)
       val add = button(".incorporate .buttons button:last-child")
       button(".incorporate button.cancel").click()
@@ -364,7 +372,7 @@ object NavigationChecks {
         cotos = base.repo.cotos.putAll(Seq(source,
           source.copy(id = edge.targetCotoId, content = Some("target"))))))
       def showPin(value: String, busy: Boolean = false): Unit =
-        render(ModalEditIto(ModalEditIto.Model(edge, value, disconnecting = busy))(using pin, send(10)))
+        showDialog(pin, 10, Modal.EditIto(ModalEditIto.Model(edge, value, disconnecting = busy)))
       showPin("")
       val field = el(".ito input.description").asInstanceOf[dom.html.Input]
       val cut = button(".edit-ito .disconnect")
@@ -379,7 +387,7 @@ object NavigationChecks {
       require(field.getAttribute("aria-invalid") == "true" && el(".ito .validation-error") != null)
       require(cut.disabled && cut.getAttribute("aria-busy") == "true")
       def editEdge(saving: Boolean): Unit =
-        render(ModalEditIto(ModalEditIto.Model(edge, "edited", saving = saving)))
+        showDialog(base, 4, Modal.EditIto(ModalEditIto.Model(edge, "edited", saving = saving)))
       editEdge(false)
       val save = button(".edit-ito .save")
       require(el(".edit-ito h1").textContent.contains(base.i18n.text.Ito))
@@ -406,7 +414,7 @@ object NavigationChecks {
       val one = pin.copy(repo = pin.repo.copy(cotos = pin.repo.cotos.select(edge.targetCotoId)))
       val create = ModalNewIto.Model(source.id)
       val text = pin.i18n.text
-      def showNew(m: ModalNewIto.Model): Unit = render(ModalNewIto(m)(using one, send(11)))
+      def showNew(m: ModalNewIto.Model): Unit = showDialog(one, 11, Modal.NewIto(m))
       showNew(create)
       require(el(".new-ito h1").textContent.contains(text.ModalNewIto_title))
       require(el(".source").textContent.contains("source") && el(".target").textContent.contains("target"))
@@ -425,7 +433,7 @@ object NavigationChecks {
       showNew(create.copy(connecting = true))
       require(clear.disabled && connect.disabled && connect.getAttribute("aria-busy") == "true")
       val many = one.copy(repo = one.repo.copy(cotos = one.repo.cotos.select(Id("third"))))
-      render(ModalNewIto(create)(using many, send(12)))
+      showDialog(many, 12, Modal.NewIto(create))
       require(el(".ito input") == null && button("button.selection").textContent == s"${text.ModalSelection_title} (2)")
       button("button.selection").click()
       require(calls.takeRight(4).map(_._2) == Vector(ModalNewIto.Msg.Reverse.into,

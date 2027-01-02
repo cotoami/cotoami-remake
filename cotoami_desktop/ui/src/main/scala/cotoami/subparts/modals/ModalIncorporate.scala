@@ -195,6 +195,32 @@ object ModalIncorporate {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[subparts] def spec(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog = {
+    import marubinotto.vdom.html as v
+    val text = context.i18n.text
+    val body = model.nodeSession match {
+      case None => v.section(v.className := "connect")(connectView(model))
+      case Some(session) =>
+        v.section(v.className := "incorporate")(
+          v.section(v.className := "node-preview")(
+            v.section(v.className := "node")(PanelNodes.profile(session.server)),
+            v.section(v.className := "child-privileges")(
+              s"${text.ChildPrivileges}: ",
+              v.span(v.className := "privileges")(
+                PartsNode.childPrivileges(session.childPrivileges).mkString(", "))),
+            session.serverRoot.flatMap(pair => lists.roomDescription(pair._2)).map(content =>
+              v.section(v.className := "node-description")(content))
+          ),
+          v.div(v.className := "buttons")(actions(model))
+        )
+    }
+    Modal.Dialog("incorporate", Node.IconName, text.ModalIncorporate_title, v.group()(
+      body
+    ), Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.Incorporate]))), model.error)
+  }
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
@@ -215,7 +241,7 @@ object ModalIncorporate {
   private def sectionConnect(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    if (PanelBuild.dialogs) connectView(model)
+    if (PanelBuild.dialogs) PanelNodes.sectionHost(("connect", connectView(model)))
     else section(className := "connect")(
       form()(
         // Node URL
@@ -253,12 +279,12 @@ object ModalIncorporate {
 
   private def connectView(model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     import marubinotto.vdom.html as v
     val t = context.i18n.text
     val validation = model.validateNodeUrl
     val blocked = !model.readyToConnect || context.repo.nodes.selfId.isEmpty
-    PanelNodes.sectionHost(("connect", v.form()(
+    v.form()(
       PanelNodes.field("field-node-url", t.ModalIncorporate_nodeUrl)(
         v.input(
           v.`type` := "text",
@@ -292,7 +318,7 @@ object ModalIncorporate {
           })
         )(t.Preview)
       )
-    )))
+    )
   }
 
   private def sectionIncorporate(
@@ -311,7 +337,7 @@ object ModalIncorporate {
             .map(section(className := "node-description")(_))
         }
       ),
-      if (PanelBuild.dialogs) actions(model)
+      if (PanelBuild.dialogs) marubinotto.react.VDomHost("buttons", actions(model))
       else div(className := "buttons")(
         button(
           `type` := "button",
@@ -330,10 +356,10 @@ object ModalIncorporate {
 
   private def actions(model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     import marubinotto.vdom.html as v
     val blocked = !model.readyToIncorporate || context.repo.nodes.selfId.isEmpty
-    marubinotto.react.VDomHost("buttons", v.group()(
+    v.group()(
       v.button(
         v.`type` := "button",
         v.className := "cancel contrast outline",
@@ -346,7 +372,7 @@ object ModalIncorporate {
         v.ariaBusy := model.incorporating.toString,
         v.onClick := (_ => if (!blocked) dispatch(Msg.Incorporate))
       )(context.i18n.text.ModalIncorporate_incorporate)
-    ))
+    )
   }
 
   private def sectionChildPrivileges(

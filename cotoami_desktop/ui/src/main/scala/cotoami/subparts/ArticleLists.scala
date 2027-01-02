@@ -87,6 +87,19 @@ private[subparts] final class ArticleLists(view: TimelineView)(
     )
   }
 
+  def embedded(c: Coto, withAuthor: Boolean = true): VNode =
+    article(className := "coto embedded")(
+      Option.when(withAuthor)(header()(author(resolve(c, c)))),
+      div(className := "body")(marubinotto.components.ScrollArea.view(preview(c)))
+    )
+
+  def roomDescription(c: Coto): Option[VNode] =
+    Option.when(c.mediaUrl.isDefined || c.content.exists(!_.isBlank)) {
+      val input = resolve(c, c).body
+      view.renderContent(c, true, false, input.dark, input.language.text.imageViewer,
+        TimelineArticle.browser(context).open)
+    }
+
   def selection(cotos: Seq[Coto]): ReactNode =
     MotionList(group()(cotos.map { c =>
       article(key := c.id.uuid, attr("data-flip-id") := c.id.uuid, className := "coto")(
