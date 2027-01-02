@@ -27,10 +27,40 @@ object PaneFlow {
     case _                    => 0
   }
 
+  private[cotoami] def view(model: Model, uiState: UiState, timeline: TimelineView)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    val lists = new ArticleLists(timeline)
+    v.section(v.id := PaneId, v.className := "flow fill")(
+      model.repo.cotos.focused match {
+        case Some(coto) =>
+          v.section(v.className := "focused-coto header-and-body")(
+            v.header()(navigation(context.i18n.text.Back)),
+            v.div(v.className := "body")(lists.details(coto, c => AppMsg.FocusCoto(c.id))))
+        case None =>
+          v.group()(
+            model.repo.currentCotonoma.filter(_ => model.repo.canPostCoto).map(room =>
+              SectionFlowInput.view(model.flowInput, room, lists,
+                uiState.paneSizes.getOrElse(EditorPaneName, EditorDefaultHeight),
+                size => dispatch(AppMsg.ResizePane(EditorPaneName, size)))),
+            SectionTimeline.view(model.timeline, timeline))
+      })
+  }
+
   def apply(
       model: Model,
       uiState: UiState
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
+    dispatch match {
+      case cotoami.Main.AppDispatch(_, Some(timeline)) if PanelBuild.timeline && PanelBuild.editor &&
+          PanelBuild.lists && PanelBuild.flowHeader =>
+        VDomHost("flow-host fill", view(model, uiState, timeline))
+      case _ => legacy(model, uiState)
+    }
+
+  private def legacy(model: Model, uiState: UiState)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode =
     section(id := PaneId, className := "flow fill")(
       model.repo.cotos.focused.map(focusedCoto(_))
         .getOrElse(timeline(model, uiState))

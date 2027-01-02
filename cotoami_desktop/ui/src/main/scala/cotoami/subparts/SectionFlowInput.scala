@@ -423,6 +423,190 @@ object SectionFlowInput {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private def headerView(
+      model: Model,
+      currentCotonoma: Cotonoma,
+      options: Options
+  )(using context: Context, dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode = {
+    def switchButton(
+        css: String,
+        icon: String,
+        label: String,
+        active: Boolean,
+        msg: Msg
+    ) =
+      v.button(
+        v.className := css,
+        v.disabled := active,
+        v.onClick := (_ => dispatch(msg))
+      )(
+        v.span(v.className := "label")(
+          v.span(v.className := "material-symbols")(icon),
+          label
+        )
+      )
+    v.group()(
+      Option.when(options.showPostTo) {
+        v.section(
+          v.className := "posting-to",
+          v.onDoubleClick := (_ =>
+            context.repo.cotos.get(currentCotonoma.cotoId)
+              .foreach(coto => dispatch(ModelessCoto.Msg.Open(coto)))
+          )
+        )(
+          context.repo.nodes.get(currentCotonoma.nodeId).map(node =>
+            v.img(
+              v.className := "node-icon",
+              v.alt := node.name,
+              v.src := node.iconUrl
+            )()
+          ),
+          currentCotonoma.name
+        )
+      },
+      Option.when(options.allowCotonomaForm) {
+        val allowed = context.repo.canPostCotonoma
+        v.section(
+          v.className := (if (allowed) "coto-type-switch"
+                          else "coto-type-switch cotonoma-disabled")
+        )(
+          switchButton(
+            "new-coto default",
+            Coto.IconName,
+            context.i18n.text.Coto,
+            model.form.isInstanceOf[CotoForm.Model],
+            Msg.SetCotoForm
+          ),
+          Option.when(allowed)(
+            switchButton(
+              "new-cotonoma default",
+              Cotonoma.IconName,
+              context.i18n.text.Cotonoma,
+              model.form.isInstanceOf[CotonomaForm.Model],
+              Msg.SetCotonomaForm
+            )
+          )
+        )
+      }
+    )
+  }
+
+  private def buttonsView(model: Model, form: Option[CotoForm.Model])(using
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode =
+    v.group()(
+      v.button(
+        v.className := "clear contrast outline",
+        v.disabled := (model.posting || !model.hasContents),
+        v.onClick := (_ => dispatch(Msg.Clear))
+      )(context.i18n.text.Clear),
+      v.div(v.className := "primary-buttons")(
+        form.map(f =>
+          CotoForm.previewButtonView(f)(using
+            context,
+            submsg => dispatch(Msg.CotoFormMsg(submsg))
+          )
+        ),
+        v.button(
+          v.className := "post",
+          v.disabled := !model.readyToPost,
+          v.ariaBusy := model.posting.toString,
+          v.onClick := (_ => dispatch(Msg.Post))
+        )(
+          context.i18n.text.Post,
+          v.span(v.className := "shortcut-help")("(Ctrl + Enter)")
+        )
+      )
+    )
+
+  private def openView(
+      model: Model,
+      classes: String
+  )(using context: Context, dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode =
+    v.button(
+      v.className := classes,
+      v.title := context.i18n.text.ModelessNewCoto_title,
+      v.disabled := model.posting,
+      v.onMouseDown := (e => {
+        val editor = e.currentTarget.asInstanceOf[dom.Element].closest(".flow-input-editor-shell")
+        val active = dom.document.activeElement
+        if (editor != null && editor.contains(active))
+          active.asInstanceOf[dom.HTMLElement].blur()
+        e.preventDefault()
+        e.stopPropagation()
+      }),
+      v.onClick := (_ => dispatch(Msg.OpenNewCotoModal))
+    )(PanelNodes.icon("open_in_new"))
+
+  private[cotoami] def view(model: Model, currentCotonoma: Cotonoma, lists: ArticleLists,
+      editorHeight: Int, onEditorHeightChanged: Int => Unit, options: Options = Options()
+  )(using context: Context, dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode = {
+    import marubinotto.components.SplitView
+    def submit(): Unit = dispatch(Msg.Post)
+    def edit(msg: CotoForm.Msg): Unit = dispatch(Msg.CotoFormMsg(msg))
+    def post(validation: marubinotto.Validation.Result, form: Option[CotoForm.Model]) =
+      v.div(v.className := "post")(
+        validation.firstError.map(e => v.section(v.className := "validation-error")(e.defaultMessage)),
+        v.section(v.className := "post")(v.div(v.className := "buttons")(buttonsView(model, form))))
+    def finishInteraction(): Unit =
+      dom.window.setTimeout(
+        () =>
+          dispatch(Msg.AfterInteraction(model.form.visit, Msg.InteractionEnd)),
+        0
+      )
+
+    v.section(
+      v.className := optionalClasses(
+        Seq(
+          ("flow-input", true),
+          ("folded", model.folded)
+        )
+      ),
+      v.onFocusIn := (_ => dispatch(Msg.Focus)),
+      v.onFocusOut := (e => {
+        val container = e.currentTarget.asInstanceOf[dom.Element]
+        dom.window.setTimeout(
+          () =>
+            dom.document.activeElement match {
+              case active: dom.Node if container.contains(active) =>
+              case _ if dom.document.contains(container)          =>
+                dispatch(Msg.AfterInteraction(model.form.visit, Msg.Blur))
+              case _ => ()
+            },
+          0
+        )
+      }),
+      v.onMouseDown := (_ => dispatch(Msg.InteractionStart)),
+      v.onMouseUp := (_ => finishInteraction()),
+      v.onClick := (_ => finishInteraction())
+    )(
+      Option.when(options.showPostTo || options.allowCotonomaForm) {
+        v.header()(headerView(model, currentCotonoma, options))
+      },
+      model.form match {
+        case form: CotoForm.Model =>
+          val editor = SplitView(SplitView.Layout(false, editorHeight, resizable = !model.folded,
+            onPrimarySizeChanged = onEditorHeightChanged),
+            SplitView.Pane(v.div(v.className := "flow-input-editor-shell")(
+              CotoForm.editorView(form, lists, Some(submit), None, false, false)(using context, edit),
+              Option.when(!form.inPreview && options.showOpenNewCotoModal)(
+                v.div(v.className := "inline-editor-actions")(openView(model, "default open-new-coto-modal overlay")))
+            ), "coto-form-pane"),
+            SplitView.Pane(v.group()(
+              CotoForm.attributeView(form)(using context, edit).map(rows => v.ul(v.className := "attributes")(rows)),
+              post(form.validate, Some(form)))))
+          CotoForm.withMedia(form, editor, css = "coto-form-with-media")(using edit)
+        case form: CotonomaForm.Model =>
+          v.group()(v.div(v.className := "cotonoma-form")(
+            DraftEditor.view(CotonomaForm.LocalDraftNameInput.Props(form,
+              context.i18n.text.EditorCoto_placeholder_newCotonomaName, None, None, Some(submit),
+              msg => dispatch(Msg.CotonomaFormMsg(msg))))),
+            post(form.validation, None))
+      }
+    )
+  }
+
   def apply(
       model: Model,
       currentCotonoma: Cotonoma,
@@ -503,71 +687,8 @@ object SectionFlowInput {
       currentCotonoma: Cotonoma,
       options: Options
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    if (PanelBuild.editor) {
-      def switchButton(
-          css: String,
-          icon: String,
-          label: String,
-          active: Boolean,
-          msg: Msg
-      ) =
-        v.button(
-          v.className := css,
-          v.disabled := active,
-          v.onClick := (_ => dispatch(msg))
-        )(
-          v.span(v.className := "label")(
-            v.span(v.className := "material-symbols")(icon),
-            label
-          )
-        )
-      VDomHost.header(
-        v.group()(
-          Option.when(options.showPostTo) {
-            v.section(
-              v.className := "posting-to",
-              v.onDoubleClick := (_ =>
-                context.repo.cotos.get(currentCotonoma.cotoId)
-                  .foreach(coto => dispatch(ModelessCoto.Msg.Open(coto)))
-              )
-            )(
-              context.repo.nodes.get(currentCotonoma.nodeId).map(node =>
-                v.img(
-                  v.className := "node-icon",
-                  v.alt := node.name,
-                  v.src := node.iconUrl
-                )()
-              ),
-              currentCotonoma.name
-            )
-          },
-          Option.when(options.allowCotonomaForm) {
-            val allowed = context.repo.canPostCotonoma
-            v.section(
-              v.className := (if (allowed) "coto-type-switch"
-                              else "coto-type-switch cotonoma-disabled")
-            )(
-              switchButton(
-                "new-coto default",
-                Coto.IconName,
-                context.i18n.text.Coto,
-                model.form.isInstanceOf[CotoForm.Model],
-                Msg.SetCotoForm
-              ),
-              Option.when(allowed)(
-                switchButton(
-                  "new-cotonoma default",
-                  Cotonoma.IconName,
-                  context.i18n.text.Cotonoma,
-                  model.form.isInstanceOf[CotonomaForm.Model],
-                  Msg.SetCotonomaForm
-                )
-              )
-            )
-          }
-        )
-      )
-    } else
+    if (PanelBuild.editor) VDomHost.header(headerView(model, currentCotonoma, options))
+    else
       marubinotto.react.html.header()(
         Option.when(options.showPostTo) {
           section(
@@ -681,34 +802,7 @@ object SectionFlowInput {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    if (PanelBuild.editor)
-      VDomHost(
-        "buttons",
-        v.group()(
-          v.button(
-            v.className := "clear contrast outline",
-            v.disabled := (model.posting || !model.hasContents),
-            v.onClick := (_ => dispatch(Msg.Clear))
-          )(context.i18n.text.Clear),
-          v.div(v.className := "primary-buttons")(
-            form.map(f =>
-              CotoForm.previewButtonView(f)(using
-                context,
-                submsg => dispatch(Msg.CotoFormMsg(submsg))
-              )
-            ),
-            v.button(
-              v.className := "post",
-              v.disabled := !model.readyToPost,
-              v.ariaBusy := model.posting.toString,
-              v.onClick := (_ => dispatch(Msg.Post))
-            )(
-              context.i18n.text.Post,
-              v.span(v.className := "shortcut-help")("(Ctrl + Enter)")
-            )
-          )
-        )
-      )
+    if (PanelBuild.editor) VDomHost("buttons", buttonsView(model, form))
     else
       div(className := "buttons")(
         buttonClear(model),
@@ -751,21 +845,7 @@ object SectionFlowInput {
       model: Model,
       classes: String
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    if (PanelBuild.editor)
-      VDomHost("inline-editor-actions", v.button(
-        v.className := classes,
-        v.title := context.i18n.text.ModelessNewCoto_title,
-        v.disabled := model.posting,
-        v.onMouseDown := (e => {
-          val editor = e.currentTarget.asInstanceOf[dom.Element].closest(".flow-input-editor-shell")
-          val active = dom.document.activeElement
-          if (editor != null && editor.contains(active))
-            active.asInstanceOf[dom.HTMLElement].blur()
-          e.preventDefault()
-          e.stopPropagation()
-        }),
-        v.onClick := (_ => dispatch(Msg.OpenNewCotoModal))
-      )(PanelNodes.icon("open_in_new")))
+    if (PanelBuild.editor) VDomHost("inline-editor-actions", openView(model, classes))
     else button(
       className := classes,
       title := context.i18n.text.ModelessNewCoto_title,

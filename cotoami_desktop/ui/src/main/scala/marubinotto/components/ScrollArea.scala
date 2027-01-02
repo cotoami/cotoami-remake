@@ -322,8 +322,13 @@ object ScrollArea {
   private val body = Controller.Part.div()
   private val yTrack = Controller.Part.div()
   private val xTrack = Controller.Part.div()
-  private val behavior = new Controller.Kind[Boolean, Unit]((host, parts, _) =>
-    new Controller.Instance[Boolean] {
+  case class Position(saved: Option[Double], jump: Option[Int],
+      changed: Double => Unit, leaving: Double => Unit)
+
+  private case class Settings(follow: Boolean, position: Option[Position])
+  private val behavior = new Controller.Kind[Settings, Unit]((host, parts, _) =>
+    new Controller.Instance[Settings] {
+      private var previous = Option.empty[Position]
       private var drag = Option.empty[Drag]
       private var cleanup: () => Unit = () => ()
       private var listeners = List.empty[() => Unit]
@@ -359,7 +364,7 @@ object ScrollArea {
         }
       }
 
-      def mount(follow: Boolean): Unit = {
+      def mount(settings: Settings): Unit = {
         val viewport = parts(port).get
         val vertical = parts(yTrack).get
         val horizontal = parts(xTrack).get
@@ -367,31 +372,52 @@ object ScrollArea {
           vertical, horizontal, true, () => drag)
         track(vertical, viewport, true)
         track(horizontal, viewport, false)
-        update(follow)
+        update(settings)
       }
-      def update(follow: Boolean): Unit =
-        if (follow) Option(parts(body).get.lastElementChild).foreach(_.scrollIntoView(false))
+      def update(settings: Settings): Unit = {
+        settings.position.foreach { position =>
+          val viewport = parts(port).get
+          if (previous.flatMap(_.saved) != position.saved) position.saved.foreach { y =>
+            viewport.scrollTop = y
+            position.changed(y)
+          }
+          val oldJump = previous.fold(if (position.saved.isDefined) position.jump else None)(_.jump)
+          if (position.jump.nonEmpty && oldJump != position.jump) {
+            viewport.asInstanceOf[js.Dynamic].scrollTo(js.Dynamic.literal(top = 0, behavior = "smooth"))
+            position.changed(0)
+          }
+        }
+        previous = settings.position
+        if (settings.follow) Option(parts(body).get.lastElementChild).foreach(_.scrollIntoView(false))
+
+      }
 
       def dispose(): Unit = {
+        val offset = parts(port).get.scrollTop
         listeners.foreach(_())
         listeners = Nil
         try cleanup()
-        finally drag = None
+        finally {
+          drag = None
+          previous.foreach(_.leaving(offset))
+          previous = None
+        }
       }
     })
 
   def view(children: VNode, fetch: Option[() => Unit] = None, follow: Boolean = false,
-      className: String = ""): VNode = {
+      className: String = "", position: Option[Position] = None): VNode = {
     def track(vertical: Boolean) = {
       val axis = if (vertical) "vertical" else "horizontal"
       v.div((if (vertical) yTrack else xTrack).bind,
         v.className := s"scroll-track $axis", v.attr("aria-hidden") := "true"
       )(v.div(v.className := "scroll-thumb")())
     }
-    v.div(v.className := s"scroll-area auto-hide $className".trim, behavior.bind(follow)(_ => ()))(
+    v.div(v.className := s"scroll-area auto-hide $className".trim, behavior.bind(Settings(follow, position))(_ => ()))(
       v.div(port.bind, v.className := "scroll-viewport", v.tabIndex := 0,
         v.onScroll := (e => {
           val node = e.currentTarget.asInstanceOf[Div]
+          position.foreach(_.changed(node.scrollTop.toFloat.round.toDouble))
           if ((node.scrollHeight - node.clientHeight - node.scrollTop.toFloat.round).abs <= DefaultBottomThreshold)
             fetch.foreach(_())
         }))(v.div(body.bind, v.className := "scroll-content")(children)),

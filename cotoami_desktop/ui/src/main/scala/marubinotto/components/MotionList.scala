@@ -22,7 +22,7 @@ object MotionList {
       def update(input: Vector[String]): Unit = {
         if (input != order) snapshot match {
           case Some((port, layout)) if viewport.contains(port) =>
-            animator.play(list, layout, Some(port))
+            animator.play(list, MotionList.layout(layout, order, input), Some(port))
           case _ => animator.cancel()
         }
         snapshot = None
@@ -33,6 +33,21 @@ object MotionList {
         animator.cancel()
       }
     })
+
+  private[components] def layout(before: ListAnimator.Layout, previous: Vector[String],
+      next: Vector[String]): ListAnimator.Layout =
+    // A pending prefix has order keys but no FLIP targets. The saved
+    // row can arrive before that prefix disappears. Place the leading
+    // row immediately in its slot in either delivery order.
+    (previous.headOption, next.headOption) match {
+      case (Some(pending), Some(first)) if !before.contains(pending) &&
+          previous.find(before.contains).contains(first) =>
+        before - first
+      case _ => before
+    }
+
+  def posts(tree: VNode, order: Vector[String]): VNode =
+    v.div(v.className := "posts motion-list", motion.bind(order)(_ => ()))(tree)
 
   def section(css: String, tree: VNode, order: Vector[String]): VNode =
     v.section(v.className := css, motion.bind(order)(_ => ()))(tree)
@@ -92,15 +107,7 @@ private class MotionHost(initial: MotionProps) extends MotionComponent(initial) 
     if (previous.tree ne props.tree) root.render(props.tree)
     if (previous.order != props.order) snapshot match {
       case Some((v, before)) if viewport.contains(v) =>
-        // A pending prefix has order keys but no FLIP targets. The saved
-        // row can arrive before that prefix disappears. Place the leading
-        // row immediately in its slot in either delivery order.
-        val layout = (previous.order.headOption, props.order.headOption) match {
-          case (Some(pending), Some(first)) if !before.contains(pending) &&
-              previous.order.find(before.contains).contains(first) =>
-            before - first
-          case _ => before
-        }
+        val layout = MotionList.layout(before, previous.order, props.order)
         animator.play(list, layout, Some(v))
       case _ => animator.cancel()
     }

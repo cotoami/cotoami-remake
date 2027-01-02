@@ -371,14 +371,12 @@ object EditorCoto {
       }
     )
 
-    private[subparts] def view(form: Model, lists: ArticleLists,
-        onCtrlEnter: Option[() => Unit] = None, onFocus: Option[() => Unit] = None,
-        vertical: Boolean = false, promoting: Boolean = false
+    private[subparts] def editorView(form: Model, lists: ArticleLists,
+        onCtrlEnter: Option[() => Unit], onFocus: Option[() => Unit],
+        promoting: Boolean, numbers: Boolean
     )(using context: Context, dispatch: Msg => Unit): marubinotto.vdom.VNode = {
       import marubinotto.vdom.{VNode, html as v}
-      import marubinotto.components.SplitView
       val text = context.i18n.text
-      val content =
         if (form.inPreview)
           v.section(v.className := "coto-preview fill")(ScrollArea.view(v.group()(
             form.summary.filter(_ => !form.isCotonoma).map(s => v.section(v.className := "summary")(s)),
@@ -388,14 +386,18 @@ object EditorCoto {
           v.section(v.className := "coto-editor fill")(
             DraftEditor.view(LocalDraftTextInputs.Props(form, text.EditorCoto_placeholder_summary,
               if (form.isCotonoma) text.EditorCoto_placeholder_cotonomaContent else text.EditorCoto_placeholder_coto,
-              onCtrlEnter, onFocus, None, true, dispatch)),
+              onCtrlEnter, onFocus, None, numbers, dispatch)),
             Option.when(!promoting)(v.div(v.className := "input-image")(
               InputFile.view(VNode.Text(text.EditorCoto_inputImage), file => dispatch(Msg.FileInput(file)))))
           )
-      val editor = v.group()(content,
-        if (promoting) None else attributeView(form).map(rows => v.ul(v.className := "attributes")(rows)),
-        form.validate.firstError.map(e => v.section(v.className := "validation-error")(e.defaultMessage)))
-      v.div(v.className := "coto-form")(form.mediaBlob match {
+    }
+
+    private[subparts] def withMedia(form: Model, editor: marubinotto.vdom.VNode,
+        vertical: Boolean = false, promoting: Boolean = false, css: String = ""
+    )(using dispatch: Msg => Unit): marubinotto.vdom.VNode = {
+      import marubinotto.vdom.html as v
+      import marubinotto.components.SplitView
+      form.mediaBlob match {
         case None => editor
         case Some(blob) =>
           val media = v.section(v.className := "media-preview fill")(
@@ -404,8 +406,20 @@ object EditorCoto {
               Option.when(!promoting)(PanelNodes.tool("delete", "close", "Delete", form.encodingMedia)(
                 dispatch(Msg.DeleteMediaContent)))
             ))
-          SplitView(SplitView.Layout(vertical, 300), SplitView.Pane(media), SplitView.Pane(editor))
-      })
+          SplitView(SplitView.Layout(vertical, 300, css = css), SplitView.Pane(media), SplitView.Pane(editor))
+      }
+    }
+
+    private[subparts] def view(form: Model, lists: ArticleLists,
+        onCtrlEnter: Option[() => Unit] = None, onFocus: Option[() => Unit] = None,
+        vertical: Boolean = false, promoting: Boolean = false
+    )(using context: Context, dispatch: Msg => Unit): marubinotto.vdom.VNode = {
+      import marubinotto.vdom.html as v
+      val content = editorView(form, lists, onCtrlEnter, onFocus, promoting, true)
+      val editor = v.group()(content,
+        if (promoting) None else attributeView(form).map(rows => v.ul(v.className := "attributes")(rows)),
+        form.validate.firstError.map(e => v.section(v.className := "validation-error")(e.defaultMessage)))
+      v.div(v.className := "coto-form")(withMedia(form, editor, vertical, promoting))
     }
 
     def sectionEditorOrPreview(
@@ -763,7 +777,7 @@ object EditorCoto {
       ul(className := "attributes", ref := VDomHost.useHost[dom.HTMLElement](view))()
     }
 
-    private def attributeView(form: Model)(using
+    private[subparts] def attributeView(form: Model)(using
         context: Context, dispatch: Msg => Unit
     ): Option[marubinotto.vdom.VNode] = {
       import marubinotto.vdom.{VNode, html as v}

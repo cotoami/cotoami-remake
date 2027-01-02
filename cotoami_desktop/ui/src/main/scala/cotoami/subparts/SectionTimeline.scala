@@ -354,6 +354,47 @@ object SectionTimeline {
       showItoTraversalParts: Boolean = true
   )
 
+  private[cotoami] def view(model: Model, timeline: TimelineView, options: Options = Options())(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Option[marubinotto.vdom.VNode] = {
+    import marubinotto.vdom.html as v
+    val cotos = model.cotos
+    val waiting = model.waitingPosts.posts
+    context.repo.currentCotonomaId.filter(_ =>
+      !model.queryInput.isBlank || cotos.nonEmpty || waiting.nonEmpty
+    ).map { room =>
+      val order = waiting.map(p => s"waiting:${p.postId}").toVector ++ cotos.map(_.id.uuid)
+      val posts = timeline.posts(cotos, waiting, model.loading, options, java.time.LocalDate.now(context.time.zone))
+      val position = ScrollArea.Position(model.getScrollPos(room),
+        Option.when(model.scrollToLatestKey > 0)(model.scrollToLatestKey),
+        y => dispatch(Msg.ScrollTopChanged(y)), y => dispatch(Msg.ScrollAreaUnmounted(room, y)))
+      def query(event: org.scalajs.dom.Event): String =
+        event.currentTarget.asInstanceOf[org.scalajs.dom.html.Input].value
+      v.section(v.className := "timeline header-and-body")(
+        v.header(v.className := "tools")(
+          Option.when(context.repo.cotonomas.focusedId.isEmpty && context.repo.nodes.anyOthersPostsInFocus)(
+            v.button(v.className := "mark-as-read contrast outline", v.disabled := !model.readyToMarkAsRead,
+              v.ariaBusy := model.markingAsRead.toString, v.onClick := (_ => dispatch(Msg.MarkAsRead)))(
+              context.i18n.text.MarkAllAsRead)),
+          v.div(v.className := "search")(
+            v.input(v.`type` := "search", v.name := "query", v.key := model.queryInputKey.toString,
+              v.valueAttr := model.queryInput,
+              v.onInput := (e => dispatch(Msg.QueryInput(query(e)))),
+              v.onCompositionStart := (_ => dispatch(Msg.ImeCompositionStart)),
+              v.onCompositionEnd := (e => dispatch(Msg.ImeCompositionEnd(query(e))))),
+            Option.when(!model.queryInput.isBlank)(
+              v.button(v.className := "clear default", v.onClick := (_ => dispatch(Msg.ClearQuery)))(
+                PanelNodes.icon("close"))))),
+        v.div(v.className := "coto-flow body")(
+          v.group(Some(room.uuid))(ScrollArea.view(marubinotto.components.MotionList.posts(posts, order),
+            fetch = Some(() => dispatch(Msg.FetchMore)), position = Some(position))),
+          Option.when(model.newPostsAvailable)(
+            v.button(v.className := "new-message-indicator default", v.`type` := "button",
+              v.ariaLabel := "Jump to latest message", v.onClick := (_ => dispatch(Msg.JumpToLatest)))(
+              PanelNodes.icon("arrow_upward")))))
+    }
+  }
+
   def apply(
       model: Model,
       options: Options = Options()

@@ -509,6 +509,31 @@ object NavigationChecks {
         require(calls.last == (25 -> ModelessCoto.Msg.Show(detail.instanceId, source).into))
         render(ReactNode.empty)
       }
+      if (PanelBuild.editor && PanelBuild.timeline && PanelBuild.flowHeader && PanelBuild.lists) {
+        val receiver = cotoami.Main.AppDispatch(m => calls :+= (26 -> m), Some(timeline))
+        val state = pin.timeline.copy(queryInput = "fixture", scrollToLatestKey = 2,
+          scrollPos = Some(a.id -> 350.0), cotoIds = PaginatedIds(Set(source.id), Seq(source.id)))
+        def flow(t: SectionTimeline.Model): Unit = {
+          val app = pin.copy(timeline = t)
+          render(PaneFlow(app, UiState())(using app, receiver))
+        }
+        flow(state)
+        val port = el(".flow-host .coto-flow .scroll-viewport")
+        require(port.scrollTop == 350 && el(".posts").textContent.contains("source"))
+        port.scrollTop = 378
+        flow(state.copy(newPostsAvailable = true))
+        require(el(".coto-flow .scroll-viewport") == port && port.scrollTop == 378)
+        button(".new-message-indicator").click()
+        require(calls.last == (26 -> SectionTimeline.Msg.JumpToLatest.into))
+        render(ReactNode.empty)
+        require(calls.last == (26 -> SectionTimeline.Msg.ScrollAreaUnmounted(a.id, 378).into))
+        val editor = SectionFlowInput.view(pin.flowInput, a, new ArticleLists(timeline)(using pin, receiver),
+          300, _ => ())(using pin, receiver)
+        render(marubinotto.react.VDomHost("test-input", editor))
+        require(el(".flow-input textarea") != null)
+        button(".new-coto").click()
+        render(ReactNode.empty)
+      }
       val initial = ModalPromote.Model(source)._1
       def promote(m: ModalPromote.Model): Unit =
         if (PanelBuild.editor && PanelBuild.dialogs && PanelBuild.lists) showDialog(pin, 13, Modal.Promote(m))

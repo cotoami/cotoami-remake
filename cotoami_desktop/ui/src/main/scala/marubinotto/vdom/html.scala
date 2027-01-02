@@ -98,6 +98,8 @@ object html {
   val onLostPointerCapture = handler[dom.PointerEvent]("lostpointercapture")
   val onWheel = handler[dom.WheelEvent]("wheel")
   val onKeyDown = handler[dom.KeyboardEvent]("keydown")
+  val onFocusIn = handler[dom.FocusEvent]("focusin")
+  val onFocusOut = handler[dom.FocusEvent]("focusout")
   val onFocus = handler[dom.FocusEvent]("focus")
   val onBlur = handler[dom.FocusEvent]("blur")
   val onCompositionStart = handler[dom.CompositionEvent]("compositionstart")
