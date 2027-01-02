@@ -3,7 +3,15 @@ import WebKit
 
 final class Probe: NSObject, WKNavigationDelegate {
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
-        poll(view)
+        guard shell else { poll(view); return }
+        // Large inline scripts can stall HTML navigation before didFinish.
+        do {
+            let script = try String(contentsOfFile: path, encoding: .utf8)
+            view.evaluateJavaScript(script + "\n;true") { _, error in
+                if let error { print(error); exit(1) }
+                self.poll(view)
+            }
+        } catch { print(error); exit(1) }
     }
 
     func poll(_ view: WKWebView) {
@@ -125,9 +133,12 @@ final class Probe: NSObject, WKNavigationDelegate {
 
 let panes = CommandLine.arguments.last == "panes"
 let footer = panes || CommandLine.arguments.last == "footer"
-let timeline = CommandLine.arguments.last == "timeline"
+let shell = CommandLine.arguments.last == "shell"
+let timeline = shell || CommandLine.arguments.last == "timeline"
 let app = NSApplication.shared
-let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
+let config = WKWebViewConfiguration()
+if shell { config.websiteDataStore = .nonPersistent() }
+let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 500, height: 300), configuration: config)
 let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: timeline ? 900 : 800, height: timeline ? 800 : 600),
                       styleMask: [.titled, .resizable], backing: .buffered, defer: false)
 if timeline || footer || CommandLine.arguments.last == "attached" {
@@ -148,6 +159,8 @@ if panes {
     // A file navigation creates a back-forward list for the history probe.
     let page = URL(fileURLWithPath: path)
     view.loadFileURL(page, allowingReadAccessTo: page)
+} else if shell {
+    view.loadHTMLString("<body></body>", baseURL: URL(string: "https://app.cotoami.local/"))
 } else {
     let script = try String(contentsOfFile: path, encoding: .utf8)
     view.loadHTMLString("<body><script>window.onerror=m=>document.body.setAttribute('result',m+' '+document.querySelector('[data-stage]')?.getAttribute('data-stage'))</script><script>\(script)\n</script>", baseURL: timeline ? URL(string: "https://app.cotoami.local/") : nil)
