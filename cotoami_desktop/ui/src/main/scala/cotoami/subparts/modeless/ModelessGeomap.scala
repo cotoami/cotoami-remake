@@ -54,18 +54,11 @@ object ModelessGeomap {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    ModelessDialogFrame(
+    if (PanelBuild.dialogs)
+      layer((context.modeless.dialogZIndex(DialogId), panel))
+    else ModelessDialogFrame(
       dialogClasses = Seq("modeless-geomap" -> true),
       title = dialogTitle,
-      titleView = Option.when(PanelBuild.dialogs) {
-        focused match {
-          case Some((room, node)) => v.group()(
-            v.span(v.className := "title-icon")(PanelNodes.image(node)),
-            v.span(v.className := "cotonoma-name")(room.name)
-          )
-          case None => v.span(v.className := "title-icon")(PanelNodes.icon("public"))
-        }
-      },
       onClose = () => dispatch(Msg.Close),
       onFocus = () => dispatch(Msg.Focus),
       zIndex = context.modeless.dialogZIndex(DialogId),
@@ -74,6 +67,25 @@ object ModelessGeomap {
     )(
       SectionGeomap(context.geomap)
     )
+
+  private lazy val layer = marubinotto.react.FunctionalComponent[(Int, marubinotto.vdom.VNode)] {
+    case (order, view) =>
+      div(className := "modeless-dialog-layer", style := scala.scalajs.js.Dynamic.literal(zIndex = order),
+        ref := marubinotto.react.VDomHost.useHost[org.scalajs.dom.html.Div](view))()
+  }
+
+  private[subparts] def panel(using context: Context, dispatch: Into[AppMsg] => Unit) = {
+    val title = focused match {
+          case Some((room, node)) => v.group()(
+            v.span(v.className := "title-icon")(PanelNodes.image(node)),
+            v.span(v.className := "cotonoma-name")(room.name)
+          )
+          case None => v.span(v.className := "title-icon")(PanelNodes.icon("public"))
+        }
+    ModelessDialogFrame.measuredPanel("modeless-geomap", title,
+      ("min(960px, calc(100vw - 32px))", "min(680px, calc(100vh - 48px))"),
+      () => dispatch(Msg.Focus), () => dispatch(Msg.Close))(SectionGeomap.view(context.geomap))
+  }
 
   private def focused(using context: Context) =
     context.repo.cotonomas.focused.flatMap(cotonoma =>

@@ -11,6 +11,7 @@ import marubinotto.react.SyntheticMouseEvent
 import marubinotto.react.html._
 
 import marubinotto.optionalClasses
+import marubinotto.vdom.{Controller, VNode, html as v}
 
 import cotoami.Context
 import cotoami.subparts.PaneStock
@@ -194,6 +195,108 @@ object ModelessDialogFrame {
       placement
     )
 
+  // A measured frame owns its geometry. The renderer owns the contents and callbacks.
+  private val corners = Seq("top-left" -> ResizeCorner.TopLeft, "top-right" -> ResizeCorner.TopRight,
+    "bottom-left" -> ResizeCorner.BottomLeft, "bottom-right" -> ResizeCorner.BottomRight)
+
+  private val measured = new Controller.Kind[(String, String), Unit]((panel, _, _) =>
+    new Controller.Instance[(String, String)] {
+      private var rect = Option.empty[(Position, PanelBounds)]
+      private var drag = Option.empty[DragState]
+      private var resize = Option.empty[ResizeState]
+      private val doc = panel.ownerDocument
+      private val win = doc.defaultView
+
+      private def minimum = {
+        val style = win.getComputedStyle(panel)
+        def px(value: String) = value.stripSuffix("px").toDoubleOption.getOrElse(0.0)
+        MinimumSize(px(style.minWidth), px(style.minHeight))
+      }
+
+      private def place(position: Position, size: PanelBounds): Unit = {
+        val p = clampPosition(position, size, viewportBounds)
+        rect = Some(p -> size)
+        panel.style.left = s"${p.left}px"
+        panel.style.top = s"${p.top}px"
+        panel.style.width = s"${size.width}px"
+        panel.style.height = s"${size.height}px"
+        panel.classList.add("size-locked")
+        panel.style.visibility = "visible"
+      }
+
+      private val start: js.Function1[dom.MouseEvent, Unit] = e =>
+        if (e.button == 0) rect.foreach { (p, size) =>
+          val target = e.target.asInstanceOf[dom.Element]
+          if (panel.querySelector(":scope > article > header.drag-handle").contains(target)) {
+            drag = Some(DragState(e.clientX, e.clientY, p.left, p.top))
+            e.preventDefault()
+          } else if (target.parentNode == panel) {
+            corners.find(pair => target.classList.contains(pair._1)).foreach { (_, corner) =>
+              val min = minimum
+              resize = Some(ResizeState(corner, e.clientX, e.clientY, p.left, p.top,
+                size.width, size.height, min.width, min.height))
+              e.preventDefault()
+            }
+          }
+        }
+
+      private val move: js.Function1[dom.MouseEvent, Unit] = e =>
+        resize match {
+          case Some(state) =>
+            val (p, size) = resizedRect(state, e.clientX, e.clientY, viewportBounds)
+            place(p, size)
+          case None => drag.foreach { d =>
+            place(Position(d.left + e.clientX - d.mouseX, d.top + e.clientY - d.mouseY), rect.get._2)
+          }
+        }
+      private val end: js.Function1[dom.MouseEvent, Unit] = _ => {
+        drag = None
+        resize = None
+      }
+      private val clamp: js.Function1[dom.Event, Unit] = _ => rect.foreach { (p, size) =>
+        val position = clampPosition(p, size, viewportBounds)
+        place(position, clampSize(position, size, minimum, viewportBounds))
+      }
+
+      def mount(initial: (String, String)): Unit = {
+        update(initial)
+        panel.addEventListener("mousedown", start)
+        doc.addEventListener("mousemove", move)
+        doc.addEventListener("mouseup", end)
+        win.addEventListener("resize", clamp)
+      }
+      def update(initial: (String, String)): Unit = if (rect.isEmpty) {
+        panel.style.visibility = "hidden"
+        panel.style.width = initial._1
+        panel.style.height = initial._2
+        val size = PanelBounds(panel.offsetWidth, panel.offsetHeight)
+        if (size.width > 0 && size.height > 0)
+          place(centerPosition(size, viewportBounds), size)
+      }
+      def dispose(): Unit = {
+        panel.removeEventListener("mousedown", start)
+        doc.removeEventListener("mousemove", move)
+        doc.removeEventListener("mouseup", end)
+        win.removeEventListener("resize", clamp)
+      }
+    })
+
+  private[subparts] def measuredPanel(css: String, title: VNode, initial: (String, String),
+      focus: () => Unit, close: () => Unit)(content: Option[VNode]): VNode =
+    v.div(v.className := s"modeless-dialog $css", v.onMouseDown := (_ => focus()),
+      measured.bind(initial)(_ => ()))(
+      corners.map((name, _) => v.div(v.className := s"resize-handle $name")()),
+      v.article()(
+        v.header(v.className := "drag-handle")(
+          v.h1()(title),
+          v.button(v.`type` := "button", v.className := "close default",
+            v.onMouseDown := (_.stopPropagation()),
+            v.onClick := (e => { e.stopPropagation(); close() }))()
+        ),
+        v.div(v.className := "dialog-body")(content)
+      )
+    )
+
   case class Props(
       dialogClasses: Seq[(String, Boolean)],
       title: ReactNode,
@@ -241,8 +344,22 @@ object ModelessDialogFrame {
       )(children*)
     )
 
-  private lazy val heading = FunctionalComponent[marubinotto.vdom.VNode] { view =>
-    h1(ref := VDomHost.useHost[dom.html.Element](view))()
+  private case class Heading(title: marubinotto.vdom.VNode, close: () => Unit,
+      start: SyntheticMouseEvent[dom.Element] => Unit)
+
+  private lazy val heading = FunctionalComponent[Heading] { props =>
+    import marubinotto.vdom.html as v
+    val children = v.group()(
+      v.h1()(props.title),
+      v.button(v.`type` := "button", v.className := "close default",
+        v.onMouseDown := (_.stopPropagation()),
+        v.onClick := (e => {
+          e.stopPropagation()
+          props.close()
+        }))()
+    )
+    header(className := "drag-handle", onMouseDown := (e => props.start(e)),
+      ref := VDomHost.useHost[dom.html.Element](children))()
   }
 
   private val component = FunctionalComponent[Props] { props =>
@@ -481,21 +598,25 @@ object ModelessDialogFrame {
           )
         },
         article()(
-          header(
-            className := "drag-handle",
-            onMouseDown := (startDragging(_))
-          )(
-            props.titleView.fold[ReactNode](h1()(props.title))(view => heading(view)),
-            button(
-              `type` := "button",
-              className := "close default",
-              onMouseDown := (e => e.stopPropagation()),
-              onClick := (e => {
-                e.stopPropagation()
-                props.onClose()
-              })
-            )
-          ),
+          props.titleView match {
+            case Some(title) => heading(Heading(title, () => props.onClose(), e => startDragging(e)))
+            case None =>
+              header(
+                className := "drag-handle",
+                onMouseDown := (startDragging(_))
+              )(
+                h1()(props.title),
+                button(
+                  `type` := "button",
+                  className := "close default",
+                  onMouseDown := (e => e.stopPropagation()),
+                  onClick := (e => {
+                    e.stopPropagation()
+                    props.onClose()
+                  })
+                )
+              )
+          },
           props.error.map(e => section(className := "error")(e)),
           div(className := "dialog-body")(props.body*)
         )
