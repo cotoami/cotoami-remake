@@ -15,6 +15,13 @@ object SectionCotoDetails {
       coto: Coto,
       onNavigate: Coto => Into[AppMsg] = coto => AppMsg.FocusCoto(coto.id)
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
+    ArticleLists.current.filter(_ => PanelBuild.dialogs).map(lists =>
+      marubinotto.react.VDomHost("details-host fill", lists.details(coto, onNavigate))
+    ).getOrElse(legacy(coto, onNavigate))
+
+  private def legacy(coto: Coto, onNavigate: Coto => Into[AppMsg])(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode =
     section(className := "coto-details fill")(
       ScrollArea()(
         articleMainCoto(coto, onNavigate),

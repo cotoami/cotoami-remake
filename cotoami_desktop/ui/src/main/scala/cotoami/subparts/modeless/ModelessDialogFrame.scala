@@ -325,9 +325,10 @@ object ModelessDialogFrame {
   }
 
   private[modeless] def layer(css: String, title: VNode, width: String, id: ModelessDialogId,
-      focus: () => Unit, close: () => Unit, error: Option[String])(body: VNode)(using context: Context): VNode =
+      focus: () => Unit, close: () => Unit, error: Option[String],
+      height: String = Defaults.Height)(body: VNode)(using context: Context): VNode =
     v.div(v.className := "modeless-dialog-layer", v.zIndex := context.modeless.dialogZIndex(id).toString)(
-      measuredPanel(css, title, (width, Defaults.Height), focus, close,
+      measuredPanel(css, title, (width, height), focus, close,
         () => activePlacementBounds, error)(Some(body)))
 
   case class Props(

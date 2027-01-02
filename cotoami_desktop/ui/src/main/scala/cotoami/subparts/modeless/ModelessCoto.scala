@@ -99,6 +99,16 @@ object ModelessCoto {
     val coto = context.repo.cotos.get(model.cotoId).getOrElse(model.coto)
     val id = dialogId(model.instanceId)
     val (icon, label) = titleParts(coto)
+    if (PanelBuild.dialogs) {
+      val candidate = cotoami.subparts.ArticleLists.current.map { lists =>
+        val layer = ModelessDialogFrame.layer("modeless-coto", ModelessDialogFrame.title(icon, label),
+          ModelessDialogFrame.ArticleWidth, id, () => dispatch(Msg.Focus(model.instanceId)),
+          () => dispatch(Msg.Close(model.instanceId)), None, "auto")(
+          lists.details(coto, c => Msg.Show(model.instanceId, c)))
+        marubinotto.react.VDomHost("modeless-host", layer).withKey(model.instanceId)
+      }
+      if (candidate.nonEmpty) return candidate.get
+    }
     ModelessDialogFrame(
       dialogClasses = Seq("modeless-coto" -> true),
       title = Fragment(span(className := "title-icon")(materialSymbol(icon)), label),

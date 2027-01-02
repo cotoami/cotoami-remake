@@ -494,6 +494,21 @@ object NavigationChecks {
         require(calls.last == (20 -> ModalRepost.Msg.CotonomaSelected(None).into))
         field.click()
       }
+      if (PanelBuild.dialogs && PanelBuild.lists) {
+        import modeless.ModelessCoto
+        val graph = pin.copy(repo = pin.repo.copy(nodes = nodes, cotonomas = base.repo.cotonomas, itos = pin.repo.itos.put(edge)))
+        val receiver = cotoami.Main.AppDispatch(m => calls :+= (25 -> m), Some(timeline))
+        val detail = ModelessCoto.Model(source)
+        render(ModelessCoto(detail)(using graph, receiver))
+        val scroll = el(".modeless-host .scroll-viewport")
+        require(scroll != null && el(".sub .body").textContent.contains("target"))
+        render(ModelessCoto(detail.copy(cotoId = edge.targetCotoId))(using graph, receiver))
+        require(el(".modeless-host .scroll-viewport") != scroll)
+        require(el(".main-coto .body").textContent.contains("target"))
+        button(".main-coto button.parent").click()
+        require(calls.last == (25 -> ModelessCoto.Msg.Show(detail.instanceId, source).into))
+        render(ReactNode.empty)
+      }
       val initial = ModalPromote.Model(source)._1
       def promote(m: ModalPromote.Model): Unit =
         if (PanelBuild.editor && PanelBuild.dialogs && PanelBuild.lists) showDialog(pin, 13, Modal.Promote(m))

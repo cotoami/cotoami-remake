@@ -181,9 +181,72 @@ private[subparts] final class ArticleLists(view: TimelineView)(
           else c.abbreviate.getOrElse("")))
     }
 
+  def details(coto: Coto, navigate: Coto => Into[Msg]): VNode = {
+    def entry(c: Coto, sibling: Option[(Ito, OrderContext)]): VNode = {
+      val row = resolve(c, c)
+      val room = repo.cotonomas.asCotonoma(c)
+      val links = repo.parentsOf(c.id).filterNot(pair => sibling.exists(_._1.id == pair._2.id))
+      article(className := css(row, if (sibling.isEmpty) "main-coto" else "sub-coto"),
+        onDoubleClick := (_ => dispatch(ModelessCoto.Msg.Open(c))))(
+        toolbar(c),
+        sibling.map((edge, order) => group()(reorder(edge, order), edgeButton(edge, false))),
+        Option.when(links.nonEmpty)(ul(className := "parents")(links.map { (parent, edge) =>
+          li(key := edge.id.uuid)(button(className := "parent default",
+            onClick := (_ => dispatch(navigate(parent))))(parent.abbreviate.getOrElse("")))
+        })),
+        header()(view.attributes(row),
+          address(className := "author")(repo.nodes.get(c.postedById).map(PanelNodes.profile))),
+        div(className := "body")(div(className := "content")(
+          room.map(r => section(className := "cotonoma-label")(PanelNodes.link(r))),
+          Option.when(room.isEmpty || c.mediaUrl.isDefined || c.content.exists(!_.isBlank))(
+            view.renderContent(c, room.isDefined, sibling.isEmpty, row.body.dark,
+              context.i18n.text.imageViewer, if (room.isDefined) PartsCoto.openExternal
+              else url => dispatch(PaneStock.Msg.OpenBrowser(url))))
+        )),
+        footer()(time(className := "posted-at", title := context.time.formatDateTime(c.createdAt),
+          onClick := (_.stopPropagation()))(context.time.display(c.createdAt))),
+        sibling.map(_ => div(className := "padding-bottom")(
+          Option.when(repo.itos.anyFrom(c.id))(div(className := "has-outgoing-itos")(
+            DetailTool("arrow_downward", "move-down", action = () => dispatch(navigate(c))).view))))
+      )
+    }
+
+    section(className := "coto-details fill")(group(Some(coto.id.uuid))(
+      marubinotto.components.ScrollArea.view(group()(
+        entry(coto, None),
+        repo.childrenOf(coto.id).map { siblings =>
+          siblingView(siblings, "sub-cotos") { (edge, child, order) =>
+            val target = if (edge.nodeId != siblings.parent.nodeId) child.postedInId else None
+            def insert(at: Option[Int]) = div(className := "insert-sub-coto")(
+              DetailTool("add_circle", "insert-sub-coto", Some(context.i18n.text.Insert),
+                disabled = context.modeless.isOpen(ModelessSubcoto.DialogId),
+                action = () => dispatch(ModelessSubcoto.Msg.Open(edge.sourceCotoId, at, target))).view)
+            div(key := edge.id.uuid, attr("data-flip-id") := edge.id.uuid, className := "sub")(
+              insert(Some(edge.order)), div(className := "sub-coto")(entry(child, Some(edge -> order))),
+              Option.when(order.isLast)(insert(None)))
+          }
+        }
+      ))
+    ))
+  }
+
+  private def siblingView(siblings: Siblings, css: String)(
+      render: (Ito, Coto, OrderContext) => VNode
+  ): VNode = section(className := s"siblings $css")(
+    siblings.groupsInOrder.map { siblingsGroup =>
+      val items = siblingsGroup.eachWithOrderContext.toVector
+      section(key := siblingsGroup.nodeId.uuid,
+        className := (if (siblingsGroup.isMain) "sibling-group" else "sibling-group in-other-nodes"))(
+        repo.nodes.get(siblingsGroup.nodeId).filter(_ => !siblingsGroup.isMain).map(n =>
+          div(className := "ito-node")(PanelNodes.profile(n))),
+        MotionList.section("siblings-in-group", group()(items.map(render.tupled)), items.map(_._1.id.uuid))
+      )
+    })
+
   private def siblingRows(siblings: Siblings, css: String)(
       render: (Ito, Coto, OrderContext) => VNode
   ): ReactNode = {
+    if (PanelBuild.dialogs) return VDomHost("siblings-host", siblingView(siblings, css)(render))
     import marubinotto.react.html as r
     r.section(r.className := s"siblings $css")(
       siblings.groupsInOrder.map { siblingsGroup =>
