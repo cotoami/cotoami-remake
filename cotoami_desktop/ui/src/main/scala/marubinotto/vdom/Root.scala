@@ -30,6 +30,7 @@ final class Root(private var host: dom.Element) {
   host.textContent = ""
   private var current = Vector.empty[Mounted]
 
+  private val readers = scala.collection.mutable.Set.empty[Controller.LayoutReader]
   private var liveCount = 0
   private var hasControllers = false
   // Only new occurrences can be missing from the published tree on failure.
@@ -42,6 +43,7 @@ final class Root(private var host: dom.Element) {
     require(failed.isEmpty, "Unmount failed tree before reuse")
     busy = true
     try {
+      readers.foreach(_.beforePatch())
       work
       acquired.clear()
     } catch {
@@ -150,6 +152,7 @@ final class Root(private var host: dom.Element) {
             m.live = Some(live)
             liveCount += 1
             live.mount(binding)
+            live.reader.foreach(readers.add)
         }
       }
       case _ => ()
@@ -159,6 +162,7 @@ final class Root(private var host: dom.Element) {
   private def release(m: Mounted): Unit = m.live.foreach { live =>
     m.live = None
     liveCount -= 1
+    live.reader.foreach(readers.remove)
     try live.dispose()
     finally {
       m.parts.foreach(_.clear())

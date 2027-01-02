@@ -6,6 +6,28 @@ import html.*
 import Controller.*
 
 class ControllerSpec extends AnyFunSuite {
+  test("layout readers see preceding siblings before patch and stop on disposal") {
+    Environment { (r, host) =>
+      var trace = Vector.empty[String]
+      val kind = Kind[Unit, Unit] { (_, _, _) =>
+        new Instance[Unit] with LayoutReader {
+          def mount(input: Unit): Unit = ()
+          def beforePatch(): Unit = trace :+= "before:" + host.textContent
+          def update(input: Unit): Unit = trace :+= "after:" + host.textContent
+          def dispose(): Unit = trace :+= "dispose"
+        }
+      }
+      def tree(label: String) = div()(span()(label), div(kind.bind(())(_ => ()))())
+      r.render(tree("old"))
+      r.render(tree("new"))
+      r.render(VNode.Empty)
+      r.render(tree("again"))
+      r.unmount()
+      r.render(VNode.Empty)
+      assert(trace == Vector("before:old", "after:new", "before:new", "dispose", "dispose"))
+    }
+  }
+
   test("terminal cleanup releases the host even when a controller throws") {
     Environment { (r, host) =>
       val error = new IllegalStateException("cleanup failed")

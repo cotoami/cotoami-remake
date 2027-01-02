@@ -4,6 +4,11 @@ import org.scalajs.dom
 
 /** Widget implementation API. A Kind is a stable identity, not a render-time value. */
 object Controller {
+  /** Read the previous layout before any sibling writes in a root commit. */
+  trait LayoutReader {
+    def beforePatch(): Unit
+  }
+
   trait Instance[I] {
     def mount(input: I): Unit
     def update(input: I): Unit
@@ -55,6 +60,10 @@ object Controller {
               receiver.close()
               throw error
           }
+        val reader = instance match {
+          case r: LayoutReader => Some(r)
+          case _ => None
+        }
         def mount(next: Binding[?,?]): Unit = instance.mount(checked(next).input)
         private def checked(next: Binding[?,?]): Binding[I,E] = {
           require(next.kind eq Kind.this)
@@ -80,6 +89,7 @@ object Controller {
   }
 
   private[vdom] trait Live {
+    def reader: Option[LayoutReader]
     def mount(next: Binding[?,?]): Unit
     def update(next: Binding[?,?]): Unit
     def dispose(): Unit
