@@ -3348,3 +3348,43 @@ fullLinkJS と Vite 成功。target/10f-{candidate,default}-vite の JS では
 posts motion-list は候補のみ。cotoamiMetrics、TimelineSlice、timelineReplay
 は双方なし。候補に COTOAMI_VDOM_PATH=0 を加えた9スイート33件、
 node --test src/test/js/*.test.js の23件も成功。生成設定は既定に復元。
+
+## 8 — 10G 依存監査と残りのダイアログの統合
+
+開始 0c2935f6。10F の両ルート切替・リリース検証は未完了。
+React の削除、切戻しの廃止、DSL-2 の一括変更は保留。
+
+- d587b2a1。EditIto、NewIto、Incorporate を Modal.topDialog に接続。
+  Dialog の本文は入力、検証、操作とプレビューを同じツリーで描画。
+  ArticleLists.current が取れる構成で使用する。入力とボタンを更新し、
+  接続方向、複数選択、送信中、ピンの切断確認、最新の通知先を確認。
+- ec2e15fa。Controller.LayoutReader は Root のコミット冒頭で計測し、
+  破棄時に登録を解除。ControllerSpec で先行兄弟の変更前後と破棄を検証。
+- 8d75efec。Selection を共通 shell に接続。MotionList.section は
+  同じスクロール領域に残る行を更新前の位置から動かす。NavigationChecks で
+  行の削除前後の計測、残る行の同一性、Selection → Confirm → Selection の
+  close ボタンとフォーカス、画面を離れた後の計測停止を jsdom で確認。
+  計測範囲は同じ Root 内。混在中の React 側の変更は範囲外。
+  並びが同じ場合も計測し、再生は順序が変わった時だけ。性能検討は移行後。
+
+6k 末尾のフラグに加えて実行時には Main.AppDispatch の TimelineView が必要。
+専用フラグを含む候補で topDialog は15種。利用できない場合は remaining に戻す。
+残る Promote は EditorCoto の入力、メディア URL 解放、分割とプレビュー、
+Repost は SelectCotonoma の検索、IME、メニュー位置・フォーカスを扱う。
+続いて Modeless、PaneFlow と PaneStock、BrowserShell と両ルートは7の順序を維持。
+タイムラインの pending 先頭行の扱いと辿りの MotionList は React 版に残る。
+
+10G の確認。package.json と yarn.lock に react と react-dom 19.3.1、
+react-dom から scheduler と peer の react。候補 fullLinkJS の cotoami.-Main$.js と
+cotoami.browser.-App$.js が共に参照する internal-*.js に react と react-dom/client
+への静的 import がある。Vite の index チャンクでも react.transitional.element を検出。
+両者は同じリンク結果を調べたもの。独立リンク、React 削除後のクリーンインストール、
+リリース比較、旧ビルドへの復帰は実施していない。実機 WebView の移動量と
+フォーカス、物理 J1–7、起動・終了とネイティブ子の解放も未確認。
+通常データ、既存下書き、Rust 許可リストには触れていない。次の隔離 ID は110756以降。
+
+6k 末尾の候補設定と既定で各340件、fullLinkJS と Vite 成功。
+候補に COTOAMI_VDOM_PATH=0 を加えた10スイート38件、JS 23件も成功。
+target/10g-{final,default}-vite では posts motion-list は候補のみ、
+react.transitional.element は両方、cotoamiMetrics、TimelineSlice、timelineReplay
+は双方なし。生成された FooterBuild.scala は既定に復元済み。
