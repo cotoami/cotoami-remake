@@ -60,6 +60,8 @@ object Main {
       val currentUrl = new URL(dom.window.location.href)
       if (BrowserApp.isCurrentWindow(currentUrl)) {
         BrowserApp.run(container)
+      } else if (PanelBuild.desktopRoot) {
+        runCandidate(container)
       } else {
         def create(timeline: Option[TimelineView]) = {
           val program = Program[Model, Msg](
