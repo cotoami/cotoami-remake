@@ -66,7 +66,55 @@ object Masonry {
   private val EmptyLayout =
     LayoutState(1, 0, 0, Vector.empty, ready = false)
 
-  val component = FunctionalComponent[Props] { props =>
+  private val measure = new marubinotto.vdom.Controller.Kind[Int, Unit]((root, _, _) =>
+    new marubinotto.vdom.Controller.Instance[Int] {
+      private var width = 0
+      private var items = Vector.empty[dom.HTMLElement]
+      private var disposed = false
+      private val observer = new dom.ResizeObserver((_, _) => layout())
+      private def layout(): Unit = if (!disposed && root.clientWidth > 0) {
+        val available = root.clientWidth.toDouble
+        val itemWidth = calculateLayout(available, width, 16, 20, Vector.empty).itemWidth
+        items.foreach(_.style.width = s"${itemWidth}px")
+        val result = calculateLayout(available, width, 16, 20, items.map(_.offsetHeight.toDouble))
+        root.style.height = s"${result.height}px"
+        items.zip(result.items).foreach { (el, position) =>
+          el.style.left = s"${position.left}px"
+          el.style.top = s"${position.top}px"
+          el.style.opacity = "1"
+        }
+      }
+      def mount(input: Int): Unit = {
+        observer.observe(root)
+        update(input)
+      }
+      def update(input: Int): Unit = {
+        width = input
+        val children = root.querySelectorAll(":scope > .masonry-item")
+        val next = Vector.tabulate(children.length)(i => children(i).asInstanceOf[dom.HTMLElement])
+        items.diff(next).foreach(observer.unobserve)
+        next.diff(items).foreach(observer.observe)
+        items = next
+        layout()
+      }
+      def dispose(): Unit = {
+        disposed = true
+        observer.disconnect()
+        items = Vector.empty
+      }
+    })
+
+  def view(width: Int, items: Seq[(String, marubinotto.vdom.VNode)]): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    v.div(v.className := "masonry", v.style("position") := "relative", v.style("width") := "100%",
+      measure.bind(width)(_ => ()))(
+      items.zipWithIndex.map { case ((key, child), index) =>
+        v.div(v.key := key, v.className := "masonry-item", v.attr("data-index") := index.toString,
+          v.style("position") := "absolute")(child)
+      })
+  }
+
+  lazy val component = FunctionalComponent[Props] { props =>
     val rootRef = useDomRef[html.Div]()
     val (containerWidth, setContainerWidth) = useState(0.0)
     val (measurementVersion, setMeasurementVersion) = useState(0)

@@ -113,6 +113,61 @@ object SectionPins {
 
   final val PinsBodyId = "pins-body"
 
+  private[subparts] def view(ui: UiState, lists: ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Option[marubinotto.vdom.VNode] = for {
+    items <- context.repo.pins
+    (room, coto) <- context.repo.currentCotonomaPair
+  } yield {
+    val layout = ui.pinsLayout(room.id).getOrElse(Layout.Document)
+    val (focused, pinned) = context.repo.superCotonomasOfStock
+    def parents(css: String, rooms: Seq[Cotonoma]) = v.ul(v.className := css)(
+      rooms.map(r => v.li(v.key := r.id.uuid)(PanelNodes.link(r))))
+    val text = context.i18n.text
+    val choices = Seq(
+      (Layout.Document, "view_agenda", text.SectionPins_layout_document),
+      (Layout.Columns, "view_column", text.SectionPins_layout_columns),
+      (Layout.Masonry(), "browse", text.SectionPins_layout_masonry))
+    v.section(v.className := ("pins header-and-body fill" +
+      (if (context.repo.cotos.isSelecting(coto.id)) " selected" else "")))(
+      v.header()(lists.toolbar(coto), v.section(v.className := "title")(
+        v.span(v.className := "current-cotonoma-name",
+          v.onDoubleClick := (_ => dispatch(ModelessCoto.Msg.Open(coto))))(
+          context.repo.nodes.get(room.nodeId).map(PanelNodes.image(_)), room.name)),
+        v.section(v.className := "layout-switch")(choices.map { (choice, icon, tip) =>
+          val selected = choice.name == layout.name
+          PanelNodes.tool(layoutClasses(choice, selected), icon, tip, selected)(
+            dispatch(Msg.SwitchLayout(room.id, choice)))
+        })),
+      v.div(v.id := PinsBodyId, v.className := s"body ${layout.name.toLowerCase()}-layout")(
+        ScrollArea.view(v.group()(
+          Option.when(layout.displaysCotonomaContent)(v.group()(
+            Option.when(focused.nonEmpty || pinned.nonEmpty)(
+              v.section(v.className := "super-cotonomas")(parents("of-focused", focused), parents("of-pinned", pinned))),
+            lists.roomDescription(coto).map(body => v.div(v.className := "cotonoma-content",
+              v.onDoubleClick := (_ => dispatch(ModelessCoto.Msg.Open(coto))))(body)))),
+          layout match {
+            case Layout.Document => DocumentLayout.view(items, lists)
+            case Layout.Columns => lists.pinsView(items, true)
+            case Layout.Masonry(width) =>
+              v.section(v.className := "pinned-cotos siblings masonry-layout")(
+                v.div(v.className := "column-width-slider")(
+                  v.input(v.`type` := "range", v.min := MasonryLayout.MinColumnWidth.toString,
+                    v.max := MasonryLayout.MaxColumnWidth.toString, v.value := width.toString,
+                    v.onInput := (e => e.currentTarget.asInstanceOf[dom.html.Input].value.toIntOption.foreach(
+                      n => dispatch(Msg.SetMasonryColumnWidth(room.id, n)))))),
+                v.div(v.className := "pinned-sibling-groups")(items.groupsInOrder.map { group =>
+                  v.section(v.key := group.nodeId.uuid,
+                    v.className := (if (group.isMain) "sibling-group" else "sibling-group in-other-nodes"))(
+                    context.repo.nodes.get(group.nodeId).filter(_ => !group.isMain).map(node =>
+                      v.div(v.className := "ito-node")(PanelNodes.profile(node))),
+                    marubinotto.components.Masonry.view(width, group.eachWithOrderContext.map {
+                      (edge, child, order) => edge.id.uuid -> lists.pinned(edge, child, order, false)
+                    }.toVector))
+                }))
+          }), viewportClass = "scrollable-pins")))
+  }
+
   def apply(
       uiState: UiState
   )(using

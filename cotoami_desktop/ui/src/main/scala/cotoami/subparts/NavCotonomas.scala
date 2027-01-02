@@ -134,6 +134,14 @@ object NavCotonomas {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[subparts] def view(model: Model, nodeTools: SectionNodeTools.Model, current: Node)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): VNode =
+    v.nav(v.className := "cotonomas header-and-body fill")(
+      v.header()(heading(current, nodeTools)),
+      v.section(v.className := "cotonomas body")(
+        ScrollArea.view(lists(model, context.repo.recentCotonomas), Some(() => dispatch(Msg.FetchMoreRecent)))))
+
   def apply(model: Model, nodeTools: SectionNodeTools.Model)(
       currentNode: Node
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {

@@ -309,6 +309,29 @@ object PaneStock {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[cotoami] def view(model: Model, ui: UiState, lists: ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.components.SplitView
+    import marubinotto.vdom.html as v
+    val main = if (model.stockBrowser.opened) browserView(model, ui) else {
+      val traversals = SectionTraversals.view(model.traversals, lists)
+      val content = v.group()(SectionPins.view(ui, lists), traversals)
+      v.section(v.className := ("coto-graph fill" + (if (traversals.isDefined) " with-traversals-opened" else "")))(
+        if (traversals.isEmpty) content
+        else ScrollArea.view(content, viewportClass = "scrollable-coto-graph",
+          viewportId = Some(CotoGraphScrollableElementId),
+          right = Some(model.traversals.traversals.map(_.id).mkString(","))))
+    }
+    v.section(v.id := PaneId, v.className := "stock fill")(
+      if (!ui.mapOpened) main
+      else v.group(Some(ui.mapVertical.toString))(SplitView(
+        SplitView.Layout(ui.mapVertical, ui.paneSizes.getOrElse(PaneMapName, PaneMapDefaultSize),
+          onPrimarySizeChanged = size => dispatch(AppMsg.ResizePane(PaneMapName, size))),
+        SplitView.Pane(v.div(v.className := "map fill")(mapContent(model, ui))),
+        SplitView.Pane(main))))
+  }
+
   def apply(
       model: Model,
       uiState: UiState
@@ -349,18 +372,7 @@ object PaneStock {
       model: Model,
       uiState: UiState
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    BrowserShell.component(
-      BrowserShell.Props(
-        contentLabel = BrowserContentLabel,
-        initialUrl = Option(model.stockBrowser.url).filter(_.nonEmpty),
-        app = model,
-        title = model.stockBrowser.title,
-        mode = BrowserShell.Mode.Embedded,
-        layoutKey =
-          if (uiState.reverseMainPanes) "main-reversed" else "main-normal",
-        text = context.i18n.text,
-        timeline = None,
-        cotonomaSelect = None,
+    BrowserShell.component(browserInputs[ReactNode](model, uiState,
         trail = (currentUrl, onClose, onNavigate) =>
           BrowserTrail.view(
             model = model.stockBrowser.trail,
@@ -379,7 +391,38 @@ object PaneStock {
             deleteTitle = context.i18n.text.Delete,
             onClose = onClose,
             dispatch = msg => dispatch(Msg.BrowserDownloadsMsg(msg))
-          ),
+          )))
+
+  private def browserView(model: Model, ui: UiState)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.{VNode, html as v}
+    val text = context.i18n.text
+    BrowserShell.view(browserInputs[VNode](model, ui,
+      (url, close, navigate) => v.div(v.className := "browser-trail-pane")(
+        BrowserTrail.listView(model.stockBrowser.trail, url, text.BrowserShell_trail,
+          text.BrowserShell_trailEmpty, close, navigate, msg => dispatch(Msg.BrowserTrailMsg(msg)))),
+      close => v.div(v.className := "browser-trail-pane browser-downloads-pane")(
+        BrowserDownloads.listView(model.stockBrowser.downloads, text.BrowserShell_downloads,
+          text.BrowserShell_downloadsEmpty, text.Delete, close, msg => dispatch(Msg.BrowserDownloadsMsg(msg))))))
+  }
+
+  private def browserInputs[A](model: Model, uiState: UiState,
+      trail: (String, () => Unit, BrowserTrail.NavigationRequest => Unit) => A,
+      downloads: (() => Unit) => A)(using context: Context, dispatch: Into[AppMsg] => Unit
+  ): BrowserShell.Inputs[A] =
+    BrowserShell.Inputs(
+        contentLabel = BrowserContentLabel,
+        initialUrl = Option(model.stockBrowser.url).filter(_.nonEmpty),
+        app = model,
+        title = model.stockBrowser.title,
+        mode = BrowserShell.Mode.Embedded,
+        layoutKey =
+          if (uiState.reverseMainPanes) "main-reversed" else "main-normal",
+        text = context.i18n.text,
+        timeline = None,
+        cotonomaSelect = None,
+        trail = trail, downloads = downloads,
         downloadsVisible = model.stockBrowser.downloads.nonEmpty,
         downloadsBusy = model.stockBrowser.downloads.downloading,
         downloadsOpenRequest = model.stockBrowser.downloadsOpenRequest,
@@ -408,7 +451,6 @@ object PaneStock {
           capture => dispatch(Msg.BrowserSelectionPosted(capture)),
         onOpenAsWindow = Some(() => dispatch(Msg.OpenBrowserAsWindow)),
         onClose = Some(() => dispatch(Msg.CloseBrowser))
-      )
     )
 
   private def divMap(model: Model, uiState: UiState)(using

@@ -194,6 +194,41 @@ object SectionTraversals {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[subparts] def view(model: Model, lists: ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Option[marubinotto.vdom.VNode] = {
+    import marubinotto.vdom.html as v
+    Option.when(model.traversals.nonEmpty)(v.section(v.className := "traversals")(
+      model.traversals.zipWithIndex.map { (traversal, index) =>
+        def arrow = v.div(v.className := "arrow")(PanelNodes.icon("arrow_downward"))
+        def step(coto: Coto, at: Option[Int]) = {
+          val children = context.repo.childrenOf(coto.id)
+          val count = children.fold(0)(_.count)
+          val visible = count > 1 || (count == 1 && !traversal.hasNextStep(at))
+          v.div(v.key := s"$at-${coto.id.uuid}", v.id := stepElementId(index, at),
+            v.className := (if (at.isEmpty) "traversal-start" else "traversal-step"))(
+            Option.when(at.isDefined)(arrow),
+            lists.graphView(coto, if (visible) "step-coto has-children" else "step-coto", None),
+            children.map(lists.childView(_, Some((traversal, index, at)))))
+        }
+        v.section(v.key := traversal.id, v.className := "traversal header-and-body")(
+          v.header(v.className := "tools")(v.button(v.className := "close-traversal default",
+            v.onClick := (_ => dispatch(Msg.CloseTraversal(index))))(PanelNodes.icon("close"))),
+          v.div(v.className := "body")(context.repo.cotos.get(traversal.start).map { start =>
+            val parents = context.repo.parentsOf(traversal.start)
+            val steps = traversal.steps.iterator.map(context.repo.cotos.get).takeWhile(_.isDefined).flatten
+            ScrollArea.view(v.group()(
+              Option.when(parents.nonEmpty)(v.div(v.className := "parents")(
+                v.ul(v.className := "traverse-to-parents")(parents.map { (parent, edge) =>
+                  v.li(v.key := edge.id.uuid)(v.button(v.className := "parent default",
+                    v.onClick := (_ => dispatch(Msg.StepToParent(index, parent.id))))(parent.abbreviate.getOrElse("")))
+                }), arrow)),
+              step(start, None), steps.zipWithIndex.map((c, i) => step(c, Some(i))).toVector
+            ), className = "traversal-steps", viewportClass = "scrollable-traversal")
+          }))
+      }))
+  }
+
   def apply(
       model: Model
   )(using

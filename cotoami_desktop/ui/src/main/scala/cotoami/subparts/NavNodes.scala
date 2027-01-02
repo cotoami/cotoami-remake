@@ -15,6 +15,15 @@ import cotoami.repository.Nodes
 object NavNodes {
   final val PaneName = "nav-nodes"
 
+  private[subparts] def view(model: Model, ui: UiState)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): VNode = {
+    val folded = !ui.paneOpened(PaneName)
+    v.nav(v.className := (if (folded) "nodes pane folded" else "nodes pane"),
+      v.ariaLabel := "Nodes",
+      v.onClick := (_ => if (folded) dispatch(AppMsg.SetPaneOpen(PaneName, true))))(contents(model.repo.nodes))
+  }
+
   def apply(
       model: Model,
       uiState: UiState

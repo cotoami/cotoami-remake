@@ -84,7 +84,7 @@ object MapLibre {
     )
   }
 
-  val component = FunctionalComponent[Props] { props =>
+  lazy val component = FunctionalComponent[Props] { props =>
     val host = useDomRef[dom.HTMLElement]()
     val session = useRef(Option.empty[Session])
     useLayoutEffect(() => {

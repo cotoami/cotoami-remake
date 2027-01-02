@@ -65,7 +65,7 @@ object ScrollArea {
   val DefaultBottomThreshold = 1
   val DefaultScrollToRightMaxFrames = 30
 
-  val component = FunctionalComponent[Props] { props =>
+  lazy val component = FunctionalComponent[Props] { props =>
     val scrollableNodeRef = useDomRef[Div]()
     val bottomThreshold =
       props.bottomThreshold.getOrElse(DefaultBottomThreshold)
@@ -122,40 +122,8 @@ object ScrollArea {
     // scroll to right end after the content width has settled.
     useEffect(
       () => {
-        var frame = 0
-        props.scrollToRightWhen.foreach { _ =>
-          val scrollable = scrollableNodeRef.value.orNull
-          var frameCount = 0
-          var stableFrames = 0
-          var lastTarget = -1.0
-
-          def targetLeft: Double =
-            (scrollable.scrollWidth - scrollable.clientWidth).max(0).toDouble
-
-          def loop(): Unit =
-            frame = dom.window.requestAnimationFrame { _ =>
-              val nextTarget = targetLeft
-              val targetChanged = (nextTarget - lastTarget).abs > 1
-              if (targetChanged) {
-                stableFrames = 0
-                scrollable
-                  .asInstanceOf[js.Dynamic]
-                  .scrollTo(
-                    js.Dynamic.literal(left = nextTarget, behavior = "smooth")
-                  )
-              } else {
-                stableFrames = stableFrames + 1
-              }
-
-              lastTarget = nextTarget
-              frameCount = frameCount + 1
-              if (stableFrames < 2 && frameCount < DefaultScrollToRightMaxFrames)
-                loop()
-            }
-
-          loop()
-        }
-        () => dom.window.cancelAnimationFrame(frame)
+        props.scrollToRightWhen.fold[() => Unit](() => ())(_ =>
+          revealRight(scrollableNodeRef.value.orNull))
       },
       Seq(props.scrollToRightWhen.getOrElse(""))
     )
@@ -322,13 +290,49 @@ object ScrollArea {
   private val body = Controller.Part.div()
   private val yTrack = Controller.Part.div()
   private val xTrack = Controller.Part.div()
+  private def revealRight(scrollable: Div): () => Unit = {
+    var frame = 0
+    var frameCount = 0
+    var stableFrames = 0
+    var lastTarget = -1.0
+
+    def targetLeft: Double =
+      (scrollable.scrollWidth - scrollable.clientWidth).max(0).toDouble
+
+    def loop(): Unit =
+      frame = dom.window.requestAnimationFrame { _ =>
+        val nextTarget = targetLeft
+        val targetChanged = (nextTarget - lastTarget).abs > 1
+        if (targetChanged) {
+          stableFrames = 0
+          scrollable
+            .asInstanceOf[js.Dynamic]
+            .scrollTo(
+              js.Dynamic.literal(left = nextTarget, behavior = "smooth")
+            )
+        } else {
+          stableFrames = stableFrames + 1
+        }
+
+        lastTarget = nextTarget
+        frameCount = frameCount + 1
+        if (stableFrames < 2 && frameCount < DefaultScrollToRightMaxFrames)
+          loop()
+      }
+
+    loop()
+    () => dom.window.cancelAnimationFrame(frame)
+  }
+
   case class Position(saved: Option[Double], jump: Option[Int],
       changed: Double => Unit, leaving: Double => Unit)
 
-  private case class Settings(follow: Boolean, position: Option[Position])
+  private case class Settings(follow: Boolean, position: Option[Position], right: Option[String])
   private val behavior = new Controller.Kind[Settings, Unit]((host, parts, _) =>
     new Controller.Instance[Settings] {
       private var previous = Option.empty[Position]
+      private var right = Option.empty[String]
+      private var cancelReveal: () => Unit = () => ()
       private var drag = Option.empty[Drag]
       private var cleanup: () => Unit = () => ()
       private var listeners = List.empty[() => Unit]
@@ -387,34 +391,42 @@ object ScrollArea {
             position.changed(0)
           }
         }
+        if (right != settings.right) {
+          cancelReveal()
+          right = settings.right
+          cancelReveal = right.fold[() => Unit](() => ())(_ => revealRight(parts(port).get))
+        }
         previous = settings.position
         if (settings.follow) Option(parts(body).get.lastElementChild).foreach(_.scrollIntoView(false))
 
       }
 
       def dispose(): Unit = {
-        val offset = parts(port).get.scrollTop
+        cancelReveal()
+        val offset = parts(port).map(_.scrollTop)
         listeners.foreach(_())
         listeners = Nil
         try cleanup()
         finally {
           drag = None
-          previous.foreach(_.leaving(offset))
+          previous.foreach(p => offset.foreach(p.leaving))
           previous = None
         }
       }
     })
 
   def view(children: VNode, fetch: Option[() => Unit] = None, follow: Boolean = false,
-      className: String = "", position: Option[Position] = None): VNode = {
+      className: String = "", position: Option[Position] = None,
+      viewportClass: String = "", viewportId: Option[String] = None,
+      right: Option[String] = None): VNode = {
     def track(vertical: Boolean) = {
       val axis = if (vertical) "vertical" else "horizontal"
       v.div((if (vertical) yTrack else xTrack).bind,
         v.className := s"scroll-track $axis", v.attr("aria-hidden") := "true"
       )(v.div(v.className := "scroll-thumb")())
     }
-    v.div(v.className := s"scroll-area auto-hide $className".trim, behavior.bind(Settings(follow, position))(_ => ()))(
-      v.div(port.bind, v.className := "scroll-viewport", v.tabIndex := 0,
+    v.div(v.className := s"scroll-area auto-hide $className".trim, behavior.bind(Settings(follow, position, right))(_ => ()))(
+      v.div(port.bind, v.id.optional(viewportId), v.className := s"scroll-viewport $viewportClass".trim, v.tabIndex := 0,
         v.onScroll := (e => {
           val node = e.currentTarget.asInstanceOf[Div]
           position.foreach(_.changed(node.scrollTop.toFloat.round.toDouble))

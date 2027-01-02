@@ -33,7 +33,52 @@ object DocumentLayout {
 
   final val ActiveTocEntryClass = "active"
 
-  val component = FunctionalComponent[Props] { props =>
+  private val observe = new marubinotto.vdom.Controller.Kind[String, Unit]((host, _, _) =>
+    new marubinotto.vdom.Controller.Instance[String] {
+      private lazy val viewport = host.closest(".body").asInstanceOf[HTMLElement]
+      private lazy val toc = host.querySelector(".toc").asInstanceOf[HTMLElement]
+      private var pins = Vector.empty[dom.Element]
+      private var disposed = false
+      private val size = new dom.ResizeObserver((_, _) =>
+        if (!disposed) toc.style.height = tocHeight(viewport.offsetHeight))
+      private lazy val visible = new dom.IntersectionObserver((entries, _) =>
+        entries.foreach { entry =>
+          if (!disposed && pins.contains(entry.target)) {
+            val link = host.ownerDocument.getElementById(s"toc-${entry.target.id}")
+            if (link != null && toc.contains(link)) {
+              if (entry.intersectionRatio > 0) link.classList.add(ActiveTocEntryClass)
+              else link.classList.remove(ActiveTocEntryClass)
+            }
+          }
+        }, new dom.IntersectionObserverInit { root = viewport })
+      def mount(input: String): Unit = {
+        toc.style.height = tocHeight(viewport.offsetHeight)
+        size.observe(viewport)
+        update(input)
+      }
+      def update(input: String): Unit = {
+        val children = host.querySelectorAll("section.pin")
+        val next = Vector.tabulate(children.length)(i => children(i).asInstanceOf[dom.Element])
+        pins.diff(next).foreach(visible.unobserve)
+        next.diff(pins).foreach(visible.observe)
+        pins = next
+      }
+      def dispose(): Unit = {
+        disposed = true
+        size.disconnect()
+        if (pins.nonEmpty) visible.disconnect()
+        pins = Vector.empty
+      }
+    })
+
+  private[subparts] def view(items: Siblings, lists: cotoami.subparts.ArticleLists): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    v.section(v.className := "document-layout", observe.bind(items.fingerprint)(_ => ()))(
+      v.div(v.className := "pins-with-toc")(
+        lists.pinsView(items, false), v.div(v.className := "toc")(ScrollArea.view(lists.tocView(items)))))
+  }
+
+  lazy val component = FunctionalComponent[Props] { props =>
     given Context = props.context
     given (Into[AppMsg] => Unit) = props.dispatch
 

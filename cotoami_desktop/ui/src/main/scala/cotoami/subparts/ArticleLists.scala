@@ -18,7 +18,7 @@ private[subparts] object ArticleLists {
 
   // Keep the article itself as the direct child of each FLIP target.
   case class Article(css: String, open: () => Unit, children: VNode)
-  val host = FunctionalComponent[Article] { props =>
+  lazy val host = FunctionalComponent[Article] { props =>
     import marubinotto.react.html.*
     article(className := props.css, onDoubleClick := (_ => props.open()),
       ref := VDomHost.useHost[dom.HTMLElement](props.children))()
@@ -39,7 +39,7 @@ private[cotoami] final class ArticleLists(view: TimelineView)(
     marubinotto.optionalClasses(Seq("coto selectable" -> true,
       "selected" -> row.selected, "being-deleted" -> row.deleting, extra -> extra.nonEmpty))
 
-  private def toolbar(c: Coto) = {
+  private[subparts] def toolbar(c: Coto) = {
     val controls = ToolbarCoto.controls(c)
     Option.when(controls.nonEmpty)(section(className := "coto-toolbar")(controls.map(_.view)))
   }
@@ -137,18 +137,51 @@ private[cotoami] final class ArticleLists(view: TimelineView)(
         Option.when(busy)(span(className := "reordering", ariaBusy := "true")()))
     }
 
-  def graph(c: Coto, extra: String, pin: Option[(Ito, OrderContext)]): ReactNode = {
+  private def graphArticle(c: Coto, extra: String, pin: Option[(Ito, OrderContext)]): ArticleLists.Article = {
     val row = resolve(c, c)
-    ArticleLists.host(ArticleLists.Article(css(row, extra), () => dispatch(ModelessCoto.Msg.Open(c)),
+    ArticleLists.Article(css(row, extra), () => dispatch(ModelessCoto.Msg.Open(c)),
       group()(pin.map(pair => edgeButton(pair._1, true)), toolbar(c),
         pin.map((edge, order) => group()(reorder(edge, order), parents(row, false, Some(edge)))),
         Option.when(pin.isEmpty)(header()(author(row))),
-        div(className := "body")(view.content(row.body)), footer()(view.attributes(row)))))
+        div(className := "body")(view.content(row.body)), footer()(view.attributes(row))))
   }
 
-  def children(siblings: Siblings,
-      traversal: Option[(SectionTraversals.Traversal, Int, Option[Int])]): ReactNode = {
-    siblingRows(siblings, "sub-cotos") { (edge, c, order) =>
+  def graph(c: Coto, extra: String, pin: Option[(Ito, OrderContext)]): ReactNode =
+    ArticleLists.host(graphArticle(c, extra, pin))
+
+  def graphView(c: Coto, extra: String, pin: Option[(Ito, OrderContext)]): VNode = {
+    val item = graphArticle(c, extra, pin)
+    article(className := item.css, onDoubleClick := (_ => item.open()))(item.children)
+  }
+
+  def pinned(edge: Ito, c: Coto, order: OrderContext, columns: Boolean): VNode = {
+    section(key := edge.id.uuid, attr("data-flip-id") := edge.id.uuid,
+      className := (if (edge.description.isDefined) "pin with-description" else "pin"),
+      id := pins.elementIdOfPin(edge))(
+      graphView(c, if (repo.itos.anyFrom(c.id)) "pinned-coto has-children" else "pinned-coto",
+        Some(edge -> order)),
+      if (c.isCotonoma && !repo.alreadyLoadedGraphFrom(c.id))
+        Some(div(className := "itos-not-yet-loaded")(
+          if (repo.graphLoading.contains(c.id)) div(className := "loading", ariaBusy := "true")()
+          else DetailTool("more_horiz", "fetch-itos", action = () =>
+            dispatch(cotoami.repository.Root.Msg.FetchGraphFromCoto(c.id))).view))
+      else repo.childrenOf(c.id).map { siblings =>
+        val children = childView(siblings, None)
+        if (columns) marubinotto.components.ScrollArea.view(children, className = "scrollable-sub-cotos")
+        else children
+      })
+  }
+
+  def pinsView(items: Siblings, columns: Boolean): VNode =
+    siblingView(items, "pinned-cotos")((edge, c, order) => pinned(edge, c, order, columns))
+
+  def childView(siblings: Siblings,
+      traversal: Option[(SectionTraversals.Traversal, Int, Option[Int])]): VNode =
+    siblingView(siblings, "sub-cotos")(childRows(traversal))
+
+  private def childRows(
+      traversal: Option[(SectionTraversals.Traversal, Int, Option[Int])]): (Ito, Coto, OrderContext) => VNode =
+    { (edge, c, order) =>
       val traversed = traversal.exists((t, _, step) => t.traversed(step, c.id))
       div(key := edge.id.uuid, attr("data-flip-id") := edge.id.uuid,
         className := (if (traversed) "sub-coto traversed" else "sub-coto"))(
@@ -169,10 +202,12 @@ private[cotoami] final class ArticleLists(view: TimelineView)(
             footer()(view.attributes(row)))
         })
     }
-  }
 
-  def toc(siblings: Siblings): ReactNode =
-    siblingRows(siblings, "") { (edge, c, _) =>
+  def tocView(siblings: Siblings): VNode =
+    siblingView(siblings, "")(tocRows)
+
+  private def tocRows: (Ito, Coto, OrderContext) => VNode =
+    { (edge, c, _) =>
       div(key := edge.id.uuid, attr("data-flip-id") := edge.id.uuid,
         id := s"toc-${pins.elementIdOfPin(edge)}", className := "toc-entry")(
         button(className := "default", onClick := (_ => dispatch(SectionPins.Msg.ScrollToPin(edge))))(
@@ -180,6 +215,13 @@ private[cotoami] final class ArticleLists(view: TimelineView)(
             repo.nodes.get(c.nodeId).map(PanelNodes.image(_)), c.nameAsCotonoma.getOrElse(""))
           else c.abbreviate.getOrElse("")))
     }
+
+  def children(siblings: Siblings,
+      traversal: Option[(SectionTraversals.Traversal, Int, Option[Int])]): ReactNode =
+    siblingRows(siblings, "sub-cotos")(childRows(traversal))
+
+  def toc(siblings: Siblings): ReactNode =
+    siblingRows(siblings, "")(tocRows)
 
   def details(coto: Coto, navigate: Coto => Into[Msg]): VNode = {
     def entry(c: Coto, sibling: Option[(Ito, OrderContext)]): VNode = {

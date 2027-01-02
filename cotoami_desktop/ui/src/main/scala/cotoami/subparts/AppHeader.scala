@@ -15,6 +15,88 @@ import cotoami.subparts.modeless.ModelessNodeProfile
 
 object AppHeader {
 
+  private val mapTip = new marubinotto.vdom.Controller.Kind[(String, Option[String]), Unit]((button, _, _) =>
+    new marubinotto.vdom.Controller.Instance[(String, Option[String])] {
+      import org.scalajs.dom
+      import scala.scalajs.js
+      private var hovered = false
+      private var shift = false
+      private var tips = ("", Option.empty[String])
+      private def paint(): Unit =
+        button.setAttribute("data-tooltip", tips._2.filter(_ => hovered && shift).getOrElse(tips._1))
+      private val key: js.Function1[dom.KeyboardEvent, Unit] = e => {
+        shift = e.shiftKey
+        paint()
+      }
+      private val mouse: js.Function1[dom.MouseEvent, Unit] = e => {
+        hovered = e.`type` != "mouseleave"
+        shift = e.shiftKey
+        if (hovered) {
+          dom.window.addEventListener("keydown", key)
+          dom.window.addEventListener("keyup", key)
+        } else stop()
+        paint()
+      }
+      private val events = Seq("mouseenter", "mousemove", "mouseleave")
+      private def stop(): Unit = {
+        dom.window.removeEventListener("keydown", key)
+        dom.window.removeEventListener("keyup", key)
+      }
+      def mount(input: (String, Option[String])): Unit = {
+        events.foreach(button.addEventListener(_, mouse))
+        update(input)
+      }
+      def update(input: (String, Option[String])): Unit = {
+        tips = input
+        paint()
+      }
+      def dispose(): Unit = {
+        stop()
+        events.foreach(button.removeEventListener(_, mouse))
+      }
+    })
+
+  private[cotoami] def view(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit) = {
+    val text = context.i18n.text
+    def tools(ui: UiState) = {
+      val browser = context.stockBrowser.opened
+      val window = !ui.geomapOpened && context.modeless.geomap.isEmpty
+      val tips = (if (ui.geomapOpened) text.CloseMap else text.OpenMap,
+        Option.when(window)(s"${text.OpenMap} (${text.Window})"))
+      v.div(v.className := "tool-buttons")(
+        Option.when(context.repo.cotos.selectedIds.nonEmpty)(
+          v.button(v.className := "selected-cotos default tool", v.dataTooltip := text.ModalSelection_title,
+            v.dataPlacement := "bottom", v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.Selection()))))(
+            PanelNodes.icon("check_box"), v.span(v.className := "count")(context.repo.cotos.selectedIds.size))),
+        PanelNodes.tool("open-browser toggle-browser" + (if (browser) " opened" else ""), "language",
+          if (browser) text.CloseBrowser else text.OpenBrowser)(
+          if (browser) dispatch(PaneStock.Msg.CloseBrowser) else dispatch(PaneStock.Msg.OpenBrowser(""))),
+        v.button(v.className := ("default tool toggle-geomap" + (if (ui.geomapOpened) " opened" else "")),
+          mapTip.bind(tips)(_ => ()), v.dataPlacement := "bottom", v.onMouseOver := (_.stopPropagation()),
+          v.onClick := (e => {
+            if (ui.geomapOpened) dispatch(PaneStock.Msg.CloseMap)
+            else if (window && e.shiftKey) dispatch(ModelessGeomap.Msg.Open)
+            else dispatch(PaneStock.Msg.OpenGeomap)
+          }))(PanelNodes.icon("public")),
+        PanelNodes.tool("swap-pane", "swap_horiz", text.SwapPane)(dispatch(AppMsg.SwapPane)),
+        PanelNodes.tool("toggle-dark-mode", if (ui.isDarkMode) "light_mode" else "dark_mode",
+          if (ui.isDarkMode) text.LightMode else text.DarkMode)(
+          dispatch(AppMsg.SetTheme(if (ui.isDarkMode) UiState.LightMode else UiState.DarkMode))))
+    }
+    v.header(v.attr("data-tauri-drag-region") := "deep",
+      v.attr("data-os") := model.systemInfo.map(_.os).getOrElse(""))(
+      v.div(v.className := "header-content")(
+        model.repo.currentFocus.map { focus =>
+          val (css, body) = focusView(focus)
+          v.section(v.className := css)(body)
+        },
+        v.section(v.className := "tools")(model.uiState.map(tools),
+          v.div(v.className := "search")(searchView(model.search)),
+          model.repo.nodes.self.map(node => v.button(v.className := "node-profile default",
+            v.title := text.ModelessNodeProfile_title,
+            v.onClick := (_ => dispatch(ModelessNodeProfile.Msg.Open(node.id))))(PanelNodes.image(node))))))
+  }
+
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
@@ -34,16 +116,15 @@ object AppHeader {
       )
     )
 
-  private def sectionCurrentFocus(
+  private def focusView(
       focus: (Node, Option[Cotonoma])
-  )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+  )(using context: Context, dispatch: Into[AppMsg] => Unit): (String, marubinotto.vdom.VNode) = {
     val (node, cotonoma) = focus
     val css = optionalClasses(Seq(
       "current-focus" -> true,
       "cotonoma-focused" -> cotonoma.isDefined
     ))
-    if (PanelBuild.dialogs)
-      PanelNodes.sectionHost((css, v.group()(
+    (css, v.group()(
         v.a(
           v.className := "node-home",
           v.title := node.name,
@@ -69,7 +150,18 @@ object AppHeader {
             v.onClick := (_ => dispatch(PaneStock.Msg.DisplayGeolocationInFocus))
           )(PanelNodes.icon("location_on"))
         )
-      )))
+      ))
+  }
+
+  private def sectionCurrentFocus(
+      focus: (Node, Option[Cotonoma])
+  )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
+    val (node, cotonoma) = focus
+    val css = optionalClasses(Seq(
+      "current-focus" -> true,
+      "cotonoma-focused" -> cotonoma.isDefined
+    ))
+    if (PanelBuild.dialogs) PanelNodes.sectionHost(focusView(focus))
     else section(className := css)(
       a(
         className := "node-home",
@@ -130,14 +222,13 @@ object AppHeader {
       Root.Msg.DeleteCotonoma(cotonoma)
     )))
 
-  private def divSearch(
+  private def searchView(
       search: PaneSearch.Model
-  )(using dispatch: Into[AppMsg] => Unit): ReactNode = {
+  )(using dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode = {
     import PaneSearch.Msg._
-    if (PanelBuild.dialogs) {
       def query(e: org.scalajs.dom.Event) =
         e.target.asInstanceOf[org.scalajs.dom.html.Input].value
-      marubinotto.react.VDomHost("search", v.group()(
+      v.group()(
         v.input(
           v.`type` := "search",
           v.name := "query",
@@ -152,8 +243,15 @@ object AppHeader {
             PanelNodes.icon("close")
           )
         )
-      ))
-    } else div(className := "search")(
+      )
+  }
+
+  private def divSearch(
+      search: PaneSearch.Model
+  )(using dispatch: Into[AppMsg] => Unit): ReactNode = {
+    import PaneSearch.Msg._
+    if (PanelBuild.dialogs) marubinotto.react.VDomHost("search", searchView(search))
+    else div(className := "search")(
       input(
         `type` := "search",
         name := "query",

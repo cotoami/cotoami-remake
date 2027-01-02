@@ -12,6 +12,21 @@ import cotoami.models.UiState
 
 object AppBody {
 
+  private[cotoami] def view(model: Model, timeline: TimelineView)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): VNode = {
+    lazy val ui = model.uiState.get
+    lazy val lists = new ArticleLists(timeline)
+    def send(msg: AppMsg): Unit = dispatch(msg)
+    frame(model)(
+      NavNodes.view(model, ui),
+      NavCotonomas.view(model.navCotonomas, model.nodeTools, model.repo.nodes.current.get),
+      AppMain.frame(ui, model.stockBrowser.opened, PaneFlow.view(model, ui, timeline),
+        PaneStock.view(model, ui, lists))(using send),
+      v.section(v.className := "search header-and-body fill")(PaneSearch.content(model.search, lists))
+    )(using send)
+  }
+
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
