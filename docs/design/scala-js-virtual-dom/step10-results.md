@@ -3068,3 +3068,43 @@ OwnerPasswordSpec / PaneHeaderSpec 22件、JS 23件成功。Desktop 実保存・
 44ebb597 で EDITOR=1 と DIALOGS=1 併用、既定復元の sbt test 各324件成功。
 同フラグ＋PATH=0 の Editor*Spec / SectionFlowInputSpec / PaneHeaderSpec 15件、
 JS 23件、style.scss の Sass コンパイル成功。次は6g全体。隔離識別子110751から。
+
+### 6g — ペイン、BrowserShell と地図の寿命
+
+74a9d094 から開始。f9ce4b66 で SplitPane の Context と子のサイズ用 effect を
+外し、親が向き・寸法を直接渡す。連続 mousemove のたびに保持値を更新し、
+mouseup の確定値が最後の React commit に依存しないようにした。
+document の購読は layout cleanup で解除。ScrollArea はトラックが接続されている
+間に捕捉中のポインターを解放。jsdom で 100→120→150 の同一バッチ、次の
+ドラッグ中の破棄と後続通知なし、スクロールバーの捕捉解除1回を確認。
+
+BrowserSession は履歴復元の2フレームを次の移動・detach で取り消し、
+resize 補正タイマーも detach 時に解除。両描画経路共通。ShellProbe を
+COTOAMI_VDOM_BROWSER=1、PATH=0 と 1 で再リンク。WebKit の各10組の bounds
+が一致。listen / attach / resize 待ちの終了で close 回数は各 0 / 1 / 1、
+破棄後通知・残存購読は全て0。遅延と再試行は模擬 Tauri。
+Desktop は検証用ラベル末尾110751（React）、110752（候補）で Vite と
+Tauri を再ビルド。ループバック2ページ、各10組の bounds 一致、フォーカス、
+スクロール、clip / post の親通知、再表示、終了を確認。Rust 許可リスト復元済み。
+
+ae17c316 で ModelessGeomap 内の SectionGeomap は DIALOGS=1 で地図と
+位置指定投稿ボタンを同じ仮想 DOM で描画。両版とも地図の section を直接渡し、
+Session が生成待ちの最新入力、ズームクラス、カメラ、マーカーと通知を管理。
+ホストの交換と終了時に初期化予約、リスナー、ポップアップ予約・表示、
+マーカー、Map を解放。PATH=0 は React のホストに戻る。jsdom で生成前の
+交換、最新 style、終了を検査。UI で `sh src/test/js/map-host.sh` を実行。
+WebKit 21624.5.1.11.3、ローカルの空スタイルで実 MapLibre を両経路各2回生成、
+計4回 remove、クリック4件、ポップアップ2件。終了直前の hover と古い要素の
+操作で追加表示・通知なし。実タイル、通信失敗、投稿保存、物理操作は未確認。
+
+SplitPane と ScrollArea の子、BrowserShell.surface の履歴・ダウンロード・
+タイムラインは ReactNode。10D(5) 保留中の一覧は広げず、外枠は維持。
+browser/App の既存 Sub は変更ログ・テーマ・ダウンロード。ネイティブ子の
+4購読とコマンドは埋め込みと別窓の BrowserSession に残し、親の Cmd/Sub への
+移管は両方の訪問開始・終了を扱う親統合時に再検討する。旧 Rust イベントの
+世代識別、実 close 失敗、倍率変更、実親 DB は引き続き未確認。
+ModelessGeomap のタイトルは PartsNode と ModelessDialogFrame に依存（6h / 6k）。
+
+DIALOGS=1 + BROWSER=1 と既定復元の sbt test 各328件、同フラグ + PATH=0 の
+PaneLifetimeSpec / ScrollRestoreSpec / BrowserShellSpec 計8件、JS 23件成功。
+既定 fullLinkJS 成功。次は6h全体。新規の隔離識別子は110753以降を使う。
