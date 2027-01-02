@@ -69,290 +69,178 @@ object MapLibre {
       updateMarker.parameter.flatMap(markerDefs.get)
   }
 
-  def apply(
-      id: String,
-      disableRotation: Boolean = true,
-      style: () => js.Object,
-      center: LngLat,
-      zoom: Double,
-      detectZoomClass: Option[Double => Option[String]] = None,
-      focusedLocation: Option[LngLat] = None,
-      markerDefs: TreeMap[String, MarkerDef] = TreeMap.empty,
-      focusedMarkerId: Option[String] = None,
-      bounds: Option[LngLatBounds] = None,
-      paddingToBounds: Double = 30,
-      createMap: Action[Unit] = Action.default,
-      applyCenterZoom: Action[Unit] = Action.default,
-      fitBounds: Action[Unit] = Action.default,
-      closePopups: Action[Unit] = Action.default,
-      refreshMarkers: Action[Unit] = Action.default,
-      updateMarker: Action[String] = Action.default,
-      onInit: Option[LngLatBounds => Unit] = None,
-      onClick: Option[MapMouseEvent => Unit] = None,
-      onZoomChanged: Option[Double => Unit] = None,
-      onCenterMoved: Option[LngLat => Unit] = None,
-      onBoundsChanged: Option[LngLatBounds => Unit] = None,
-      onMarkerClick: Option[String => Unit] = None,
-      onFocusedLocationClick: Option[() => Unit] = None
-  ) =
-    component(
-      Props(
-        id,
-        disableRotation,
-        style,
-        center,
-        zoom,
-        detectZoomClass,
-        focusedLocation,
-        markerDefs,
-        focusedMarkerId,
-        bounds,
-        paddingToBounds,
-        createMap,
-        applyCenterZoom,
-        fitBounds,
-        closePopups,
-        refreshMarkers,
-        updateMarker,
-        onInit,
-        onClick,
-        onZoomChanged,
-        onCenterMoved,
-        onBoundsChanged,
-        onMarkerClick,
-        onFocusedLocationClick
-      )
+  private val kind = marubinotto.vdom.Controller.Kind[Props, Unit] {
+    (host, _, _) => new Session(host)
+  }
+
+  def view(props: Props): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.{html => v}
+    v.div(v.className := "geomap-container")(
+      v.section(
+        v.id := props.id, v.className := "geomap",
+        v.key := s"${props.id}:${props.createMap.triggered}",
+        kind.bind(props)(_ => ())
+      )()
     )
+  }
 
   val component = FunctionalComponent[Props] { props =>
-    val (mapInitialized, setMapInitialized) = useState[Boolean](false)
-    val (zoomClass, setZoomClass) = useState[Option[String]](None)
-
-    val mapRef = useRef[Option[ExtendedMap]](None)
-
-    // To track the map state to detect change
-    val boundsRef = useRef[Option[LngLatBounds]](None)
-
-    // createMap
-    useEffect(
+    val host = useDomRef[dom.HTMLElement]()
+    val session = useRef(Option.empty[Session])
+    useLayoutEffect(() => {
+      val current = new Session(host.value.get)
+      session.current = Some(current)
+      current.mount(props)
       () => {
-        // Since initMap() will be called via js.timers.setTimeout(),
-        // cleanup() can be called before or during initMap().
-        // The effectCancelled flag allows us to detect this early cleanup(), and
-        // stop executing initMap() or re-cleanup() after initMap() has finished.
-        var effectCancelled = false
-
-        val cleanup = () => {
-          effectCancelled = true
-          mapRef.current.foreach(_.remove())
-          mapRef.current = None
-          setMapInitialized(false)
-        }
-
-        val onClick: js.Function1[MapMouseEvent, Unit] =
-          e => props.onClick.foreach(_(e))
-
-        val detectBoundsChange = (e: MapLibreEvent) => {
-          props.onBoundsChanged.foreach { onBoundsChanged =>
-            val bounds = e.target.getBounds()
-            if (Some(bounds).toString() != boundsRef.current.toString()) {
-              boundsRef.current = Some(bounds)
-              onBoundsChanged(bounds)
-            }
-          }
-        }
-        val onZoomend: js.Function1[MapLibreEvent, Unit] = e => {
-          props.onZoomChanged.foreach(_(e.target.getZoom()))
-          detectBoundsChange(e)
-        }
-        val onMoveend: js.Function1[MapLibreEvent, Unit] = e => {
-          props.onCenterMoved.foreach(_(e.target.getCenter()))
-          detectBoundsChange(e)
-        }
-
-        val initMap = () => {
-          val map = new ExtendedMap(
-            options = new MapOptions {
-              override val container = props.id
-              override val zoom = props.zoom
-              override val center = props.center
-              override val style = props.style()
-            },
-            onMarkerClick = props.onMarkerClick,
-            onFocusedLocationClick = props.onFocusedLocationClick
-          )
-          map.addControl(
-            new NavigationControl(
-              new NavigationControlOptions() {
-                override val showCompass = !props.disableRotation
-              }
-            )
-          )
-
-          // Disable map rotation
-          if (props.disableRotation) {
-            map.disableRotation()
-          }
-
-          // Restore the state
-          props.focusedLocation.map(map.focusLocation)
-          map.addOrRemoveMarkers(props.markerDefs.values)
-
-          // Event handlers
-          map.on("click", onClick)
-          map.on("zoomend", onZoomend)
-          map.on("moveend", onMoveend)
-          map.on(
-            "zoom",
-            (e: MapLibreEvent) => {
-              setZoomClass(
-                props.detectZoomClass.flatMap(detect =>
-                  detect(e.target.getZoom())
-                )
-              )
-            }
-          )
-
-          // Map init completed
-          mapRef.current = Some(map)
-          boundsRef.current = Some(map.getBounds())
-          props.onInit.map(_(map.getBounds()))
-          setMapInitialized(true)
-
-          if (effectCancelled) {
-            println("The effect has been cancelled during initMap()")
-            cleanup()
-          }
-        }
-
-        // Delay rendering the map to ensure it to fit to the container section.
-        js.timers.setTimeout(10) {
-          if (effectCancelled) {
-            println("The effect has been cancelled before initMap()")
-          } else {
-            initMap()
-          }
-        }
-
-        cleanup
-      },
-      Seq(props.createMap.triggered)
+        session.current = None
+        current.dispose()
+      }
+    }, Seq(props.id, props.createMap.triggered))
+    useLayoutEffect(() => session.current.foreach(_.update(props)))
+    div(className := "geomap-container")(
+      section(id := props.id, className := "geomap", ref := host)()
     )
+  }
 
-    // Effects that require a Map instance.
-    //
-    // Some of the props can be changed during Map initialization (ex. page's first
-    // load or reload). if an effect depends on one of those props,
-    // there can be cases where it doesn't take effect for an undefined Map, unless
-    // you specify `mapInitialized` as a dependency so that it will be invoked again
-    // after Map initialization has completed.
+  // The map owns the section's children. Both renderers share the same lifetime.
+  private final class Session(host: dom.HTMLElement)
+      extends marubinotto.vdom.Controller.Instance[Props] {
+    private var props: Props = scala.compiletime.uninitialized
+    private var pending = Option.empty[SetTimeoutHandle]
+    private var active = Option.empty[ExtendedMap]
+    private var bounds = ""
+    private var zoomClass = Option.empty[String]
+    private var pendingFit = false
+    private var disposed = false
 
-    // Update focused location marker
-    useEffect(
-      () => {
-        mapRef.current.foreach(_.focusOrUnfocusLocation(props.focusedLocation))
-      },
-      Seq(
-        props.focusedLocation.toString(),
-        mapInitialized // `props.focusedLocation` can be changed during map init.
-      )
-    )
+    def mount(input: Props): Unit = {
+      props = input
+      pending = Some(setTimeout(10) {
+        pending = None
+        if (!disposed) initialize()
+      })
+    }
 
-    // applyCenterZoom
-    useEffect(
-      () => {
-        mapRef.current.foreach(
-          _.flyTo(new FlyToOptions {
-            override val center = props.center
-            override val zoom = props.zoom
-          })
-        )
-      },
-      Seq(props.applyCenterZoom.triggered)
-    )
+    private def reportBounds(e: MapLibreEvent): Unit = if (!disposed) {
+      val next = e.target.getBounds()
+      if (bounds != next.toString) {
+        bounds = next.toString
+        props.onBoundsChanged.foreach(_(next))
+      }
+    }
+    private val click: js.Function1[MapMouseEvent, Unit] =
+      e => if (!disposed) props.onClick.foreach(_(e))
+    private val zoomEnd: js.Function1[MapLibreEvent, Unit] = e => if (!disposed) {
+      props.onZoomChanged.foreach(_(e.target.getZoom()))
+      reportBounds(e)
+    }
+    private val moveEnd: js.Function1[MapLibreEvent, Unit] = e => if (!disposed) {
+      props.onCenterMoved.foreach(_(e.target.getCenter()))
+      reportBounds(e)
+    }
+    private val zoomChanged: js.Function1[MapLibreEvent, Unit] =
+      e => if (!disposed) classify(e.target.getZoom())
 
-    // fitBounds
-    useEffect(
-      () => {
-        props.bounds.foreach(bounds =>
-          mapRef.current.foreach(
-            _.fitBounds(
-              bounds,
-              new FitBoundsOptions() {
-                override val padding = props.paddingToBounds
-                override val maxZoom = 18
-              }
-            )
-          )
-        )
-      },
-      Seq(props.fitBounds.triggered)
-    )
+    private def classify(level: Double): Unit = {
+      val next = props.detectZoomClass.flatMap(_(level))
+      if (zoomClass != next) {
+        zoomClass.foreach(c => host.parentElement.classList.remove(c))
+        next.foreach(c => host.parentElement.classList.add(c))
+        zoomClass = next
+      }
+    }
 
-    // addOrRemoveMarkers
-    useEffect(
-      () => {
-        mapRef.current.foreach { map =>
+    private def initialize(): Unit = {
+      val map = new ExtendedMap(new MapOptions {
+        override val container = host
+        override val zoom = props.zoom
+        override val center = props.center
+        override val style = props.style()
+      }, Some(id => props.onMarkerClick.foreach(_(id))),
+        Some(() => props.onFocusedLocationClick.foreach(_())))
+      active = Some(map)
+      try {
+        if (disposed) release(map)
+        else {
+          map.addControl(new NavigationControl(new NavigationControlOptions {
+            override val showCompass = !props.disableRotation
+          }))
+          if (props.disableRotation) map.disableRotation()
+          props.focusedLocation.foreach(map.focusLocation)
           map.addOrRemoveMarkers(props.markerDefs.values)
           map.focusOrUnfocusMarker(props.focusedMarkerId)
+          map.on("click", click)
+          map.on("zoomend", zoomEnd)
+          map.on("moveend", moveEnd)
+          map.on("zoom", zoomChanged)
+          classify(map.getZoom())
+          val initial = map.getBounds()
+          bounds = initial.toString
+          props.onInit.foreach(_(initial))
+          if (!disposed && pendingFit) fit(map)
         }
-      },
-      Seq(
-        props.markerDefs.keySet.toString(),
-        mapInitialized // `props.markerDefs` can be changed during map init.
-      )
-    )
+      } catch {
+        case error: Throwable =>
+          dispose()
+          throw error
+      }
+    }
 
-    // refreshMarkers
-    useEffect(
-      () => {
-        if (props.refreshMarkers.triggered > 0) { // prevent being executed during init
-          mapRef.current.foreach { map =>
-            map.refreshMarkers(props.markerDefs.values)
-            map.focusOrUnfocusMarker(props.focusedMarkerId)
-          }
+    private def fit(map: ExtendedMap): Unit =
+      props.bounds.foreach(b => map.fitBounds(b, new FitBoundsOptions {
+        override val padding = props.paddingToBounds
+        override val maxZoom = 18
+      }))
+
+    def update(input: Props): Unit = if (!disposed) {
+      val old = props
+      props = input
+      val camera = old.applyCenterZoom.triggered != input.applyCenterZoom.triggered
+      val fitRequested = old.fitBounds.triggered != input.fitBounds.triggered
+      if (active.isEmpty && (camera || fitRequested)) pendingFit = fitRequested
+      active.foreach { map =>
+        if (old.focusedLocation.toString != input.focusedLocation.toString)
+          map.focusOrUnfocusLocation(input.focusedLocation)
+        if (camera) map.flyTo(new FlyToOptions {
+          override val center = input.center
+          override val zoom = input.zoom
+        })
+        if (fitRequested) fit(map)
+        val refresh = old.refreshMarkers.triggered != input.refreshMarkers.triggered
+        val changed = old.markerDefs.keySet != input.markerDefs.keySet
+        val replace = old.updateMarker.triggered != input.updateMarker.triggered
+        if (refresh) map.refreshMarkers(input.markerDefs.values)
+        else if (changed) map.addOrRemoveMarkers(input.markerDefs.values)
+        if (old.closePopups.triggered != input.closePopups.triggered) {
+          map.clearAllPopupOpenTimers()
+          map.closeAllPopups()
         }
-      },
-      Seq(props.refreshMarkers.triggered)
-    )
+        if (replace) input.markerToUpdate.foreach(map.putMarker)
+        if (refresh || changed || replace || old.focusedMarkerId != input.focusedMarkerId)
+          map.focusOrUnfocusMarker(input.focusedMarkerId)
+      }
+    }
 
-    // closePopups
-    useEffect(
-      () => {
-        if (props.closePopups.triggered > 0) { // prevent being executed during init
-          mapRef.current.foreach(_.closeAllPopups())
-        }
-      },
-      Seq(props.closePopups.triggered)
-    )
+    private def release(map: ExtendedMap): Unit = {
+      active = None
+      try {
+        map.off("click", click)
+        map.off("zoomend", zoomEnd)
+        map.off("moveend", moveEnd)
+        map.off("zoom", zoomChanged)
+        map.clearMarkers()
+        map.unfocusLocation()
+      } finally map.remove()
+    }
 
-    // updateMarker
-    useEffect(
-      () => {
-        props.markerToUpdate.foreach(markerDef =>
-          mapRef.current.foreach { map =>
-            map.putMarker(markerDef)
-            map.focusOrUnfocusMarker(props.focusedMarkerId)
-          }
-        )
-      },
-      Seq(props.updateMarker.triggered)
-    )
-
-    // Focus/Unfocus marker
-    useEffect(
-      () => {
-        mapRef.current.foreach(_.focusOrUnfocusMarker(props.focusedMarkerId))
-      },
-      Seq(props.focusedMarkerId.toString())
-    )
-
-    div(className := s"geomap-container ${zoomClass.getOrElse("")}")(
-      // For some reason, changing the `className` of the map element dynamically
-      // breaks MapLibre display. So we have to put the `geomap-container` element and
-      // modify its `className` instead.
-      section(id := props.id, className := "geomap")()
-    )
+    def dispose(): Unit = {
+      disposed = true
+      pending.foreach(clearTimeout)
+      pending = None
+      zoomClass.foreach(c => Option(host.parentElement).foreach(_.classList.remove(c)))
+      zoomClass = None
+      active.foreach(release)
+    }
   }
 
   private val FocusedLocationMarkerClassName = "focused-location-marker"
@@ -387,14 +275,17 @@ object MapLibre {
         "click",
         (e: dom.MouseEvent) => {
           e.stopPropagation()
-          onFocusedLocationClick.foreach(_())
+          if (focusedLocationMarker.contains(marker)) onFocusedLocationClick.foreach(_())
         }
       )
       focusedLocationMarker = Some(marker)
     }
 
-    def unfocusLocation(): Unit =
-      focusedLocationMarker.foreach(_.remove())
+    def unfocusLocation(): Unit = {
+      val previous = focusedLocationMarker
+      focusedLocationMarker = None
+      previous.foreach(_.remove())
+    }
 
     def focusOrUnfocusLocation(lngLat: Option[LngLat]): Unit =
       lngLat match {
@@ -519,7 +410,7 @@ object MapLibre {
         "click",
         (e: dom.MouseEvent) => {
           e.stopPropagation()
-          onClick.foreach(_(id))
+          if (map.markers.get(id).contains(marker)) onClick.foreach(_(id))
         }
       )
 
@@ -531,7 +422,7 @@ object MapLibre {
         marker.getElement().addEventListener(
           "mouseenter",
           (_: dom.MouseEvent) => {
-            map.schedulePopupOpen(id, popup) {
+            if (map.markers.get(id).contains(marker)) map.schedulePopupOpen(id, popup) {
               popup.setLngLat(jsLngLat).setHTML(html).addTo(map)
             }
           }
@@ -539,8 +430,10 @@ object MapLibre {
         marker.getElement().addEventListener(
           "mouseleave",
           (_: dom.MouseEvent) => {
-            map.cancelPopupOpen(id)
-            map.closePopup(id)
+            if (map.markers.get(id).contains(marker)) {
+              map.cancelPopupOpen(id)
+              map.closePopup(id)
+            }
           }
         )
       }

@@ -333,71 +333,81 @@ object SectionGeomap {
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    model.remotePmtilesAvailable.map(remotePmtiles =>
-      div(className := "maplibre-map geomap-shell")(
-        MapLibre(
-          id = "main-geomap",
-          style = () =>
-            generateStyle(
-              if (remotePmtiles) Some(model.remotePmtilesUrl) else None,
-              DefaultFlavor,
-              context.i18n.langWithScript
-            ),
-          center = model.center.getOrElse(Geolocation.default).toMapLibre,
-          zoom = model.zoom.getOrElse(4),
-          detectZoomClass = Some(zoom =>
-            if (zoom <= 7)
-              Some("hide-labels")
-            else
-              None
+    model.remotePmtilesAvailable.map { remotePmtiles =>
+      val map = MapLibre.Props(
+        id = "main-geomap",
+        style = () =>
+          generateStyle(
+            if (remotePmtiles) Some(model.remotePmtilesUrl) else None,
+            DefaultFlavor,
+            context.i18n.langWithScript
           ),
-          focusedLocation = model.focusedLocation.map(_.toMapLibre),
-          markerDefs = toMarkerDefs(context.repo.cotoMarkers),
-          focusedMarkerId = context.repo.focusedCotoId.map(_.uuid),
-          bounds = model.bounds.map(_.toMapLibre),
-          createMap = model._createMap,
-          applyCenterZoom = model._applyCenterZoom,
-          refreshMarkers = model._refreshMarkers,
-          updateMarker = model._updateMarker,
-          fitBounds = model._fitBounds,
-          closePopups = model._closePopups,
-          onInit = Some(lngLatBounds => {
-            val bounds = GeoBounds.fromMapLibre(lngLatBounds)
-            dispatch(Msg.MapInitialized(bounds))
-          }),
-          onClick = Some(e => {
-            val location = Geolocation.fromMapLibre(e.lngLat)
-            dispatch(Msg.FocusLocation(Some(location)))
-          }),
-          onZoomChanged = Some(zoom => dispatch(Msg.ZoomChanged(zoom))),
-          onCenterMoved = Some(center => {
-            val location = Geolocation.fromMapLibre(center)
-            dispatch(Msg.CenterMoved(location))
-          }),
-          onBoundsChanged = Some(lngLatBounds => {
-            val bounds = GeoBounds.fromMapLibre(lngLatBounds)
-            dispatch(Msg.BoundsChanged(bounds))
-          }),
-          onMarkerClick = Some(id => dispatch(Msg.MarkerClicked(id))),
-          onFocusedLocationClick = Some(() => dispatch(Msg.FocusLocation(None)))
+        center = model.center.getOrElse(Geolocation.default).toMapLibre,
+        zoom = model.zoom.getOrElse(4),
+        detectZoomClass = Some(zoom =>
+          if (zoom <= 7)
+            Some("hide-labels")
+          else
+            None
         ),
-        model.focusedLocation.map(buttonPostCoto)
+        focusedLocation = model.focusedLocation.map(_.toMapLibre),
+        markerDefs = toMarkerDefs(context.repo.cotoMarkers),
+        focusedMarkerId = context.repo.focusedCotoId.map(_.uuid),
+        bounds = model.bounds.map(_.toMapLibre),
+        createMap = model._createMap,
+        applyCenterZoom = model._applyCenterZoom,
+        refreshMarkers = model._refreshMarkers,
+        updateMarker = model._updateMarker,
+        fitBounds = model._fitBounds,
+        closePopups = model._closePopups,
+        onInit = Some(lngLatBounds => {
+          val bounds = GeoBounds.fromMapLibre(lngLatBounds)
+          dispatch(Msg.MapInitialized(bounds))
+        }),
+        onClick = Some(e => {
+          val location = Geolocation.fromMapLibre(e.lngLat)
+          dispatch(Msg.FocusLocation(Some(location)))
+        }),
+        onZoomChanged = Some(zoom => dispatch(Msg.ZoomChanged(zoom))),
+        onCenterMoved = Some(center => {
+          val location = Geolocation.fromMapLibre(center)
+          dispatch(Msg.CenterMoved(location))
+        }),
+        onBoundsChanged = Some(lngLatBounds => {
+          val bounds = GeoBounds.fromMapLibre(lngLatBounds)
+          dispatch(Msg.BoundsChanged(bounds))
+        }),
+        onMarkerClick = Some(id => dispatch(Msg.MarkerClicked(id))),
+        onFocusedLocationClick = Some(() => dispatch(Msg.FocusLocation(None)))
       )
-    )
+      val shell = "maplibre-map geomap-shell"
+      val classes = "default post-coto-from-geomap overlay"
+      val tip = context.i18n.text.ModelessNewCoto_title
+      def post(location: Geolocation): Unit =
+        dispatch(ModelessNewCoto.Msg.Open(CotoForm.Model(geolocation = Some(location))))
 
-  private def buttonPostCoto(
-      location: Geolocation
-  )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    toolButton(
-      classes = "default post-coto-from-geomap overlay",
-      symbol = "edit",
-      tip = Some(context.i18n.text.ModelessNewCoto_title),
-      tipPlacement = "right",
-      onClick = _ =>
-        dispatch(
-          ModelessNewCoto.Msg.Open(CotoForm.Model(geolocation = Some(location)))
+      if (PanelBuild.dialogs) {
+        import marubinotto.vdom.html as v
+        marubinotto.react.VDomHost(shell, v.group()(
+          MapLibre.view(map),
+          model.focusedLocation.map(location =>
+            v.button(
+              v.className := s"default tool $classes",
+              v.dataTooltip := tip,
+              v.dataPlacement := "right",
+              v.onClick := (_ => post(location)),
+              v.onMouseOver := (_.stopPropagation())
+            )(v.span(v.className := "material-symbols")("edit"))
+          )
+        ))
+      } else
+        div(className := shell)(
+          MapLibre.component(map),
+          model.focusedLocation.map(location =>
+            toolButton("edit", Some(tip), "right", classes, onClick = _ => post(location))
+          )
         )
-    )
+    }
 
   private def toMarkerDefs(
       markers: Seq[CotoMarker]
