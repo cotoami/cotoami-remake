@@ -24,7 +24,7 @@ private[cotoami] final class TimelineView(
   private val flipId = attr("data-flip-id")
   private val markdown = new VMarkdown(enqueue)
   private val disclosure = Local.Kind[Boolean]()
-  private val content = Memo.Kind[TimelineBody](TimelineArticle.sameBody)(body)
+  private[subparts] val content = Memo.Kind[TimelineBody](TimelineArticle.sameBody)(body)
   // Selection toggles New Ito on every other post. Keep the rest of
   // the toolbar and article stable without weakening entity comparisons.
   // Opening an editor disables Edit across the list. Keep Pin before Edit
@@ -363,7 +363,7 @@ private[cotoami] final class TimelineView(
     )
   }
 
-  private def attributes(row: TimelineArticle): VNode = {
+  private[subparts] def attributes(row: TimelineArticle): VNode = {
     val send = row.body.dispatch
     val c = row.body.coto
     div(className := "attributes")(

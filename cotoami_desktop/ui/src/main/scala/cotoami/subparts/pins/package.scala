@@ -38,28 +38,32 @@ package object pins {
       ),
       id := elementIdOfPin(pin)
     )(
-      PartsCoto.article(
-        coto,
-        dispatch,
-        Seq(
-          ("pinned-coto", true),
-          ("has-children", context.repo.itos.anyFrom(coto.id))
+      ArticleLists.current.map(_.graph(coto,
+        if (context.repo.itos.anyFrom(coto.id)) "pinned-coto has-children" else "pinned-coto",
+        Some(pin -> order))).getOrElse {
+        PartsCoto.article(
+          coto,
+          dispatch,
+          Seq(
+            ("pinned-coto", true),
+            ("has-children", context.repo.itos.anyFrom(coto.id))
+          )
+        )(
+          PartsIto.buttonPin(pin),
+          ToolbarCoto(coto),
+          ToolbarReorder(pin, order),
+          PartsCoto.ulParents(
+            context.repo.parentsOf(coto.id).filter(_._2.id != pin.id),
+            coto => SectionTraversals.Msg.OpenTraversal(coto.id).into
+          ),
+          div(className := "body")(
+            PartsCoto.divContent(coto)
+          ),
+          footer()(
+            PartsCoto.divAttributes(coto)
+          )
         )
-      )(
-        PartsIto.buttonPin(pin),
-        ToolbarCoto(coto),
-        ToolbarReorder(pin, order),
-        PartsCoto.ulParents(
-          context.repo.parentsOf(coto.id).filter(_._2.id != pin.id),
-          coto => SectionTraversals.Msg.OpenTraversal(coto.id).into
-        ),
-        div(className := "body")(
-          PartsCoto.divContent(coto)
-        ),
-        footer()(
-          PartsCoto.divAttributes(coto)
-        )
-      ),
+      },
       if (coto.isCotonoma && !context.repo.alreadyLoadedGraphFrom(coto.id)) {
         div(className := "itos-not-yet-loaded")(
           if (context.repo.graphLoading.contains(coto.id)) {
@@ -84,25 +88,27 @@ package object pins {
   def sectionSubCotos(
       subCotos: Siblings
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    PartsIto.sectionSiblings(subCotos, "sub-cotos") { case (ito, coto, order) =>
-      div(className := "sub-coto")(
-        PartsCoto.article(coto, dispatch, Seq(("sub-coto", true)))(
-          ToolbarCoto(coto),
-          ToolbarReorder(ito, order),
-          PartsIto.buttonSubcotoIto(ito),
-          PartsCoto.ulParents(
-            context.repo.parentsOf(coto.id).filter(_._2.id != ito.id),
-            coto => SectionTraversals.Msg.OpenTraversal(coto.id).into
-          ),
-          div(className := "body")(
-            PartsCoto.divContent(coto),
-            divItosTraversalButton(coto)
-          ),
-          footer()(
-            PartsCoto.divAttributes(coto)
+    ArticleLists.current.map(_.children(subCotos, None)).getOrElse {
+      PartsIto.sectionSiblings(subCotos, "sub-cotos") { case (ito, coto, order) =>
+        div(className := "sub-coto")(
+          PartsCoto.article(coto, dispatch, Seq(("sub-coto", true)))(
+            ToolbarCoto(coto),
+            ToolbarReorder(ito, order),
+            PartsIto.buttonSubcotoIto(ito),
+            PartsCoto.ulParents(
+              context.repo.parentsOf(coto.id).filter(_._2.id != ito.id),
+              coto => SectionTraversals.Msg.OpenTraversal(coto.id).into
+            ),
+            div(className := "body")(
+              PartsCoto.divContent(coto),
+              divItosTraversalButton(coto)
+            ),
+            footer()(
+              PartsCoto.divAttributes(coto)
+            )
           )
         )
-      )
+      }
     }
 
   def divItosTraversalButton(

@@ -121,16 +121,18 @@ object App {
   def run(container: dom.Element): IO[Unit] =
     propsFromUrl(new URL(dom.window.location.href))
       .map(props =>
-        Browser.run(
-          container,
+        Browser.runWith[Model, Msg, ReactNode](container, marubinotto.fui.Renderer.react) { enqueue =>
+          val timeline = Option.when(cotoami.subparts.PanelBuild.timeline)(
+            new cotoami.subparts.TimelineView(enqueue))
+
           Program(
             init(props),
             (model: Model, dispatch: Msg => Unit) =>
-              view(props, model, dispatch),
+              view(props, model, dispatch, timeline),
             update,
             subscriptions
           )
-        )
+        }
       )
       .getOrElse(IO(ReactDOMClient.createRoot(container).render(div())))
 
@@ -553,7 +555,8 @@ object App {
   private def view(
       props: Props,
       model: Model,
-      dispatch: Msg => Unit
+      dispatch: Msg => Unit,
+      timeline: Option[cotoami.subparts.TimelineView]
   ): ReactNode = {
     val uiState = model.app.uiState.getOrElse(UiState())
     val timelineOpened = uiState.paneOpened(BrowserShell.TimelinePaneName)
@@ -562,7 +565,7 @@ object App {
       BrowserShell.DefaultTimelineWidth
     )
     val appDispatch: Into[AppMsg] => Unit =
-      msg => dispatch(Msg.AppMsg(msg.into))
+      cotoami.Main.AppDispatch(msg => dispatch(Msg.AppMsg(msg)), timeline)
     given Context = model.app
     given (Into[AppMsg] => Unit) = appDispatch
     val timelineEditorHeight = uiState.paneSizes.getOrElse(

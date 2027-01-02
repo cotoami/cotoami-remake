@@ -16,6 +16,7 @@ class ScrollRestoreSpec extends ReactMount {
       val mutation = g.MutationObserver
       g.ResizeObserver = js.constructorOf[RestoreObserver]
       g.MutationObserver = g.window.MutationObserver
+      g.window.cancelAnimationFrame = ((_: Int) => ()): js.Function1[Int, Unit]
       try {
         Flush(() => root.render(ScrollArea()(html.div()("rows"))))
         val track = host.querySelector(".scroll-track.vertical")

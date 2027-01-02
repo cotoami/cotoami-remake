@@ -8,15 +8,17 @@ import marubinotto.vdom.{Root, VNode}
 
 /** React owns the viewport and empty host. One Root owns all posts inside. */
 object MotionList {
-  def apply(tree: VNode, order: Vector[String], key: String = "posts"): ReactNode =
+  def apply(tree: VNode, order: Vector[String], key: String = "posts",
+      sectionClass: Option[String] = None): ReactNode =
     React.createElement(
       js.constructorOf[MotionHost].asInstanceOf[js.Object],
-      js.Dynamic.literal(key = key, tree = tree.asInstanceOf[js.Any],
+      js.Dynamic.literal(key = key, sectionClass = sectionClass.asInstanceOf[js.Any], tree = tree.asInstanceOf[js.Any],
         order = order.asInstanceOf[js.Any])
     )
 }
 
 private trait MotionProps extends js.Object {
+  val sectionClass: Option[String]
   val tree: VNode
   val order: Vector[String]
 }
@@ -37,7 +39,8 @@ private class MotionHost(initial: MotionProps) extends MotionComponent(initial) 
     .filter(_ => list.ownerDocument.contains(list))
 
   def render(): js.Any = ReactNode.toJs(
-    React.createElement("div", js.Dynamic.literal(className = "posts motion-list", ref = ref))
+    React.createElement(if (props.sectionClass.isDefined) "section" else "div",
+      js.Dynamic.literal(className = props.sectionClass.getOrElse("posts motion-list"), ref = ref))
   )
 
   def componentDidMount(): Unit = {

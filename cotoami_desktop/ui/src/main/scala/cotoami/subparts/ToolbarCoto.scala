@@ -12,17 +12,13 @@ import cotoami.subparts.modeless.ModelessSubcoto
 
 object ToolbarCoto {
 
-  def apply(
-      coto: Coto,
-      detail: Boolean = false
-  )(using
-      context: Context,
-      dispatch: Into[AppMsg] => Unit
-  ): Option[ReactNode] = {
-    if (coto.isRepost) return None
+  private[subparts] def controls(coto: Coto)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Seq[DetailTool] = {
+    if (coto.isRepost) return Seq.empty
 
     val repo = context.repo
-    val buttons = Seq(
+    Seq(
       Option.when(
         repo.cotos.anySelected &&
           !repo.cotos.isSelecting(coto.id) &&
@@ -161,6 +157,16 @@ object ToolbarCoto {
       )
     ).flatten
 
+  }
+
+  def apply(
+      coto: Coto,
+      detail: Boolean = false
+  )(using
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ): Option[ReactNode] = {
+    val buttons = controls(coto)
     Option.when(!buttons.isEmpty) {
       if (detail && PanelBuild.dialogs)
         PanelNodes.sectionHost(("coto-toolbar", v.group()(buttons.map(_.view))))

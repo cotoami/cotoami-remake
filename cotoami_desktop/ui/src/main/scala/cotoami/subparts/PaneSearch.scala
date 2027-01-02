@@ -213,17 +213,19 @@ object PaneSearch {
           )
         ),
       div(className := "coto-flow body")(
-        ScrollArea(
-          onScrollToBottom = Some(() => dispatch(Msg.FetchMore))
-        )(
-          (
-            model.cotos(context.repo).map(sectionCoto) :+
-              div(
-                className := "more",
-                aria - "busy" := model.loading.toString()
-              )()
-          )*
-        )
+        ArticleLists.current.map(_.search(model)).getOrElse {
+          ScrollArea(
+            onScrollToBottom = Some(() => dispatch(Msg.FetchMore))
+          )(
+            (
+              model.cotos(context.repo).map(sectionCoto) :+
+                div(
+                  className := "more",
+                  aria - "busy" := model.loading.toString()
+                )()
+            )*
+          )
+        }
       )
     )
 

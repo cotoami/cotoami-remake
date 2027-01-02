@@ -346,25 +346,28 @@ object SectionTraversals {
           materialSymbol("arrow_downward")
         )
       },
-      PartsCoto.article(
-        coto,
-        dispatch,
-        Seq(
-          ("step-coto", true),
-          ("has-children", !noVisibleSubCotos)
+      ArticleLists.current.map(_.graph(coto,
+        if (noVisibleSubCotos) "step-coto" else "step-coto has-children", None)).getOrElse {
+        PartsCoto.article(
+          coto,
+          dispatch,
+          Seq(
+            ("step-coto", true),
+            ("has-children", !noVisibleSubCotos)
+          )
+        )(
+          ToolbarCoto(coto),
+          header()(
+            PartsCoto.addressRemoteAuthor(coto)
+          ),
+          div(className := "body")(
+            PartsCoto.divContent(coto)
+          ),
+          footer()(
+            PartsCoto.divAttributes(coto)
+          )
         )
-      )(
-        ToolbarCoto(coto),
-        header()(
-          PartsCoto.addressRemoteAuthor(coto)
-        ),
-        div(className := "body")(
-          PartsCoto.divContent(coto)
-        ),
-        footer()(
-          PartsCoto.divAttributes(coto)
-        )
-      ),
+      },
       subCotos.map(sectionSubCotos(_, stepIndex, traversal))
     )
   }
@@ -381,20 +384,23 @@ object SectionTraversals {
       stepIndex: Option[Int],
       traversal: (Traversal, Int)
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    PartsIto.sectionSiblings(subCotos, "sub-cotos") { case (ito, coto, order) =>
-      val traversed = traversal._1.traversed(stepIndex, coto.id)
-      div(
-        className := optionalClasses(
-          Seq(
-            ("sub-coto", true),
-            ("traversed", traversed)
+    ArticleLists.current.map(_.children(subCotos,
+      Some((traversal._1, traversal._2, stepIndex)))).getOrElse {
+      PartsIto.sectionSiblings(subCotos, "sub-cotos") { case (ito, coto, order) =>
+        val traversed = traversal._1.traversed(stepIndex, coto.id)
+        div(
+          className := optionalClasses(
+            Seq(
+              ("sub-coto", true),
+              ("traversed", traversed)
+            )
           )
+        )(
+          Option.when(!traversed) {
+            articleSubCoto(traversal._2, stepIndex, ito, coto, order)
+          }
         )
-      )(
-        Option.when(!traversed) {
-          articleSubCoto(traversal._2, stepIndex, ito, coto, order)
-        }
-      )
+      }
     }
 
   private def articleSubCoto(

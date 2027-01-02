@@ -10,17 +10,10 @@ import cotoami.repository.Root
 
 object ToolbarReorder {
 
-  def apply(
-      ito: Ito,
-      order: OrderContext,
-      detail: Boolean = false
-  )(using
-      context: Context,
-      dispatch: Into[AppMsg] => Unit
-  ): Option[ReactNode] =
-    Option.when(context.repo.nodes.canEditItosIn(ito.nodeId)) {
-      val reordering = context.repo.reordering.contains(ito.sourceCotoId)
-      val buttons = Seq(
+  private[subparts] def controls(ito: Ito, order: OrderContext, reordering: Boolean)(
+      using dispatch: Into[AppMsg] => Unit
+  ): Seq[DetailTool] =
+      Seq(
         DetailTool(
           classes = "move-to-top",
           symbol = "vertical_align_top",
@@ -58,6 +51,18 @@ object ToolbarReorder {
           }
         ),
       )
+
+  def apply(
+      ito: Ito,
+      order: OrderContext,
+      detail: Boolean = false
+  )(using
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ): Option[ReactNode] =
+    Option.when(context.repo.nodes.canEditItosIn(ito.nodeId)) {
+      val reordering = context.repo.reordering.contains(ito.sourceCotoId)
+      val buttons = controls(ito, order, reordering)
       if (detail && PanelBuild.dialogs)
         PanelNodes.sectionHost(("reorder-toolbar", v.group()(
           buttons.map(_.view),

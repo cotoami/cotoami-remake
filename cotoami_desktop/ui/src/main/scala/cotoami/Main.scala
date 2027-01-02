@@ -66,7 +66,7 @@ object Main {
           if (marubinotto.RenderMetricsBuild.installed) MeasuredProgram(program)
           else program
         }
-        if (PanelBuild.timeline || PanelBuild.dialogs)
+        if (PanelBuild.timeline || PanelBuild.dialogs || PanelBuild.lists)
           Browser.runWith[Model, Msg, ReactNode](container, Renderer.react)(
             enqueue => create(Some(new TimelineView(enqueue)))
           )

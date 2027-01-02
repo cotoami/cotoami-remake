@@ -117,27 +117,29 @@ object DocumentLayout {
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     div(className := "toc", ref := tocRef)(
       ScrollArea()(
-        PartsIto.sectionSiblings(pins) { case (ito, coto, _) =>
-          div(
-            id := elementIdOfTocEntry(ito),
-            // This className will be modified directly by DocumentView to highlight
-            // entries in the current viewport, so it must not be dynamic with the models.
-            className := "toc-entry"
-          )(
-            button(
-              className := "default",
-              onClick := (_ => dispatch(SectionPins.Msg.ScrollToPin(ito)))
+        cotoami.subparts.ArticleLists.current.map(_.toc(pins)).getOrElse {
+          PartsIto.sectionSiblings(pins) { case (ito, coto, _) =>
+            div(
+              id := elementIdOfTocEntry(ito),
+              // This className will be modified directly by DocumentView to highlight
+              // entries in the current viewport, so it must not be dynamic with the models.
+              className := "toc-entry"
             )(
-              if (coto.isCotonoma)
-                span(className := "cotonoma")(
-                  context.repo.nodes.get(coto.nodeId)
-                    .map(PartsNode.imgNode(_)),
-                  coto.nameAsCotonoma
-                )
-              else
-                coto.abbreviate
+              button(
+                className := "default",
+                onClick := (_ => dispatch(SectionPins.Msg.ScrollToPin(ito)))
+              )(
+                if (coto.isCotonoma)
+                  span(className := "cotonoma")(
+                    context.repo.nodes.get(coto.nodeId)
+                      .map(PartsNode.imgNode(_)),
+                    coto.nameAsCotonoma
+                  )
+                else
+                  coto.abbreviate
+              )
             )
-          )
+          }
         }
       )
     )
