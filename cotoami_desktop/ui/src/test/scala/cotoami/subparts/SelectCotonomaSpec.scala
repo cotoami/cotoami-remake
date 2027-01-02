@@ -44,6 +44,12 @@ class SelectCotonomaSpec extends AsyncFunSuite {
     val latest = input(b, "a")
     def result(m: Model) = Msg.CotonomasFetched(m.pending.get, Right(js.Array(room)))
     assert(update(result(a), latest)._1 == latest)
+    val failure = js.Dynamic.literal(code = "offline", default_message = "offline",
+      params = js.Dynamic.literal()).asInstanceOf[cotoami.backend.ErrorJson]
+    def failed(m: Model) = Msg.CotonomasFetched(m.pending.get, Left(failure))
+    assert(update(failed(a), latest)._1 == latest)
+    val stopped = update(failed(latest), latest)._1
+    assert(stopped.pending.isEmpty && stopped.options.isEmpty && stopped.query == "a")
     val done = update(result(latest), latest)._1
     assert(done.pending.isEmpty && done.options.size == 1)
     assert(update(result(b), done)._1 == done)
