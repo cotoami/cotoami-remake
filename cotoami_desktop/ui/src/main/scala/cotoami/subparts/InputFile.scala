@@ -27,7 +27,7 @@ object InputFile {
     (0 until types.length).exists(i => types(i) == "Files")
   }
 
-  val component = FunctionalComponent[Props] { props =>
+  lazy val component = FunctionalComponent[Props] { props =>
     val (dragging, setDragging) = useState(false)
 
     useEffect(() => guardDocument(dom.document), Seq.empty)

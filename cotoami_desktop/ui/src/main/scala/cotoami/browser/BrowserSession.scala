@@ -24,12 +24,12 @@ private object BrowserSession {
 }
 
 private[browser] final class BrowserSession(
-    initial: Props,
+    initial: Inputs[?],
     start: State,
     publish: State => Unit
 ) {
   private val label = initial.contentLabel
-  private var props = initial
+  private var props: Inputs[?] = initial
   private var state = start
   private var title = windowTitle(start.actualUrl, initial.title)
   private var disposed = false
@@ -351,7 +351,7 @@ private[browser] final class BrowserSession(
     requests(None)
   }
 
-  private def requests(old: Option[Props]): Unit = {
+  private def requests(old: Option[Inputs[?]]): Unit = {
     if (!props.downloadsVisible && state.downloadsOpen)
       send(Panel(false, false))
     if (
@@ -369,7 +369,7 @@ private[browser] final class BrowserSession(
       props.initialUrl.filter(tauri.isSupportedBrowserUrl).foreach(navigate)
   }
 
-  def receive(next: Props): Unit = if (!disposed) {
+  def receive(next: Inputs[?]): Unit = if (!disposed) {
     val old = props
     val previousTheme = theme
     props = next

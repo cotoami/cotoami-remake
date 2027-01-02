@@ -208,7 +208,7 @@ object BrowserDownloads {
       onClose: () => Unit,
       dispatch: Msg => Unit
   ): ReactNode = {
-    if (cotoami.subparts.PanelBuild.lists) return listView(model, paneTitle, emptyText, deleteTitle, onClose, dispatch)
+    if (cotoami.subparts.PanelBuild.lists) return marubinotto.react.VDomHost("browser-trail-pane browser-downloads-pane", listView(model, paneTitle, emptyText, deleteTitle, onClose, dispatch))
 
     def downloadEntry(entry: Entry): ReactNode = {
       val canOpen = entry.status == Status.Finished
@@ -282,14 +282,14 @@ object BrowserDownloads {
     )
   }
 
-  private def listView(
+  private[cotoami] def listView(
       model: Model,
       paneTitle: String,
       emptyText: String,
       deleteTitle: String,
       onClose: () => Unit,
       dispatch: Msg => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     import marubinotto.vdom.html.*
     import marubinotto.vdom.VNode
     def materialSymbol(name: String, css: String = ""): VNode =
@@ -344,7 +344,7 @@ object BrowserDownloads {
       )
     }
 
-    marubinotto.react.VDomHost("browser-trail-pane browser-downloads-pane", group()(
+    group()(
       header(className := "browser-trail-header")(
         h2()(paneTitle),
         button(
@@ -364,6 +364,6 @@ object BrowserDownloads {
             model.entries.map(downloadEntry)
           )
       )
-    ))
+    )
   }
 }

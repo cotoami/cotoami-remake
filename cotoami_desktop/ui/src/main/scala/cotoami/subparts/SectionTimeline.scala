@@ -569,11 +569,11 @@ object SectionTimeline {
   }
 
   // Selection can change every toolbar without changing any Markdown.
-  private val content = FunctionalComponent.memo[Row](_.sameContent(_)) { row =>
+  private lazy val content = FunctionalComponent.memo[Row](_.sameContent(_)) { row =>
     PartsCoto.divContent(row.coto)(using row.context, row.dispatch)
   }
 
-  private[subparts] val articleRow = FunctionalComponent.memo[Row](_.reusable(_)) { row =>
+  private[subparts] lazy val articleRow = FunctionalComponent.memo[Row](_.reusable(_)) { row =>
     articleCoto(row)(using row.context, row.dispatch)
   }
 

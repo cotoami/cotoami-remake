@@ -150,7 +150,7 @@ object BrowserTrail {
       onNavigate: NavigationRequest => Unit,
       dispatch: Msg => Unit
   ): ReactNode = {
-    if (cotoami.subparts.PanelBuild.lists) return listView(model, currentUrl, paneTitle, emptyText, onClose, onNavigate, dispatch)
+    if (cotoami.subparts.PanelBuild.lists) return marubinotto.react.VDomHost("browser-trail-pane", listView(model, currentUrl, paneTitle, emptyText, onClose, onNavigate, dispatch))
 
     val currentEntry = model.entryForUrl(currentUrl)
 
@@ -265,7 +265,7 @@ object BrowserTrail {
     )
   }
 
-  private def listView(
+  private[cotoami] def listView(
       model: Model,
       currentUrl: String,
       paneTitle: String,
@@ -273,7 +273,7 @@ object BrowserTrail {
       onClose: () => Unit,
       onNavigate: NavigationRequest => Unit,
       dispatch: Msg => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     val currentEntry = model.entryForUrl(currentUrl)
 
     import marubinotto.vdom.html.*
@@ -370,7 +370,7 @@ object BrowserTrail {
       )
     }
 
-    marubinotto.react.VDomHost("browser-trail-pane", group()(
+    group()(
       header(className := "browser-trail-header")(
         h2()(paneTitle),
         button(
@@ -381,7 +381,7 @@ object BrowserTrail {
         )(materialSymbol("close"))
       ),
       trailList
-    ))
+    )
   }
 
   private case class ParsedUrl(

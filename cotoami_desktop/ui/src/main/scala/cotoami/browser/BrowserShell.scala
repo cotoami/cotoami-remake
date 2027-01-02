@@ -30,7 +30,7 @@ object BrowserShell {
 
   final val TimelinePaneName = "BrowserTimeline"
   final val DefaultTimelineWidth = 380
-  private val DefaultTrailWidth = 340
+  private[browser] val DefaultTrailWidth = 340
 
   private val ExplicitSchemePattern = "^[A-Za-z][A-Za-z0-9+.-]*:.*$".r
   private val Ipv4AddressPattern = raw"^\d{1,3}(?:\.\d{1,3}){3}$$".r
@@ -95,7 +95,11 @@ object BrowserShell {
   )
   case class InitialScrollPosition(x: Double, y: Double)
 
-  case class Props(
+  type Props = Inputs[ReactNode]
+  val Props = Inputs
+  type ViewProps = Inputs[marubinotto.vdom.VNode]
+
+  case class Inputs[+A](
       contentLabel: String,
       initialUrl: Option[String],
       app: cotoami.Model,
@@ -103,14 +107,14 @@ object BrowserShell {
       mode: Mode,
       layoutKey: String,
       text: Text,
-      timeline: Option[ReactNode],
-      cotonomaSelect: Option[ReactNode],
+      timeline: Option[A],
+      cotonomaSelect: Option[A],
       trail: (
           String,
           () => Unit,
           BrowserTrail.NavigationRequest => Unit
-      ) => ReactNode,
-      downloads: (() => Unit) => ReactNode,
+      ) => A,
+      downloads: (() => Unit) => A,
       downloadsVisible: Boolean,
       downloadsBusy: Boolean,
       downloadsOpenRequest: Int,
@@ -293,12 +297,14 @@ object BrowserShell {
     browserSurfaceContent
   }
 
+  def view(props: ViewProps): marubinotto.vdom.VNode = VBrowserShell.view(props)
+
   def component(props: Props): ComponentElement =
     if (cotoami.subparts.PanelBuild.browser)
       VBrowserShell.component(props).withKey(props.contentLabel)
     else reactShell(props).withKey(props.contentLabel)
 
-  private val reactSlot = FunctionalComponent[(BrowserSession, String)] {
+  private lazy val reactSlot = FunctionalComponent[(BrowserSession, String)] {
     case (session, text) =>
       val slot = useDomRef[html.Element]()
       useLayoutEffect(() => session.observe(slot.value.get), Seq.empty)
@@ -307,7 +313,7 @@ object BrowserShell {
       )
   }
 
-  private val reactShell = FunctionalComponent[Props] { props =>
+  private lazy val reactShell = FunctionalComponent[Props] { props =>
     import VBrowserShell.Msg.*
     val url = props.initialUrl.getOrElse("")
     val (state, publish) =

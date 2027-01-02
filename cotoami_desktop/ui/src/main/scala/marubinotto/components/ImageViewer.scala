@@ -16,7 +16,7 @@ object ImageViewer {
       zoomIn: String = "Zoom in",
       close: String = "Close"
   )
-  val labels = React.createContext(Labels())
+  lazy val labels = React.createContext(Labels())
 
   // None tracks the viewport. A fixed scale is relative to the original image.
   private[components] case class View(
@@ -78,7 +78,7 @@ object ImageViewer {
   def zoomable(url: String, alt: String, className: String): ReactNode =
     preview(Preview(url, alt, className)).withKey(url)
 
-  private val preview = FunctionalComponent[Preview] { props =>
+  private lazy val preview = FunctionalComponent[Preview] { props =>
     val (expanded, expand) = useState(false)
     Fragment(
       button(
@@ -116,7 +116,7 @@ object ImageViewer {
     () => element.close()
   }
 
-  private val component = FunctionalComponent[Props] { props =>
+  private lazy val component = FunctionalComponent[Props] { props =>
     val text = useContext(labels)
     val drag = useRef(Option.empty[(Double, Double)])
     val (view, set) = useState(View())

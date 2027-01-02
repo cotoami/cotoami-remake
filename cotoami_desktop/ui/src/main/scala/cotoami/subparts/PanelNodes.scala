@@ -8,7 +8,7 @@ import marubinotto.vdom.{VNode, html as v}
 import org.scalajs.dom
 
 private[subparts] object PanelNodes {
-  val sectionHost = FunctionalComponent[(String, VNode)] { case (css, content) =>
+  lazy val sectionHost = FunctionalComponent[(String, VNode)] { case (css, content) =>
     import marubinotto.react.html.*
     section(className := css, ref := VDomHost.useHost[dom.HTMLElement](content))()
   }
@@ -42,7 +42,7 @@ private[subparts] object PanelNodes {
     )(label(room))
 
   case class Scroll(view: VNode, fetch: Option[() => Unit] = None)
-  val scroll = FunctionalComponent[Scroll] { props =>
+  lazy val scroll = FunctionalComponent[Scroll] { props =>
     import marubinotto.components.ScrollArea
     val content = VDomHost.useHost[dom.html.Div](props.view)
     ScrollArea.component(ScrollArea.Props(

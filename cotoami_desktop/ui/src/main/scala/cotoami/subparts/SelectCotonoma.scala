@@ -53,15 +53,14 @@ object SelectCotonoma {
       autoFocus: Boolean = false,
       openAbove: Boolean = false
   )(using context: Context): ReactNode =
-    component(Props(
+    component((Props(
       options, value, placeholder, onChange, className, query, onQuery,
       emptyText, isLoading, isClearable, autoFocus, openAbove,
       context.i18n.text.Clear, context.i18n.text.SelectCotonoma_loading,
-      option => divOptionLabel(option, showRootMark, rootMarkLabel,
-        currentCotonomaId, currentMarkLabel),
       option => optionNode(option, showRootMark, rootMarkLabel,
         currentCotonomaId, currentMarkLabel)
-    ))
+    ), option => divOptionLabel(option, showRootMark, rootMarkLabel,
+        currentCotonomaId, currentMarkLabel)))
 
   def view(
       options: Seq[CotonomaOption],
@@ -85,8 +84,6 @@ object SelectCotonoma {
       options, value, placeholder, onChange, className, query, onQuery,
       emptyText, isLoading, isClearable, autoFocus, openAbove,
       context.i18n.text.Clear, context.i18n.text.SelectCotonoma_loading,
-      option => divOptionLabel(option, showRootMark, rootMarkLabel,
-        currentCotonomaId, currentMarkLabel),
       option => optionNode(option, showRootMark, rootMarkLabel,
         currentCotonomaId, currentMarkLabel)
     )
@@ -108,7 +105,6 @@ object SelectCotonoma {
       above: Boolean,
       clearText: String,
       loadingText: String,
-      render: CotonomaOption => ReactNode,
       node: CotonomaOption => VNode
   )
 
@@ -137,7 +133,7 @@ object SelectCotonoma {
 
   private var serial = 0
 
-  private val component = FunctionalComponent[Props] { p =>
+  private lazy val component = FunctionalComponent[(Props, CotonomaOption => ReactNode)] { case (p, render) =>
     val (listId, _) = useState {
       serial += 1
       s"cotonoma-list-$serial"
@@ -208,7 +204,7 @@ object SelectCotonoma {
           else if (p.edit.isEmpty || text.isEmpty) dismiss()
         })
       )(
-        p.selected.filter(_ => text.isEmpty).map(p.render),
+        p.selected.filter(_ => text.isEmpty).map(render),
         input(
           ref := field,
           role := "combobox",
@@ -284,7 +280,7 @@ object SelectCotonoma {
                     setMenu(Menu(true, Some(option.key)))
                 }),
                 onClick := (_ => if (!option.isDisabled) choose(Some(option)))
-              )(p.render(option))
+              )(render(option))
             }
           ))
         )

@@ -53,7 +53,7 @@ private[browser] object VBrowserShell {
 
   // SplitPane reparents the slot by remounting it. Keep its nested root
   // local to that mount, while the native child belongs to the whole visit.
-  private val slot = FunctionalComponent[(BrowserSession, String)] {
+  private lazy val slot = FunctionalComponent[(BrowserSession, String)] {
     case (session, text) =>
       val ref = VDomHost.useHost[dom.html.Div](
         v.div(v.className := "browser-webview-placeholder")(text)
@@ -62,7 +62,7 @@ private[browser] object VBrowserShell {
       r.div(r.className := "browser-webview-slot", r.ref := ref)()
   }
 
-  val component = FunctionalComponent[Props] { props =>
+  lazy val component = FunctionalComponent[Props] { props =>
     val url = props.initialUrl.getOrElse("")
     val (state, publish) = useState(State(url, url, props.initialUrl.nonEmpty))
     val (session, _) = useState(BrowserSession(props, state, s => publish(s)))
@@ -79,7 +79,7 @@ private[browser] object VBrowserShell {
     r.div(r.className := "browser-shell")(
       r.header(r.className := "browser-toolbar", r.ref := toolbarRef)(),
       r.main(r.className := "browser-surface")(
-        surface(
+        BrowserShell.surface(
           props,
           slot(
             (
@@ -101,8 +101,100 @@ private[browser] object VBrowserShell {
     )
   }
 
+  private val watch = new marubinotto.vdom.Controller.Kind[BrowserSession, Unit]((slot, _, _) =>
+    new marubinotto.vdom.Controller.Instance[BrowserSession] {
+      private var stop: () => Unit = () => ()
+      def mount(session: BrowserSession): Unit = stop = session.observe(slot)
+      def update(session: BrowserSession): Unit = ()
+      def dispose(): Unit = stop()
+    })
+
+  private[browser] def surface(p: ViewProps, state: State, session: BrowserSession): VNode = {
+    import marubinotto.components.SplitView
+    import SplitView.{Layout, Pane}
+    import v.{p as _, *}
+    val slot = div(className := "browser-webview-slot", watch.bind(session)(_ => ()))(
+      div(className := "browser-webview-placeholder")(
+        if (state.loading) p.text.BrowserShell_loadingPage else p.text.BrowserShell_pageReady))
+    def layout(width: Int, css: String) = Layout(true, width, css = css,
+      onResizing = _ => session.afterLayout(), onResizeEnd = () => session.resize())
+    val content = p.timeline.fold(slot) { timeline =>
+      def toggle(css: String, label: String, icon: String, open: Boolean) =
+        button(className := s"$css default", title := label, onClick := (_ => p.onTimelineOpenChange(open)))(
+          span(className := "material-symbols")(icon))
+      group(Some(s"${p.timelineOpened}-${p.timelineWidth}"))(
+        SplitView(layout(p.timelineWidth, "browser-main").copy(reverse = true,
+          resizable = p.timelineOpened, onPrimarySizeChanged = p.onTimelineWidthChange),
+          Pane(group()(
+            div(className := "pane-toggle")(
+              toggle("fold", "Fold", "arrow_right", false), toggle("unfold", "Unfold", "arrow_left", true)),
+            p.cotonomaSelect.map(select => div(className := "browser-timeline-focus")(select)),
+            timeline), if (p.timelineOpened) "browser-timeline pane" else "browser-timeline pane folded",
+            Option.when(!p.timelineOpened)(() => p.onTimelineOpenChange(true))),
+          Pane(slot, "browser-content")))
+    }
+    def close(): Unit = session.send(Panel(false, false))
+    if (state.trailOpen || state.downloadsOpen)
+      group(Some("trail-open"))(SplitView(layout(DefaultTrailWidth, "browser-with-trail"),
+        Pane(if (state.downloadsOpen) p.downloads(close) else p.trail(state.actualUrl, close, session.trail),
+          "browser-trail-sidebar"), Pane(content, "browser-trail-secondary")))
+    else content
+  }
+
+  // State changes can be emitted synchronously while receiving new native
+  // requests. Finish the current patch before rendering a later snapshot.
+  private val visit = new marubinotto.vdom.Controller.Kind[ViewProps, Unit]((host, _, _) =>
+    new marubinotto.vdom.Controller.Instance[ViewProps] {
+      private val root = new marubinotto.vdom.Root(host)
+      private var props: ViewProps = scala.compiletime.uninitialized
+      private var state: State = scala.compiletime.uninitialized
+      private var session: BrowserSession = scala.compiletime.uninitialized
+      private var busy = false
+      private var dirty = false
+      private var disposed = false
+
+      private def paint(): Unit = {
+        dirty = true
+        if (!busy && !disposed) {
+          busy = true
+          try while (dirty && !disposed) {
+            dirty = false
+            root.render(v.group()(
+              v.header(v.className := "browser-toolbar")(toolbar(props, state, session)),
+              v.main(v.className := "browser-surface")(surface(props, state, session))))
+          } finally busy = false
+        }
+      }
+      def mount(p: ViewProps): Unit = {
+        props = p
+        val url = p.initialUrl.getOrElse("")
+        state = State(url, url, p.initialUrl.nonEmpty)
+        session = BrowserSession(p, state, next => {
+          state = next
+          paint()
+        })
+        paint()
+        session.mount(host.querySelector(".browser-toolbar"))
+      }
+      def update(p: ViewProps): Unit = {
+        props = p
+        busy = true
+        try session.receive(p)
+        finally busy = false
+        paint()
+      }
+      def dispose(): Unit = {
+        disposed = true
+        try root.unmount()
+        finally if (session != null) session.dispose()
+      }
+    })
+
+  def view(props: ViewProps): VNode =
+    v.div(v.key := props.contentLabel, v.className := "browser-shell", visit.bind(props)(_ => ()))()
+
   private def toolbar(
-      props: Props,
+      props: Inputs[?],
       state: State,
       session: BrowserSession
   ): VNode = {

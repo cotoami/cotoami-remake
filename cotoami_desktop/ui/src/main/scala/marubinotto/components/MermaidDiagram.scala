@@ -66,7 +66,7 @@ object MermaidDiagram {
     state
   }
 
-  private val component = FunctionalComponent[Props] { props =>
+  private lazy val component = FunctionalComponent[Props] { props =>
     val source = props.source
     val container = useDomRef[dom.html.Div]()
     val state = useDiagram(container, source, props.dark)

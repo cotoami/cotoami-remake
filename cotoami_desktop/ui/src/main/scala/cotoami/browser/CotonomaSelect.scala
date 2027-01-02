@@ -205,6 +205,48 @@ object CotonomaSelect {
         )
     }
 
+  private[browser] def tree(
+      model: Model,
+      app: CotoamiModel,
+      dispatch: Msg => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    given Context = app
+    val focused =
+      model.selected
+        .orElse(app.repo.currentCotonoma.map(new ExistingCotonoma(_)))
+    v.div(v.className := "browser-cotonoma-select-with-create")(
+      SelectCotonoma.view(
+        className = "browser-cotonoma-select",
+        options =
+          if (model.query.isBlank()) model.historyOptions
+          else model.options,
+        placeholder = app.i18n.text.Cotonoma,
+        value = focused,
+        query = model.query,
+        onQuery = Some(input => dispatch(Msg.QueryInput(input))),
+        emptyText = app.i18n.text.ModalRepost_typeCotonomaName,
+        isLoading = model.pending.nonEmpty,
+        isClearable = true,
+        onChange = option => {
+          dispatch(Msg.Selected(option))
+        }
+      ),
+      model.selected.collect { case _: NewCotonoma =>
+        v.button(
+          v.className := "browser-action create-cotonoma",
+          v.`type` := "button",
+          v.title := app.i18n.text.SelectCotonoma_newCotonoma,
+          v.ariaLabel := app.i18n.text.SelectCotonoma_newCotonoma,
+          v.disabled := model.creating,
+          v.ariaBusy := model.creating.toString,
+          v.onClick := (_ => dispatch(Msg.CreateSelected))
+        )(v.span(v.className := "material-symbols")("add"))
+      },
+      model.error.map(error => v.div(v.className := "error")(error))
+    )
+  }
+
   def view(
       model: Model,
       app: CotoamiModel,

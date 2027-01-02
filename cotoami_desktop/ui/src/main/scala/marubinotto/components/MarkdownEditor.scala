@@ -82,7 +82,7 @@ object MarkdownEditor {
       )
     )
 
-  val component = FunctionalComponent[Props] { props =>
+  lazy val component = FunctionalComponent[Props] { props =>
     val textareaRef = useDomRef[dom.HTMLTextAreaElement]()
     val highlightRef = useDomRef[dom.HTMLPreElement]()
     val lineNumbersRef = useDomRef[dom.HTMLDivElement]()

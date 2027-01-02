@@ -25,7 +25,7 @@ private[subparts] object ArticleLists {
   }
 }
 
-private[subparts] final class ArticleLists(view: TimelineView)(
+private[cotoami] final class ArticleLists(view: TimelineView)(
     using context: Context, dispatch: Into[Msg] => Unit
 ) {
   import v.*

@@ -47,7 +47,7 @@ private[subparts] object DraftEditor {
   def view(p: Props): marubinotto.vdom.VNode =
     v.div(v.className := "draft-host", controller.bind(p)(_ => ()))()
 
-  private val host = FunctionalComponent[Props] { p =>
+  private lazy val host = FunctionalComponent[Props] { p =>
     val element = useDomRef[dom.html.Div]()
     val current = useRef(Option.empty[Session])
     val restoreFocus = useRef(Option.empty[String])

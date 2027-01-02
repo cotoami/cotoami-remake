@@ -12,6 +12,7 @@ import org.scalajs.dom
 import org.scalajs.dom.URL
 
 import marubinotto.react.ReactNode
+import marubinotto.vdom.{VNode, html as v}
 
 import io.circe.{Decoder, Encoder}
 import io.circe.generic.semiauto._
@@ -115,6 +116,15 @@ object App {
 
   def isCurrentWindow(url: URL): Boolean =
     propsFromUrl(url).nonEmpty
+
+  private[browser] def runCandidate(container: dom.Element): IO[Unit] =
+    propsFromUrl(new URL(dom.window.location.href)).map { props =>
+      Browser.runWith[Model, Msg, VNode](container, marubinotto.fui.Renderer.vdom) { enqueue =>
+        val timeline = new cotoami.subparts.TimelineView(enqueue)
+        marubinotto.fui.ViewProgram[Model, Msg, VNode](init(props),
+          (model, dispatch) => tree(props, model, dispatch, timeline), update, subscriptions)
+      }
+    }.getOrElse(IO(renderEmpty(container)))
 
   def run(container: dom.Element): IO[Unit] =
     propsFromUrl(new URL(dom.window.location.href))
@@ -562,17 +572,11 @@ object App {
       dispatch: Msg => Unit,
       timeline: Option[cotoami.subparts.TimelineView]
   ): ReactNode = {
-    val uiState = model.app.uiState.getOrElse(UiState())
-    val timelineOpened = uiState.paneOpened(BrowserShell.TimelinePaneName)
-    val timelineWidth = uiState.paneSizes.getOrElse(
-      BrowserShell.TimelinePaneName,
-      BrowserShell.DefaultTimelineWidth
-    )
     val appDispatch: Into[AppMsg] => Unit =
       cotoami.Main.AppDispatch(msg => dispatch(Msg.AppMsg(msg)), timeline)
     given Context = model.app
     given (Into[AppMsg] => Unit) = appDispatch
-    val timelineEditorHeight = uiState.paneSizes.getOrElse(
+    val timelineEditorHeight = model.app.uiState.getOrElse(UiState()).paneSizes.getOrElse(
       CotoTimeline.EditorPaneName,
       CotoTimeline.DefaultEditorHeight
     )
@@ -587,19 +591,10 @@ object App {
         msg => dispatch(Msg.CotonomaSelectMsg(msg))
       )
 
-    BrowserShell.component(
-      BrowserShell.Props(
-        contentLabel = props.contentLabel,
-        initialUrl = props.initialUrl,
-        app = model.app,
-        title = model.title,
-        mode = BrowserShell.Mode.Standalone,
-        layoutKey = "standalone",
-        text = model.app.i18n.text,
-        timeline = cotoTimeline.timeline.map(content =>
-          ImageViewer.labels.Provider(model.app.i18n.text.imageViewer)(content)
-        ),
-        cotonomaSelect = cotoTimeline.cotonomaSelect,
+    BrowserShell.component(inputs(props, model, dispatch,
+      cotoTimeline.timeline.map(content =>
+        ImageViewer.labels.Provider(model.app.i18n.text.imageViewer)(content)),
+      cotoTimeline.cotonomaSelect,
         trail = (currentUrl, onClose, onNavigate) =>
           BrowserTrail.view(
             model = model.trail,
@@ -618,7 +613,58 @@ object App {
             deleteTitle = model.app.i18n.text.Delete,
             onClose = onClose,
             dispatch = msg => dispatch(Msg.BrowserDownloadsMsg(msg))
-          ),
+          )))
+  }
+
+  private def tree(props: Props, model: Model, dispatch: Msg => Unit,
+      timeline: cotoami.subparts.TimelineView): VNode = {
+    given Context = model.app
+    given (Into[AppMsg] => Unit) =
+      cotoami.Main.AppDispatch(msg => dispatch(Msg.AppMsg(msg)), Some(timeline))
+    val text = model.app.i18n.text
+    val content = model.databaseFolder.map { _ =>
+      val height = model.app.uiState.getOrElse(UiState()).paneSizes.getOrElse(
+        CotoTimeline.EditorPaneName, CotoTimeline.DefaultEditorHeight)
+      v.group()(
+        model.app.repo.currentCotonoma.filter(_ => model.app.repo.canPostCoto).map(room =>
+          SectionFlowInput.view(model.app.flowInput, room, new cotoami.subparts.ArticleLists(timeline),
+            height, size => dispatch(Msg.AppMsg(AppMsg.ResizePane(CotoTimeline.EditorPaneName, size))),
+            SectionFlowInput.Options(showOpenNewCotoModal = false, allowCotonomaForm = false,
+              showPostTo = false, persistDraft = false))),
+        SectionTimeline.view(model.app.timeline, timeline,
+          SectionTimeline.Options(showItoTraversalParts = false))
+          .getOrElse(v.div(v.className := "browser-timeline-empty")()))
+    }
+    val select = model.databaseFolder.map(_ => CotonomaSelect.tree(model.cotonomaSelect,
+      model.app, msg => dispatch(Msg.CotonomaSelectMsg(msg))))
+    VBrowserShell.view(inputs(props, model, dispatch, content, select,
+      (url, close, navigate) => v.div(v.className := "browser-trail-pane")(
+        BrowserTrail.listView(model.trail, url, text.BrowserShell_trail, text.BrowserShell_trailEmpty,
+          close, navigate, msg => dispatch(Msg.BrowserTrailMsg(msg)))),
+      close => v.div(v.className := "browser-trail-pane browser-downloads-pane")(
+        BrowserDownloads.listView(model.downloads, text.BrowserShell_downloads,
+          text.BrowserShell_downloadsEmpty, text.Delete, close, msg => dispatch(Msg.BrowserDownloadsMsg(msg))))))
+  }
+
+  private def inputs[A](props: Props, model: Model, dispatch: Msg => Unit,
+      timeline: Option[A], select: Option[A],
+      trail: (String, () => Unit, BrowserTrail.NavigationRequest => Unit) => A,
+      downloads: (() => Unit) => A): BrowserShell.Inputs[A] = {
+    val uiState = model.app.uiState.getOrElse(UiState())
+    val timelineOpened = uiState.paneOpened(BrowserShell.TimelinePaneName)
+    val timelineWidth = uiState.paneSizes.getOrElse(
+      BrowserShell.TimelinePaneName,
+      BrowserShell.DefaultTimelineWidth
+    )
+    BrowserShell.Inputs(
+        contentLabel = props.contentLabel,
+        initialUrl = props.initialUrl,
+        app = model.app,
+        title = model.title,
+        mode = BrowserShell.Mode.Standalone,
+        layoutKey = "standalone",
+        text = model.app.i18n.text,
+        timeline = timeline, cotonomaSelect = select, trail = trail, downloads = downloads,
         downloadsVisible = model.downloads.nonEmpty,
         downloadsBusy = model.downloads.downloading,
         downloadsOpenRequest = model.downloadsOpenRequest,
@@ -649,7 +695,6 @@ object App {
           capture => dispatch(Msg.BrowserSelectionPosted(capture)),
         onOpenAsWindow = None,
         onClose = None
-      )
     )
   }
 
