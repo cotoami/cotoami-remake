@@ -63,6 +63,36 @@ object SelectCotonoma {
         currentCotonomaId, currentMarkLabel)
     ))
 
+  def view(
+      options: Seq[CotonomaOption],
+      value: Option[CotonomaOption],
+      placeholder: String,
+      onChange: Option[CotonomaOption] => Unit,
+      className: String = "",
+      query: String = "",
+      onQuery: Option[String => Unit] = None,
+      emptyText: String = "",
+      showRootMark: Boolean = false,
+      rootMarkLabel: Option[String] = None,
+      currentCotonomaId: Option[Id[Cotonoma]] = None,
+      currentMarkLabel: Option[String] = None,
+      isLoading: Boolean = false,
+      isClearable: Boolean = false,
+      autoFocus: Boolean = false,
+      openAbove: Boolean = false
+  )(using context: Context): VNode = {
+    val props = Props(
+      options, value, placeholder, onChange, className, query, onQuery,
+      emptyText, isLoading, isClearable, autoFocus, openAbove,
+      context.i18n.text.Clear, context.i18n.text.SelectCotonoma_loading,
+      option => divOptionLabel(option, showRootMark, rootMarkLabel,
+        currentCotonomaId, currentMarkLabel),
+      option => optionNode(option, showRootMark, rootMarkLabel,
+        currentCotonomaId, currentMarkLabel)
+    )
+    v.div(v.className := s"cotonoma-select $className", controller.bind(props)(_ => ()))()
+  }
+
   private case class Props(
       options: Seq[CotonomaOption],
       selected: Option[CotonomaOption],
@@ -119,73 +149,9 @@ object SelectCotonoma {
     // The app processes messages asynchronously. Keep the input synchronous
     // for caret and IME updates, hiding previous results until the caller catches up.
     val (text, setText) = useState(p.query)
-    val options = if (text == p.query) p.options else Seq.empty
-    val loading = p.loading || text != p.query
-    val keys = options.filterNot(_.isDisabled).map(_.key)
-    val active = menu.active(keys)
-    val activeIndex = options.indexWhere(o => active.contains(o.key))
-    val current = options.lift(activeIndex)
-    val activeId = current.map(_ => s"$listId-$activeIndex")
-    val canClear = p.clearable && p.selected.nonEmpty
-
-    def show(up: Boolean = false): Unit =
-      setMenu(Menu(true, p.selected.map(_.key).filter(keys.contains)
-        .orElse(if (up) keys.lastOption else keys.headOption)))
-
-    def dismiss(): Unit = {
-      setMenu(Menu())
-      if (text.nonEmpty) {
-        setText("")
-        p.edit.foreach(_(""))
-      }
-    }
-
-    def choose(option: Option[CotonomaOption]): Unit = {
-      setMenu(Menu())
-      setText("")
-      p.select(option)
-    }
-
-    def handleKey(e: SyntheticKeyboardEvent[dom.html.Input]): Unit = {
-      if (composing.current || e.keyCode == 229 || e.nativeEvent.isComposing) {
-        e.stopPropagation()
-        return
-      }
-      def consume(): Unit = {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-      e.key match {
-        case "ArrowDown" | "ArrowUp" if !menu.open =>
-          consume()
-          show(e.key == "ArrowUp")
-        case "ArrowDown" | "ArrowUp" | "Home" | "End" | "PageDown" | "PageUp"
-            if menu.open =>
-          consume()
-          setMenu(menu.move(keys, e.key))
-        case "Escape" if menu.open =>
-          consume()
-          dismiss()
-        case "Tab" if menu.open && !e.shiftKey && current.nonEmpty &&
-            !p.selected.exists(o => active.contains(o.key)) =>
-          consume()
-          choose(current)
-        case "Enter" if menu.open =>
-          consume()
-          current.foreach(o => choose(Some(o)))
-        case " " if text.isEmpty =>
-          consume()
-          if (menu.open) current.foreach(o => choose(Some(o))) else show()
-        case "Enter" if p.edit.isEmpty =>
-          consume()
-          show()
-        case "Backspace" | "Delete" if canClear && text.isEmpty =>
-          consume()
-          choose(None)
-        case _ =>
-      }
-    }
-
+    val state = new State(p, menu, text, m => setMenu(m), t => setText(t),
+      () => composing.current, () => field.value, listId)
+    import state.*
     // The popup is conditional. Mount its rows before measuring or scrolling it.
     if (PanelBuild.lists) {
       val root = useRef(Option.empty[Root])
@@ -196,26 +162,7 @@ object SelectCotonoma {
           root.current = None
         }
       }, Seq(menu.open))
-      useLayoutEffect(() => root.current.foreach(_.render(v.group()(
-          Option.when(options.isEmpty)(
-            v.div(v.className := "select-empty")(if (loading) p.loadingText else p.emptyText)
-          ),
-          options.zipWithIndex.map { case (option, i) =>
-            v.div(
-              v.key := option.key,
-              v.id := s"$listId-$i",
-              v.role := "option",
-              v.attr("aria-selected") := p.selected.exists(_.key == option.key).toString,
-              v.attr("aria-disabled") := option.isDisabled.toString,
-              v.className := (if (active.contains(option.key)) "highlighted" else ""),
-              v.onMouseMove := (_ => {
-                if (!option.isDisabled && !active.contains(option.key))
-                  setMenu(Menu(true, Some(option.key)))
-              }),
-              v.onClick := (_ => if (!option.isDisabled) choose(Some(option)))
-            )(p.node(option))
-          }
-      ))))
+      useLayoutEffect(() => root.current.foreach(_.render(rows)))
     }
 
     useLayoutEffect(() => {
@@ -278,7 +225,7 @@ object SelectCotonoma {
           placeholder := Option.when(p.selected.isEmpty)(p.placeholder),
           onCompositionStart := (_ => composing.current = true),
           onCompositionEnd := (_ => composing.current = false),
-          onKeyDown := handleKey,
+          onKeyDown := (e => handleKey(e.nativeEvent, () => e.stopPropagation())),
           onInput := (e => {
             setText(e.currentTarget.value)
             p.edit.foreach(_(e.currentTarget.value))
@@ -344,6 +291,234 @@ object SelectCotonoma {
       )
     )
   }
+
+  private final class State(p: Props, menu: Menu, text: String,
+      setMenu: Menu => Unit, setText: String => Unit, composing: () => Boolean,
+      field: () => Option[dom.html.Input], listId: String) {
+    val options = if (text == p.query) p.options else Seq.empty
+    val loading = p.loading || text != p.query
+    val keys = options.filterNot(_.isDisabled).map(_.key)
+    val active = menu.active(keys)
+    val activeIndex = options.indexWhere(o => active.contains(o.key))
+    val current = options.lift(activeIndex)
+    val activeId = current.map(_ => s"$listId-$activeIndex")
+    val canClear = p.clearable && p.selected.nonEmpty
+
+    def show(up: Boolean = false): Unit =
+      setMenu(Menu(true, p.selected.map(_.key).filter(keys.contains)
+        .orElse(if (up) keys.lastOption else keys.headOption)))
+
+    def dismiss(): Unit = {
+      if (text.nonEmpty) {
+        setText("")
+        p.edit.foreach(_(""))
+      }
+      setMenu(Menu())
+    }
+
+    def choose(option: Option[CotonomaOption]): Unit = {
+      setText("")
+      setMenu(Menu())
+      p.select(option)
+    }
+
+    def handleKey(e: dom.KeyboardEvent, stop: () => Unit): Unit = {
+      if (composing() || e.keyCode == 229 || e.isComposing) {
+        stop()
+        return
+      }
+      def consume(): Unit = {
+        e.preventDefault()
+        stop()
+      }
+      e.key match {
+        case "ArrowDown" | "ArrowUp" if !menu.open =>
+          consume()
+          show(e.key == "ArrowUp")
+        case "ArrowDown" | "ArrowUp" | "Home" | "End" | "PageDown" | "PageUp"
+            if menu.open =>
+          consume()
+          setMenu(menu.move(keys, e.key))
+        case "Escape" if menu.open =>
+          consume()
+          dismiss()
+        case "Tab" if menu.open && !e.shiftKey && current.nonEmpty &&
+            !p.selected.exists(o => active.contains(o.key)) =>
+          consume()
+          choose(current)
+        case "Enter" if menu.open =>
+          consume()
+          current.foreach(o => choose(Some(o)))
+        case " " if text.isEmpty =>
+          consume()
+          if (menu.open) current.foreach(o => choose(Some(o))) else show()
+        case "Enter" if p.edit.isEmpty =>
+          consume()
+          show()
+        case "Backspace" | "Delete" if canClear && text.isEmpty =>
+          consume()
+          choose(None)
+        case _ =>
+      }
+    }
+
+    def rows: VNode = v.group()(
+          Option.when(options.isEmpty)(
+            v.div(v.className := "select-empty")(if (loading) p.loadingText else p.emptyText)
+          ),
+          options.zipWithIndex.map { case (option, i) =>
+            v.div(
+              v.key := option.key,
+              v.id := s"$listId-$i",
+              v.role := "option",
+              v.attr("aria-selected") := p.selected.exists(_.key == option.key).toString,
+              v.attr("aria-disabled") := option.isDisabled.toString,
+              v.className := (if (active.contains(option.key)) "highlighted" else ""),
+              v.onMouseMove := (_ => {
+                if (!option.isDisabled && !active.contains(option.key))
+                  setMenu(Menu(true, Some(option.key)))
+              }),
+              v.onClick := (_ => if (!option.isDisabled) choose(Some(option)))
+            )(p.node(option))
+          }
+    )
+
+    def content(compose: Boolean => Unit): VNode = v.group()(
+      v.div(
+        v.className := "select-field",
+        v.onMouseDown := (e => {
+          if (e.target != field().orNull) e.preventDefault()
+        }),
+        v.onClick := (_ => {
+          field().foreach(_.focus())
+          if (!menu.open) show()
+          else if (p.edit.isEmpty || text.isEmpty) dismiss()
+        })
+      )(
+        p.selected.filter(_ => text.isEmpty).map(p.node),
+        v.input(
+          v.role := "combobox",
+          v.attr("aria-label") := p.placeholder,
+          v.attr("aria-describedby") := s"$listId-status",
+          v.attr("aria-expanded") := menu.open.toString,
+          v.attr("aria-controls").optional(Option.when(menu.open)(listId)),
+          v.attr("aria-activedescendant").optional(activeId),
+          v.attr("aria-autocomplete") := (if (p.edit.isDefined) "list" else "none"),
+          v.attr("autocomplete") := "off",
+          v.autoFocus := p.autofocus,
+          v.readOnly := p.edit.isEmpty,
+          v.value := text,
+          v.placeholder.optional(Option.when(p.selected.isEmpty)(p.placeholder)),
+          v.onCompositionStart := (_ => compose(true)),
+          v.onCompositionEnd := (_ => compose(false)),
+          v.onKeyDown := (e => handleKey(e, () => e.stopPropagation())),
+          v.onInput := (e => {
+            setText(e.currentTarget.asInstanceOf[dom.html.Input].value)
+            p.edit.foreach(_(e.currentTarget.asInstanceOf[dom.html.Input].value))
+            setMenu(Menu(true))
+          }),
+          v.onBlur := (_ => dismiss())
+        ),
+        Option.when(canClear)(
+          v.button(
+            v.className := "select-clear",
+            v.`type` := "button",
+            v.tabIndex := -1,
+            v.attr("aria-label") := p.clearText,
+            v.onClick := (e => {
+              e.stopPropagation()
+              field().foreach(_.focus())
+              choose(None)
+            })
+          )("×")
+        ),
+        v.span(v.className := "select-arrow", v.attr("aria-hidden") := "true")(
+          if (loading) "…" else PanelNodes.icon("expand_more")
+        )
+      ),
+      v.span(v.id := s"$listId-status", v.className := "select-status", v.role := "status")(
+        if (loading) p.loadingText
+        else if (menu.open && options.isEmpty) p.emptyText
+        else if (menu.open) options.size.toString
+        else p.selected.fold("")(_.label)
+      ),
+      Option.when(menu.open)(
+        v.div(
+          v.id := listId,
+          v.role := "listbox",
+          v.attr("popover") := "manual",
+          v.attr("aria-label") := p.placeholder,
+          v.attr("aria-busy") := loading.toString,
+          v.className := "select-menu",
+          v.onMouseDown := (_.preventDefault())
+        )(
+          rows
+        )
+      )
+    )
+  }
+
+  private val controller = new marubinotto.vdom.Controller.Kind[Props, Unit]((host, _, _) =>
+    new marubinotto.vdom.Controller.Instance[Props] {
+      serial += 1
+      private val listId = s"cotonoma-list-$serial"
+      private val root = new Root(host)
+      private var p: Props = scala.compiletime.uninitialized
+      private var menu = Menu()
+      private var text = ""
+      private var composing = false
+      private var previous = Option.empty[(String, String)]
+      private def field = Option(host.querySelector("input")).map(_.asInstanceOf[dom.html.Input])
+      private def list = Option(host.querySelector(".select-menu")).map(_.asInstanceOf[dom.html.Div])
+      val reposition: js.Function1[dom.Event, Unit] = _ =>
+        for (anchor <- field; popup <- list)
+          positionMenu(anchor, popup, p.above)
+
+      private def listen(open: Boolean): Unit =
+        if (open) {
+          dom.window.addEventListener("resize", reposition)
+          dom.window.addEventListener("scroll", reposition, true)
+        } else {
+          dom.window.removeEventListener("resize", reposition)
+          dom.window.removeEventListener("scroll", reposition, true)
+        }
+
+      private def change(next: Menu): Unit = {
+        if (next.open != menu.open) listen(next.open)
+        menu = next
+        render()
+      }
+      def mount(props: Props): Unit = {
+        text = props.query
+        update(props)
+        if (props.autofocus) field.foreach(_.focus())
+      }
+      def update(props: Props): Unit = {
+        p = props
+        render()
+      }
+      private def render(): Unit = {
+        val state = new State(p, menu, text, change, t => text = t, () => composing, () => field, listId)
+        root.render(state.content(b => composing = b))
+        if (menu.open) reposition(null)
+        val next = state.activeId.zip(state.active)
+        if (next != previous) for {
+          popup <- list
+          rowId <- state.activeId
+          row <- Option(dom.document.getElementById(rowId)).map(_.asInstanceOf[dom.HTMLElement])
+        } {
+          if (row.offsetTop < popup.scrollTop) popup.scrollTop = row.offsetTop
+          else if (row.offsetTop + row.offsetHeight > popup.scrollTop + popup.clientHeight)
+            popup.scrollTop = row.offsetTop + row.offsetHeight - popup.clientHeight
+        }
+        previous = next
+      }
+      def dispose(): Unit = {
+        listen(false)
+        root.unmount()
+      }
+    }
+  )
 
   // Use the top layer to escape scrolling containers inside dialogs.
   private def positionMenu(

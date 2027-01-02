@@ -474,6 +474,7 @@ object Modal {
 
   private[subparts] def topDialog(model: AppModel)(using Context, Into[AppMsg] => Unit): Option[Dialog] =
     model.modalStack.top.flatMap {
+      case Repost(m) => ArticleLists.current.map(ModalRepost.spec(m, _))
       case Selection(m) if PanelBuild.selection => ArticleLists.current.map(ModalSelection.spec(m, _))
       case EditIto(m) => ArticleLists.current.map(ModalEditIto.spec(m, _))
       case NewIto(m) => ArticleLists.current.map(ModalNewIto.spec(m, _))

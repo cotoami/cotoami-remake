@@ -463,6 +463,37 @@ object NavigationChecks {
         require(reads.size == count)
         render(ReactNode.empty)
       }
+      if (PanelBuild.dialogs && PanelBuild.lists) {
+        val disabled = new SelectCotonoma.ExistingCotonoma(a, true)
+        val dest = new SelectCotonoma.ExistingCotonoma(b)
+        val repost = ModalRepost.Model(source, source, Seq(a), options = Seq(disabled, dest))
+        showDialog(pin, 18, Modal.Repost(repost))
+        val field = el(".repost input").asInstanceOf[dom.html.Input]
+        field.click()
+        require(el(".select-menu .highlighted").textContent.contains(b.name))
+        field.value = "部"
+        import scala.scalajs.js
+        def event(name: String): Unit = field.dispatchEvent(
+          js.Dynamic.newInstance(js.Dynamic.global.window.Event)(name).asInstanceOf[dom.Event])
+        event("input")
+        require(el(".select-menu .highlighted") == null)
+        showDialog(pin, 19, Modal.Repost(repost.copy(query = "部")))
+        require(field == el(".repost input"))
+        def enter(): Unit = field.dispatchEvent(js.Dynamic.newInstance(
+          js.Dynamic.global.window.KeyboardEvent)("keydown", js.Dynamic.literal(key = "Enter")).asInstanceOf[dom.Event])
+        val count = calls.size
+        event("compositionstart")
+        enter()
+        require(calls.size == count)
+        event("compositionend")
+        enter()
+        require(calls.last == (19 -> ModalRepost.Msg.CotonomaSelected(Some(dest)).into))
+        require(el(".select-menu") == null && field.value.isEmpty)
+        showDialog(pin, 20, Modal.Repost(repost.copy(dest = Some(dest))))
+        button(".select-clear").click()
+        require(calls.last == (20 -> ModalRepost.Msg.CotonomaSelected(None).into))
+        field.click()
+      }
       val initial = ModalPromote.Model(source)._1
       def promote(m: ModalPromote.Model): Unit = render(ModalPromote(m)(using pin, send(13)))
       promote(initial)

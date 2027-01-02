@@ -230,6 +230,52 @@ object ModalRepost {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[subparts] def spec(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog = Modal.Dialog("repost", Coto.RepostIconName,
+    context.i18n.text.ModalRepost_title, v.group()(
+      v.section(v.className := "repost-form")(
+        SelectCotonoma.view(
+          options = model.options,
+          placeholder = s"${context.i18n.text.ModalRepost_repostTo}...",
+          value = model.dest,
+          query = model.query,
+          onQuery = Some(input => dispatch(Msg.CotonomaQueryInput(input))),
+          emptyText = context.i18n.text.ModalRepost_typeCotonomaName,
+          showRootMark = true,
+          rootMarkLabel = Some(context.i18n.text.ModalRepost_root),
+          isLoading = model.pending.nonEmpty,
+          isClearable = true,
+          autoFocus = true,
+          onChange = option => {
+            dispatch(Msg.CotonomaSelected(option))
+          }
+        ),
+        v.button(v.className := "repost", v.`type` := "button",
+          v.disabled := !model.readyToRepost, v.ariaBusy := model.reposting.toString,
+          v.onClick := (_ => dispatch(Msg.Repost)))(PanelNodes.icon(Coto.RepostIconName))
+      ),
+      lists.embedded(model.originalCoto),
+      v.section(v.className := "already-posted-in")(
+        v.h2()(s"${context.i18n.text.ModalRepost_alreadyPostedIn}:"),
+        ScrollArea.view(posted(model))
+      )
+    ), Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.Repost]))), model.error)
+
+  private def posted(model: Model)(using context: Context) =
+    v.ul()(
+    model.alreadyPostedIn.reverse.map { room =>
+      val nodes = context.repo.nodes
+      v.li()(
+        nodes.get(room.nodeId).map(PanelNodes.image(_)),
+        v.span(v.className := "cotonoma-name")(room.name),
+        Option.when(nodes.isNodeRoot(room))(
+          v.span(v.className := "root-mark")(s"(${context.i18n.text.ModalRepost_root})")
+        )
+      )
+    }
+    )
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
@@ -295,18 +341,7 @@ object ModalRepost {
     section(className := "already-posted-in")(
       h2()(s"${context.i18n.text.ModalRepost_alreadyPostedIn}:"),
       if (PanelBuild.dialogs)
-        PanelNodes.scroll(PanelNodes.Scroll(v.ul()(
-          model.alreadyPostedIn.reverse.map { room =>
-            val nodes = context.repo.nodes
-            v.li()(
-              nodes.get(room.nodeId).map(PanelNodes.image(_)),
-              v.span(v.className := "cotonoma-name")(room.name),
-              Option.when(nodes.isNodeRoot(room))(
-                v.span(v.className := "root-mark")(s"(${context.i18n.text.ModalRepost_root})")
-              )
-            )
-          }
-        )))
+        PanelNodes.scroll(PanelNodes.Scroll(posted(model)))
       else ScrollArea()(
         ul()(
           model.alreadyPostedIn.reverse.map(cotonoma =>
