@@ -3256,3 +3256,50 @@ jsdom にない HTMLElement と cancelAnimationFrame は試験側で補った。
 通常データ、WebView 下書き、Rust 許可リストには触れず、次の隔離 ID は110755以降。
 次は6k（上の表）。6i・6j の React 外枠を含めて親の移行時に引き継ぎ、
 両ルートの独立リンクと起動・解放を確認するまで React 除去に進まない。
+
+## 6k — 親と子の統合（部分移行）
+
+26fe2021 から開始。既定切替なし。6i・6j の候補を使用。
+
+- c155dbbe。検索の見出しから一覧、システムメッセージの閉じるボタンから
+  末尾までを各 section 内の単一ツリーに統合。ScrollArea.view は通常の
+  自動非表示、末尾通知、メッセージ追従用。監視とタイマー管理は既存経路と共有し、
+  ドラッグは Controller ごとに保持。保存位置復元や横方向の自動移動が必要な
+  呼出元は従来経路のまま。AppFooter.content、ViewConnectionStatus.iconView
+  と PaneFlow.navigation は VNode として取り出せる。
+- 6bd019a1。Modal.topDialog は最上段の Confirm、AppUpdate、ParentSync、
+  SwitchNode、NewClient、NewPassword（専用フラグ併用）、InputPassword、
+  SetOwnerPassword に対応。Dialog.view は直接描画用。選択画面の上に
+  Confirm を表示した際、dialog 全体を交換する試作で SelectionDialogSpec の
+  フォーカス保持に失敗。混在中の shell は React の共通 close を維持し、
+  タイトルと本文を VDOM に渡す。本文に画面別キーを付けた。既存判定は維持。
+  PaneStock.mapContent は地図と向き変更・別窓ボタンを一緒に描画。
+- 311a966d。ModelessGeomap のレイヤー内で measuredPanel がサイズと位置、
+  四隅のリサイズ、ドラッグ、ウィンドウと文書のリスナー解放を担当。
+  ModelessCoto の候補はタイトルと閉じるボタンを統合。配置範囲の切替や
+  サイズ固定なしの汎用フレームは従来経路を使う。
+
+回帰試験では検索末尾の通知と破棄後の無通知、スクロールバーを掴んだまま
+再描画・破棄した場合の接続中のキャプチャ解除、スタックを戻した後の旧ボタン、
+地図の向き変更、モデルレスの移動・リサイズ・破棄後のイベントを確認。
+
+10F への引継ぎ。Main は Renderer.react、browser/App は Renderer.react と
+空画面の ReactDOMClient.createRoot を使用中。AppBody と AppMain の
+SplitPane 以下は独立リンクの前提を満たさない。未対応の最上段は
+Welcome、Promote、EditIto、Selection、NewIto、Incorporate、NodeIcon、
+Clients、Repost。topDialog の None を空画面と解釈せず remaining で表示する。
+PaneFlow のエディター、詳細、タイムラインの保存位置と MotionList、
+PaneStock の分割・ブラウザー・ピンと辿りの監視・計測、他のモデルレスと
+各 React ホストも残る。両ルートの独立リンクと起動・解放まで React 除去は保留。
+実機の地図位置・ズーム・リサイズ、スクロール、フォーカス、物理 J1–7、
+ネイティブ子と購読の解放は未確認。通常データ、既存 WebView 下書き、
+Rust 許可リストに変更なし。隔離 ID は110755以降から。性能は全体移行後に再検討。
+
+UI で COTOAMI_VDOM_ 接頭辞の LISTS、TIMELINE、BROWSER、NAVIGATION、
+DIALOGS、SELECTION、SEARCH_HEADER、FLOW_HEADER、MESSAGES、STATUS、
+NEW_PASSWORD、FOOTER を1にした候補と既定で sbt test fullLinkJS、
+node_modules/.bin/vite build を実施。各337件と両ビルド成功。
+target/6k-candidate-vite と target/6k-default-vite の JS で posts motion-list
+は候補のみ。cotoamiMetrics、TimelineSlice、timelineReplay は双方なし。
+同じ候補に COTOAMI_VDOM_PATH=0 を加えた9スイート35件と
+node --test src/test/js/*.test.js の23件も成功。生成設定は既定に復元済み。
