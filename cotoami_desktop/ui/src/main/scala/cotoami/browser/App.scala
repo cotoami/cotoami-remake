@@ -12,8 +12,6 @@ import org.scalajs.dom
 import org.scalajs.dom.URL
 
 import marubinotto.react.ReactNode
-import marubinotto.react.ReactDOMClient
-import marubinotto.react.html._
 
 import io.circe.{Decoder, Encoder}
 import io.circe.generic.semiauto._
@@ -134,7 +132,13 @@ object App {
           )
         }
       )
-      .getOrElse(IO(ReactDOMClient.createRoot(container).render(div())))
+      .getOrElse(IO(renderEmpty(container)))
+
+  private[browser] def renderEmpty(container: dom.Element): Unit = {
+    container.textContent = ""
+    container.appendChild(container.ownerDocument.createElement("div"))
+    ()
+  }
 
   def emitDatabaseFocus(model: CotoamiModel): Cmd.One[AppMsg] =
     Cmd(IO {

@@ -31,3 +31,22 @@ class BrowserShellSpec extends AnyFunSuite {
     )
   }
 }
+
+@scala.scalajs.js.native
+@scala.scalajs.js.annotation.JSImport("jsdom", "JSDOM")
+private class EmptyBrowserDOM(@scala.annotation.unused markup: String) extends scala.scalajs.js.Object {
+  val window: org.scalajs.dom.Window = scala.scalajs.js.native
+}
+
+class EmptyBrowserSpec extends AnyFunSuite {
+  test("an empty browser entry replaces stale content on each mount") {
+    val window = new EmptyBrowserDOM("<main>old</main>").window
+    try {
+      val host = window.document.querySelector("main")
+      App.renderEmpty(host)
+      host.firstChild.textContent = "stale"
+      App.renderEmpty(host)
+      assert(host.innerHTML == "<div></div>")
+    } finally window.close()
+  }
+}
