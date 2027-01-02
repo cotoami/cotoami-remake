@@ -279,9 +279,13 @@ object ModalRepost {
         PartsCoto.addressRemoteAuthor(coto)
       ),
       div(className := "body")(
-        ScrollArea()(
-          PartsCoto.divContentPreview(coto)
-        )
+        cotoami.subparts.ArticleLists.current.map(lists =>
+          PanelNodes.scroll(PanelNodes.Scroll(lists.preview(coto)))
+        ).getOrElse {
+          ScrollArea()(
+            PartsCoto.divContentPreview(coto)
+          )
+        }
       )
     )
 

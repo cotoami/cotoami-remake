@@ -99,23 +99,24 @@ object ModalSelection {
         )(label)
       )
 
-  // Keep the snapshot, keyed articles and rich previews in the same React tree.
   private def previews(cotos: Cotos)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
     ScrollArea(className = Some("selected-cotos"))(
-      Flipper(
-        element = "section",
-        className = "selected-cotos",
-        flipKey = cotos.selectedIds.length.toString()
-      )(
-        cotos.selected.map(coto =>
-          Flipped(key = coto.id.uuid, flipId = coto.id.uuid)(
-            articleCoto(coto)
-          ): ReactNode
+      cotoami.subparts.ArticleLists.current.map(_.selection(cotos.selected)).getOrElse {
+        Flipper(
+          element = "section",
+          className = "selected-cotos",
+          flipKey = cotos.selectedIds.length.toString()
+        )(
+          cotos.selected.map(coto =>
+            Flipped(key = coto.id.uuid, flipId = coto.id.uuid)(
+              articleCoto(coto)
+            ): ReactNode
+          )
         )
-      )
+      }
     )
 
   private def articleCoto(coto: Coto)(using

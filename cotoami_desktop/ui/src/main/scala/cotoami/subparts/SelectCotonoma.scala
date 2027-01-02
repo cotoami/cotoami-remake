@@ -1,6 +1,7 @@
 package cotoami.subparts
 
 import scala.scalajs.js
+import marubinotto.vdom.{VNode, Root, html as v}
 import org.scalajs.dom
 import marubinotto.components.materialSymbol
 import marubinotto.react.*
@@ -57,6 +58,8 @@ object SelectCotonoma {
       emptyText, isLoading, isClearable, autoFocus, openAbove,
       context.i18n.text.Clear, context.i18n.text.SelectCotonoma_loading,
       option => divOptionLabel(option, showRootMark, rootMarkLabel,
+        currentCotonomaId, currentMarkLabel),
+      option => optionNode(option, showRootMark, rootMarkLabel,
         currentCotonomaId, currentMarkLabel)
     ))
 
@@ -75,7 +78,8 @@ object SelectCotonoma {
       above: Boolean,
       clearText: String,
       loadingText: String,
-      render: CotonomaOption => ReactNode
+      render: CotonomaOption => ReactNode,
+      node: CotonomaOption => VNode
   )
 
   private[subparts] case class Menu(
@@ -182,6 +186,38 @@ object SelectCotonoma {
       }
     }
 
+    // The popup is conditional. Mount its rows before measuring or scrolling it.
+    if (PanelBuild.lists) {
+      val root = useRef(Option.empty[Root])
+      useLayoutEffect(() => {
+        root.current = list.value.map(element => new Root(element))
+        () => {
+          root.current.foreach(_.unmount())
+          root.current = None
+        }
+      }, Seq(menu.open))
+      useLayoutEffect(() => root.current.foreach(_.render(v.group()(
+          Option.when(options.isEmpty)(
+            v.div(v.className := "select-empty")(if (loading) p.loadingText else p.emptyText)
+          ),
+          options.zipWithIndex.map { case (option, i) =>
+            v.div(
+              v.key := option.key,
+              v.id := s"$listId-$i",
+              v.role := "option",
+              v.attr("aria-selected") := p.selected.exists(_.key == option.key).toString,
+              v.attr("aria-disabled") := option.isDisabled.toString,
+              v.className := (if (active.contains(option.key)) "highlighted" else ""),
+              v.onMouseMove := (_ => {
+                if (!option.isDisabled && !active.contains(option.key))
+                  setMenu(Menu(true, Some(option.key)))
+              }),
+              v.onClick := (_ => if (!option.isDisabled) choose(Some(option)))
+            )(p.node(option))
+          }
+      ))))
+    }
+
     useLayoutEffect(() => {
       val reposition: js.Function1[dom.Event, Unit] = _ =>
         for (anchor <- field.value; popup <- list.value)
@@ -284,24 +320,26 @@ object SelectCotonoma {
           className := "select-menu",
           onMouseDown := (_.preventDefault())
         )(
-          Option.when(options.isEmpty)(
-            div(className := "select-empty")(if (loading) p.loadingText else p.emptyText)
-          ),
-          options.zipWithIndex.map { case (option, i) =>
-            div(
-              key := option.key,
-              id := s"$listId-$i",
-              role := "option",
-              aria - "selected" := p.selected.exists(_.key == option.key).toString,
-              aria - "disabled" := option.isDisabled.toString,
-              className := (if (active.contains(option.key)) "highlighted" else ""),
-              onMouseMove := (_ => {
-                if (!option.isDisabled && !active.contains(option.key))
-                  setMenu(Menu(true, Some(option.key)))
-              }),
-              onClick := (_ => if (!option.isDisabled) choose(Some(option)))
-            )(p.render(option))
-          }
+          if (PanelBuild.lists) None else Some(Fragment(
+            Option.when(options.isEmpty)(
+              div(className := "select-empty")(if (loading) p.loadingText else p.emptyText)
+            ),
+            options.zipWithIndex.map { case (option, i) =>
+              div(
+                key := option.key,
+                id := s"$listId-$i",
+                role := "option",
+                aria - "selected" := p.selected.exists(_.key == option.key).toString,
+                aria - "disabled" := option.isDisabled.toString,
+                className := (if (active.contains(option.key)) "highlighted" else ""),
+                onMouseMove := (_ => {
+                  if (!option.isDisabled && !active.contains(option.key))
+                    setMenu(Menu(true, Some(option.key)))
+                }),
+                onClick := (_ => if (!option.isDisabled) choose(Some(option)))
+              )(p.render(option))
+            }
+          ))
         )
       )
     )
@@ -364,6 +402,46 @@ object SelectCotonoma {
             PartsNode.imgNode(_)
           ),
           span(className := "cotonoma-name")(option.name)
+        )
+    }
+
+  private def optionNode(
+      option: CotonomaOption,
+      showRootMark: Boolean,
+      rootMarkLabel: Option[String],
+      currentCotonomaId: Option[Id[Cotonoma]],
+      currentMarkLabel: Option[String]
+  )(using context: Context): VNode =
+    option match {
+      case option: ExistingCotonoma =>
+        v.div(v.className := "existing-cotonoma")(
+          context.repo.nodes.get(option.cotonoma.nodeId).map(
+            PanelNodes.image(_)
+          ),
+          v.span(v.className := "cotonoma-name")(option.cotonoma.name),
+          Option.when(
+            showRootMark && context.repo.nodes.isNodeRoot(option.cotonoma)
+          ) {
+            v.span(v.className := "root-mark")(
+              rootMarkLabel.map(label => s"(${label})").getOrElse("")
+            )
+          },
+          Option.when(currentCotonomaId.contains(option.cotonoma.id)) {
+            v.span(v.className := "current-mark")(
+              currentMarkLabel.map(label => s"(${label})").getOrElse("")
+            )
+          }
+        )
+
+      case option: NewCotonoma =>
+        v.div(v.className := "new-cotonoma")(
+          v.span(v.className := "description")(
+            s"${context.i18n.text.SelectCotonoma_newCotonoma}:"
+          ),
+          context.repo.nodes.get(option.targetNodeId).map(
+            PanelNodes.image(_)
+          ),
+          v.span(v.className := "cotonoma-name")(option.name)
         )
     }
 }

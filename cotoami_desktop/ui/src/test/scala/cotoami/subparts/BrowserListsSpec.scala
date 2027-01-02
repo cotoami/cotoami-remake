@@ -1,19 +1,16 @@
 package cotoami.subparts
 
 import cotoami.browser.{BrowserDownloads, BrowserTrail}
-import marubinotto.react.{ReactDOMClient, ReactNode}
+import marubinotto.react.ReactNode
 import org.scalajs.dom
 
 class BrowserListsSpec extends MountedContent {
   private def panel(check: (ReactNode => Unit, String => dom.Element) => Unit) =
-    mounted { (_, host, _) =>
-      val root = ReactDOMClient.createRoot(host)
+    mounted { (root, host, _) =>
       def render(node: ReactNode): Unit = FlushSync(() => root.render(node))
       def element(css: String) = host.querySelector(css)
-      try {
-        check(render, element)
-        assert(host.querySelector(".browser-trail-empty").textContent == "empty")
-      } finally FlushSync(() => root.unmount())
+      check(render, element)
+      assert(host.querySelector(".browser-trail-empty").textContent == "empty")
     }
 
   test("trail protects the current group and restores both scroll coordinates") {

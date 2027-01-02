@@ -150,6 +150,8 @@ object BrowserTrail {
       onNavigate: NavigationRequest => Unit,
       dispatch: Msg => Unit
   ): ReactNode = {
+    if (cotoami.subparts.PanelBuild.lists) return listView(model, currentUrl, paneTitle, emptyText, onClose, onNavigate, dispatch)
+
     val currentEntry = model.entryForUrl(currentUrl)
 
     def trailEntry(
@@ -261,6 +263,125 @@ object BrowserTrail {
       ),
       trailList
     )
+  }
+
+  private def listView(
+      model: Model,
+      currentUrl: String,
+      paneTitle: String,
+      emptyText: String,
+      onClose: () => Unit,
+      onNavigate: NavigationRequest => Unit,
+      dispatch: Msg => Unit
+  ): ReactNode = {
+    val currentEntry = model.entryForUrl(currentUrl)
+
+    import marubinotto.vdom.html.*
+    import marubinotto.vdom.VNode
+    def materialSymbol(name: String, css: String = ""): VNode =
+      span(className := s"material-symbols $css")(name)
+
+    def trailEntry(
+        entry: Entry,
+        level: Int,
+        displayUrl: String
+    ): VNode = {
+      val current = currentEntry.exists(_.url == entry.url)
+      val canDelete =
+        !current && !(level == 1 && currentEntry.exists(_.origin == entry.origin))
+      val entryClass = optionalClasses(
+        Seq(
+          (s"browser-trail-entry level-${level}", true),
+          ("current", current)
+        )
+      )
+      val deleteButton = Option.when(canDelete) {
+        button(
+          className := "browser-trail-delete",
+          `type` := "button",
+          title := "Delete",
+          onMouseDown := (e => {
+            e.preventDefault()
+            e.stopPropagation()
+          }),
+          onClick := (e => {
+            e.stopPropagation()
+            dispatch(Msg.EntryDeleted(entry, level))
+          })
+        )(
+          materialSymbol("delete")
+        )
+      }
+      val content =
+        Seq(
+          button(
+            className := "browser-trail-open",
+            `type` := "button",
+            title := entry.url,
+            onMouseDown := (e => e.preventDefault()),
+            onClick := (_ =>
+              onNavigate(
+                NavigationRequest(entry.url, entry.scrollX, entry.scrollY)
+              )
+            )
+          )(
+            span(className := "browser-trail-favicon")(
+              materialSymbol("language"),
+              img(
+                alt := "",
+                src := entry.faviconUrl,
+                onError := (e =>
+                  e.currentTarget
+                    .asInstanceOf[dom.HTMLImageElement]
+                    .style
+                    .display = "none"
+                )
+              )()
+            ),
+            span(className := "browser-trail-text")(
+              span(className := "browser-trail-title")(entry.label),
+              span(className := "browser-trail-url")(displayUrl)
+            )
+          )
+        ) ++ deleteButton.toSeq
+      li(className := entryClass, key := entry.url)(content)
+    }
+
+    def trailList: VNode = {
+      val groups = model.groups
+      div(className := "browser-trail-menu")(
+        if (groups.isEmpty)
+          div(className := "browser-trail-empty")(
+            emptyText
+          )
+        else
+          ul(className := "browser-trail-groups")(
+            groups.map(group =>
+              li(className := "browser-trail-group", key := group.parent.origin)(
+                ul(className := "browser-trail-list")(
+                  (Seq(trailEntry(group.parent, 1, group.parent.url)) ++
+                    group.children.map(child =>
+                      trailEntry(child, 2, child.path)
+                    ))
+                )
+              )
+            )
+          )
+      )
+    }
+
+    marubinotto.react.VDomHost("browser-trail-pane", group()(
+      header(className := "browser-trail-header")(
+        h2()(paneTitle),
+        button(
+          className := "browser-action",
+          `type` := "button",
+          title := "Close",
+          onClick := (_ => onClose())
+        )(materialSymbol("close"))
+      ),
+      trailList
+    ))
   }
 
   private case class ParsedUrl(

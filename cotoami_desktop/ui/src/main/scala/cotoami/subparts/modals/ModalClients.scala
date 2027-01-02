@@ -161,6 +161,9 @@ object ModalClients {
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
     model.clients(context.repo.nodes) match {
+      case Seq() if PanelBuild.dialogs =>
+        PanelNodes.sectionHost(("client-nodes empty",
+          v.group()(context.i18n.text.ModalClients_noClients)))
       case Seq() =>
         section(className := "client-nodes empty")(
           context.i18n.text.ModalClients_noClients

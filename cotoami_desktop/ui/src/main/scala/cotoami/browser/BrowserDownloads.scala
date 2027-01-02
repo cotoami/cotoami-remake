@@ -208,6 +208,8 @@ object BrowserDownloads {
       onClose: () => Unit,
       dispatch: Msg => Unit
   ): ReactNode = {
+    if (cotoami.subparts.PanelBuild.lists) return listView(model, paneTitle, emptyText, deleteTitle, onClose, dispatch)
+
     def downloadEntry(entry: Entry): ReactNode = {
       val canOpen = entry.status == Status.Finished
       li(
@@ -278,5 +280,90 @@ object BrowserDownloads {
           )
       )
     )
+  }
+
+  private def listView(
+      model: Model,
+      paneTitle: String,
+      emptyText: String,
+      deleteTitle: String,
+      onClose: () => Unit,
+      dispatch: Msg => Unit
+  ): ReactNode = {
+    import marubinotto.vdom.html.*
+    import marubinotto.vdom.VNode
+    def materialSymbol(name: String, css: String = ""): VNode =
+      span(className := s"material-symbols $css")(name)
+
+    def downloadEntry(entry: Entry): VNode = {
+      val canOpen = entry.status == Status.Finished
+      li(
+        className := s"browser-trail-entry browser-download-entry ${entry.status.toString.toLowerCase}",
+        key := entry.id
+      )(
+        button(
+          className := "browser-trail-open",
+          `type` := "button",
+          disabled := !canOpen,
+          title := entry.path,
+          onMouseDown := (e => e.preventDefault()),
+          onClick := (_ => dispatch(Msg.EntryOpened(entry)))
+        )(
+          span(className := "browser-trail-favicon browser-download-icon")(
+            materialSymbol(
+              entry.status match {
+                case Status.Downloading => "progress_activity"
+                case Status.Finished    => "draft"
+                case Status.Failed      => "error"
+              },
+              if (entry.status == Status.Downloading) "loading" else ""
+            )
+          ),
+          span(className := "browser-trail-text")(
+            span(className := "browser-trail-title")(entry.filename),
+            span(className := "browser-trail-url")(
+              entry.url
+            )
+          )
+        ),
+        button(
+          className := "browser-trail-delete",
+          `type` := "button",
+          title := deleteTitle,
+          onMouseDown := (e => {
+            e.preventDefault()
+            e.stopPropagation()
+          }),
+          onClick := (e => {
+            e.stopPropagation()
+            dispatch(Msg.EntryDeleted(entry))
+          })
+        )(
+          materialSymbol("delete")
+        )
+      )
+    }
+
+    marubinotto.react.VDomHost("browser-trail-pane browser-downloads-pane", group()(
+      header(className := "browser-trail-header")(
+        h2()(paneTitle),
+        button(
+          className := "browser-action",
+          `type` := "button",
+          title := "Close",
+          onClick := (_ => onClose())
+        )(materialSymbol("close"))
+      ),
+      div(className := "browser-trail-menu")(
+        if (model.entries.isEmpty)
+          div(className := "browser-trail-empty")(
+            emptyText
+          )
+        else
+          ul(className := "browser-trail-list browser-download-list")(
+            model.entries.map(downloadEntry)
+          )
+      )
+    ))
   }
 }
