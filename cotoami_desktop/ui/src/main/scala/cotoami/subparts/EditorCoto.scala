@@ -645,21 +645,30 @@ object EditorCoto {
           context.i18n.text.Preview
       )
 
+    private[subparts] def actionView(
+        form: Model, ready: Boolean, busy: Boolean,
+        css: String, label: String, submit: () => Unit
+    )(using context: Context, dispatch: Msg => Unit): marubinotto.vdom.VNode = {
+      val shortcut = "(Ctrl + Enter)"
+      import marubinotto.vdom.html as v
+      v.group()(
+        previewButtonView(form),
+        v.button(
+          v.className := css, v.`type` := "button",
+          v.disabled := !ready, v.ariaBusy := busy.toString,
+          v.onClick := (_ => if (ready) submit())
+        )(label, v.span(v.className := "shortcut-help")(shortcut))
+      )
+    }
+
     private[subparts] def actions(
         form: Model, ready: Boolean, busy: Boolean,
         css: String, label: String, submit: () => Unit, inline: Boolean = false
     )(using context: Context, dispatch: Msg => Unit): ReactNode = {
       val shortcut = "(Ctrl + Enter)"
       if (PanelBuild.editor) {
-        import marubinotto.vdom.html as v
-        VDomHost(if (inline) "inline-editor-actions" else "buttons", v.group()(
-          previewButtonView(form),
-          v.button(
-            v.className := css, v.`type` := "button",
-            v.disabled := !ready, v.ariaBusy := busy.toString,
-            v.onClick := (_ => if (ready) submit())
-          )(label, v.span(v.className := "shortcut-help")(shortcut))
-        ))
+        VDomHost(if (inline) "inline-editor-actions" else "buttons",
+          actionView(form, ready, busy, css, label, submit))
       } else {
         val controls = Fragment(
           buttonPreview(form),

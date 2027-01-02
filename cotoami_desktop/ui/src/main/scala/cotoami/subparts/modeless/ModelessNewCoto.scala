@@ -191,10 +191,36 @@ object ModelessNewCoto {
     }
   }
 
+  private[subparts] def view(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    import ModelessDialogFrame.title
+    val text = context.i18n.text
+    val form = model.cotoForm
+    def edit(msg: CotoForm.Msg): Unit = dispatch(Msg.CotoFormMsg(msg))
+    def submit(): Unit = dispatch(Msg.Post)
+    val heading = title(Coto.IconName, text.ModelessNewCoto_title)
+    val before = context.repo.currentCotonoma.map(room =>
+      v.section(v.className := "post-to")(
+        v.span(v.className := "label")(s"${text.PostTo}:"),
+        v.span(v.className := "name")(room.name)))
+    val actions = CotoForm.actionView(form, model.readyToPost, model.posting,
+      "post", text.Post, submit)(using context, edit)
+    val after = v.div(v.className := "buttons")(actions)
+    val css = "modeless-new-coto" + (if (form.mediaBlob.isDefined) " with-media-content" else "")
+    ModelessDialogFrame.layer(css, heading, ModelessDialogFrame.Defaults.Width, DialogId,
+      () => dispatch(Msg.Focus), () => dispatch(Msg.RequestClose), model.error)(
+      v.group()(before, CotoForm.view(form, lists, Some(submit), vertical = false)(using context, edit), after))
+  }
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
+    ModelessDialogFrame.editor(lists => view(model, lists)).getOrElse(legacy(model))
+
+  private def legacy(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     ModelessDialogFrame(
       dialogClasses = Seq(
         "modeless-new-coto" -> true,

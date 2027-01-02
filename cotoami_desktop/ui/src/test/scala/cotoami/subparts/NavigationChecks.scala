@@ -529,6 +529,30 @@ object NavigationChecks {
         promote(ready)
         require(el(".media-content img") == null && el(".coto-form textarea") != null)
       }
+      if (PanelBuild.editor && PanelBuild.dialogs && PanelBuild.lists) {
+        import modeless.{ModelessEditCoto, ModelessNewCoto, ModelessSubcoto}
+        def receive(id: Int) = cotoami.Main.AppDispatch(m => calls :+= (id -> m), Some(timeline))
+        val fresh = ModelessNewCoto.Model(cotoForm = ready.cotoForm, posting = false)
+        render(ModelessNewCoto(fresh)(using pin, receive(21)))
+        val field = el(".modeless-new-coto textarea")
+        require(field != null && el(".modeless-host .input-image") != null)
+        render(ModelessNewCoto(fresh.copy(error = Some("retry")))(using pin, receive(22)))
+        require(el(".modeless-new-coto textarea") == field && el(".error").textContent == "retry")
+        button("button.post").click()
+        require(calls.last == (22 -> ModelessNewCoto.Msg.Post.into))
+        render(ReactNode.empty)
+        render(ModelessEditCoto(ModelessEditCoto.Model(source)._1)(using pin, receive(23)))
+        require(el(".modeless-edit-coto textarea") != null)
+        button(".modeless-edit-coto .close").click()
+        require(calls.last == (23 -> ModelessEditCoto.Msg.Close.into))
+        render(ReactNode.empty)
+        val dest = new SelectCotonoma.ExistingCotonoma(a)
+        render(ModelessSubcoto(ModelessSubcoto.Model(source.id, Seq(dest), None))(using pin, receive(24)))
+        require(el(".modeless-subcoto .source").textContent.contains("source"))
+        el(".post-to input").click()
+        el(".post-to .highlighted").click()
+        require(calls.last == (24 -> ModelessSubcoto.Msg.TargetCotonomaSelected(Some(dest)).into))
+      }
       render(ReactNode.empty)
       val icon = ModalNodeIcon.Model()
       def showIcon(state: ModalNodeIcon.Model, lang: String): Unit = {

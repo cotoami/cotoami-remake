@@ -205,10 +205,43 @@ object ModelessEditCoto {
     }
   }
 
+  private[subparts] def view(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    import ModelessDialogFrame.title
+    val text = context.i18n.text
+    val form = model.cotoForm
+    def edit(msg: CotoForm.Msg): Unit = dispatch(Msg.CotoFormMsg(msg))
+    def submit(): Unit = dispatch(Msg.Save)
+    val heading =
+      if (!model.original.isCotonoma) title(Coto.IconName, text.Edit(text.Coto))
+      else if (context.repo.isNodeRoot(model.original.id)) title(Node.IconName, text.Edit(text.Node_root))
+      else title(Cotonoma.IconName, text.Edit(text.Cotonoma))
+    val before = Option.when(model.original.isCotonoma) {
+      val name = model.cotonomaForm
+      v.div(v.className := "cotonoma-form")(
+        cotoami.subparts.DraftEditor.view(CotonomaForm.LocalDraftNameInput.Props(name,
+          if (name.isNew) text.EditorCoto_placeholder_newCotonomaName else text.EditorCoto_placeholder_cotonomaName,
+          None, None, Some(submit), msg => dispatch(Msg.CotonomaFormMsg(msg)))),
+        name.validation.firstError.map(e => v.section(v.className := "validation-error")(e.defaultMessage)))
+    }
+    val actions = CotoForm.actionView(form, model.readyToSave, model.saving,
+      "save", text.Save, submit)(using context, edit)
+    val after = v.div(v.className := "buttons")(actions)
+    val css = "modeless-edit-coto" + (if (form.mediaBlob.isDefined) " with-media-content" else "")
+    ModelessDialogFrame.layer(css, heading, ModelessDialogFrame.ArticleWidth, DialogId,
+      () => dispatch(Msg.Focus), () => dispatch(Msg.Close), model.error)(
+      v.group()(before, CotoForm.view(form, lists, Some(submit), vertical = false)(using context, edit), after))
+  }
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
+    ModelessDialogFrame.editor(lists => view(model, lists)).getOrElse(legacy(model))
+
+  private def legacy(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     ModelessDialogFrame(
       dialogClasses = Seq(
         "modeless-edit-coto" -> true,

@@ -185,10 +185,46 @@ object ModelessSubcoto {
     }
   }
 
+  private[subparts] def view(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    import marubinotto.vdom.html as v
+    import cotoami.subparts.PanelNodes
+    val text = context.i18n.text
+    val form = model.cotoForm
+    def edit(msg: CotoForm.Msg): Unit = dispatch(Msg.CotoFormMsg(msg))
+    def submit(): Unit = dispatch(Msg.Post)
+    val heading = v.group()(v.span(v.className := "title-icon")(
+      v.span(v.className := "material-symbols arrow")("subdirectory_arrow_right"),
+      PanelNodes.icon(Coto.IconName)), text.ModelessSubcoto_title)
+    val before = v.group()(
+      v.section(v.className := "source")(context.repo.cotos.get(model.sourceCotoId).map(lists.embedded(_))),
+      v.section(v.className := "ito")(v.div(v.className := "ito-icon")(PanelNodes.icon("arrow_downward"))))
+    val actions = CotoForm.actionView(form, model.readyToPost, model.posting,
+      "post", text.Post, submit)(using context, edit)
+    val after = v.section(v.className := "post")(
+      v.div(v.className := "post-to")(
+        v.div(v.className := "label")(s"${text.PostTo}:"),
+        SelectCotonoma.view(placeholder = s"${text.PostTo}...", openAbove = true,
+          options = model.targetCotonomas, currentCotonomaId = context.repo.currentCotonomaId,
+          currentMarkLabel = Some("current"), value = model.postTo,
+          onChange = option => dispatch(Msg.TargetCotonomaSelected(
+            option.collect { case selected: ExistingCotonoma => selected }))),
+        v.div(v.className := "space")()),
+      v.div(v.className := "inline-editor-actions")(actions))
+    val css = "modeless-subcoto" + (if (form.mediaBlob.isDefined) " with-media-content" else "")
+    ModelessDialogFrame.layer(css, heading, ModelessDialogFrame.ArticleWidth, DialogId,
+      () => dispatch(Msg.Focus), () => dispatch(Msg.Close), model.error)(
+      v.group()(before, CotoForm.view(form, lists, Some(submit), vertical = true)(using context, edit), after))
+  }
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): ReactNode =
+    ModelessDialogFrame.editor(lists => view(model, lists)).getOrElse(legacy(model))
+
+  private def legacy(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val sourceCoto = context.repo.cotos.get(model.sourceCotoId)
     ModelessDialogFrame(
       dialogClasses = Seq(

@@ -199,8 +199,11 @@ object ModelessDialogFrame {
   private val corners = Seq("top-left" -> ResizeCorner.TopLeft, "top-right" -> ResizeCorner.TopRight,
     "bottom-left" -> ResizeCorner.BottomLeft, "bottom-right" -> ResizeCorner.BottomRight)
 
-  private val measured = new Controller.Kind[(String, String), Unit]((panel, _, _) =>
-    new Controller.Instance[(String, String)] {
+  private case class Measurement(size: (String, String), bounds: () => PlacementBounds)
+
+  private val measured = new Controller.Kind[Measurement, Unit]((panel, _, _) =>
+    new Controller.Instance[Measurement] {
+      private var placement: () => PlacementBounds = () => viewportBounds
       private var rect = Option.empty[(Position, PanelBounds)]
       private var drag = Option.empty[DragState]
       private var resize = Option.empty[ResizeState]
@@ -214,7 +217,7 @@ object ModelessDialogFrame {
       }
 
       private def place(position: Position, size: PanelBounds): Unit = {
-        val p = clampPosition(position, size, viewportBounds)
+        val p = clampPosition(position, size, placement())
         rect = Some(p -> size)
         panel.style.left = s"${p.left}px"
         panel.style.top = s"${p.top}px"
@@ -243,7 +246,7 @@ object ModelessDialogFrame {
       private val move: js.Function1[dom.MouseEvent, Unit] = e =>
         resize match {
           case Some(state) =>
-            val (p, size) = resizedRect(state, e.clientX, e.clientY, viewportBounds)
+            val (p, size) = resizedRect(state, e.clientX, e.clientY, placement())
             place(p, size)
           case None => drag.foreach { d =>
             place(Position(d.left + e.clientX - d.mouseX, d.top + e.clientY - d.mouseY), rect.get._2)
@@ -254,24 +257,31 @@ object ModelessDialogFrame {
         resize = None
       }
       private val clamp: js.Function1[dom.Event, Unit] = _ => rect.foreach { (p, size) =>
-        val position = clampPosition(p, size, viewportBounds)
-        place(position, clampSize(position, size, minimum, viewportBounds))
+        val position = clampPosition(p, size, placement())
+        place(position, clampSize(position, size, minimum, placement()))
       }
 
-      def mount(initial: (String, String)): Unit = {
+      def mount(initial: Measurement): Unit = {
         update(initial)
         panel.addEventListener("mousedown", start)
         doc.addEventListener("mousemove", move)
         doc.addEventListener("mouseup", end)
         win.addEventListener("resize", clamp)
       }
-      def update(initial: (String, String)): Unit = if (rect.isEmpty) {
+      def update(initial: Measurement): Unit = {
+        placement = initial.bounds
+        if (rect.nonEmpty) {
+          clamp(null)
+          return
+        }
         panel.style.visibility = "hidden"
-        panel.style.width = initial._1
-        panel.style.height = initial._2
+        panel.style.width = initial.size._1
+        panel.style.height = initial.size._2
         val size = PanelBounds(panel.offsetWidth, panel.offsetHeight)
-        if (size.width > 0 && size.height > 0)
-          place(centerPosition(size, viewportBounds), size)
+        if (size.width > 0 && size.height > 0) {
+          place(centerPosition(size, placement()), size)
+          clamp(null)
+        }
       }
       def dispose(): Unit = {
         panel.removeEventListener("mousedown", start)
@@ -282,9 +292,10 @@ object ModelessDialogFrame {
     })
 
   private[subparts] def measuredPanel(css: String, title: VNode, initial: (String, String),
-      focus: () => Unit, close: () => Unit)(content: Option[VNode]): VNode =
+      focus: () => Unit, close: () => Unit,
+      bounds: () => PlacementBounds = () => viewportBounds, error: Option[String] = None)(content: Option[VNode]): VNode =
     v.div(v.className := s"modeless-dialog $css", v.onMouseDown := (_ => focus()),
-      measured.bind(initial)(_ => ()))(
+      measured.bind(Measurement(initial, bounds))(_ => ()))(
       corners.map((name, _) => v.div(v.className := s"resize-handle $name")()),
       v.article()(
         v.header(v.className := "drag-handle")(
@@ -293,9 +304,31 @@ object ModelessDialogFrame {
             v.onMouseDown := (_.stopPropagation()),
             v.onClick := (e => { e.stopPropagation(); close() }))()
         ),
+        error.map(e => v.section(v.className := "error")(e)),
         v.div(v.className := "dialog-body")(content)
       )
     )
+
+  private[modeless] val ArticleWidth =
+    "min(calc(var(--max-article-width) + (var(--block-spacing-horizontal) * 2)), calc(100vw - 32px))"
+
+  private[modeless] def title(icon: String, label: String): VNode =
+    v.group()(v.span(v.className := "title-icon")(cotoami.subparts.PanelNodes.icon(icon)), label)
+
+  private[modeless] def editor(view: cotoami.subparts.ArticleLists => VNode)(using
+      Context, cotoami.Into[cotoami.Msg] => Unit
+  ): Option[ReactNode] = {
+    import cotoami.subparts.{ArticleLists, PanelBuild}
+    if (PanelBuild.dialogs && PanelBuild.editor)
+      ArticleLists.current.map(lists => VDomHost("modeless-host", view(lists)))
+    else None
+  }
+
+  private[modeless] def layer(css: String, title: VNode, width: String, id: ModelessDialogId,
+      focus: () => Unit, close: () => Unit, error: Option[String])(body: VNode)(using context: Context): VNode =
+    v.div(v.className := "modeless-dialog-layer", v.zIndex := context.modeless.dialogZIndex(id).toString)(
+      measuredPanel(css, title, (width, Defaults.Height), focus, close,
+        () => activePlacementBounds, error)(Some(body)))
 
   case class Props(
       dialogClasses: Seq[(String, Boolean)],
