@@ -127,6 +127,10 @@ object App {
     }.getOrElse(IO(renderEmpty(container)))
 
   def run(container: dom.Element): IO[Unit] =
+    if (cotoami.subparts.PanelBuild.browserRoot) runCandidate(container)
+    else runReact(container)
+
+  private def runReact(container: dom.Element): IO[Unit] =
     propsFromUrl(new URL(dom.window.location.href))
       .map(props =>
         Browser.runWith[Model, Msg, ReactNode](container, marubinotto.fui.Renderer.react) { enqueue =>
