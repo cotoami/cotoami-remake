@@ -31,6 +31,15 @@ private[react] trait ReactMount extends AsyncFunSuite {
   override implicit def executionContext: scala.concurrent.ExecutionContext =
     org.scalajs.macrotaskexecutor.MacrotaskExecutor
 
+  // A timer can expire before Node services React's pending setImmediate
+  // callbacks under load. Keep jsdom installed through the check phase too.
+  protected def afterReactWork: IO[Unit] =
+    IO.sleep(20.millis) *> IO.async_[Unit] { done =>
+      val resume: js.Function0[Unit] = () => done(Right(()))
+      js.Dynamic.global.setImmediate(resume)
+      ()
+    }
+
   protected def mounted(test: (Root, dom.Element) => Unit) = {
     Resource.make(IO {
       val globals = js.Dynamic.global.globalThis
@@ -48,7 +57,7 @@ private[react] trait ReactMount extends AsyncFunSuite {
         previousDocument
       )
     }) { case (root, _, env, previousWindow, previousDocument) =>
-      IO(Flush(() => root.unmount())) *> IO.sleep(20.millis) *> IO {
+      IO(Flush(() => root.unmount())) *> afterReactWork *> IO {
         env.window.close()
         val globals = js.Dynamic.global.globalThis
         globals.window = previousWindow

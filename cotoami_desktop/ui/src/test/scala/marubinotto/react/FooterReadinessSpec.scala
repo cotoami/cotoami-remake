@@ -117,7 +117,7 @@ class FooterReadinessSpec extends ReactMount {
       }
     }
     (0 until 12).foldLeft(IO.unit)((io,i) => io *> IO.defer(visit(i)))
-      .guarantee(IO { react.unmount(); direct.unmount() } *> IO.sleep(20.millis) *> IO {
+      .guarantee(IO { react.unmount(); direct.unmount() } *> afterReactWork *> IO {
         env.window.close()
         g.window = oldWindow
         g.document = oldDocument
