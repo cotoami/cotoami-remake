@@ -940,6 +940,14 @@ prebuilt inputs. Recheck real application costs and remove whole-model
 retention before considering production reuse. Do not infer paint or
 native input behavior from frame callbacks.
 
+**Root comparison, 2027-01-02.** The [two candidate entries](scala-js-virtual-dom/step10-results.md#9--両ルートの独立リンクとデスクトップ検証)
+now link separately without static React imports. Set both
+`COTOAMI_VDOM_DESKTOP_ROOT=1` and `COTOAMI_VDOM_BROWSER_ROOT=1` for a
+full comparison build. The default retains React and the footer trial.
+`COTOAMI_VDOM_PATH=0` restores the React path on rebuild. Native IME and
+release lifecycle checks remain open before dependency removal and DSL-2.
+Revisit performance after migration.
+
 [Steps 9J–9N](scala-js-virtual-dom/step9-readiness.md) recommend one
 reversible trial under React, the selectable path text in AppFooter.
 Keep the React fallback and a single owner per slot.

@@ -3388,3 +3388,82 @@ cotoami.browser.-App$.js が共に参照する internal-*.js に react と react
 target/10g-{final,default}-vite では posts motion-list は候補のみ、
 react.transitional.element は両方、cotoamiMetrics、TimelineSlice、timelineReplay
 は双方なし。生成された FooterBuild.scala は既定に復元済み。
+
+## 9 — 両ルートの独立リンクとデスクトップ検証
+
+3718670f から開始。fb56a58f〜3e267367 で Repost、SelectCotonoma、
+Promote、EditorCoto、分割プレビュー、Modeless、詳細と辿り、PaneFlow、
+Timeline、PaneStock、ピン3配置、BrowserShell、AppBody、AppMain を接続した。
+デスクトップ候補は17種のダイアログを直接描画する。Selection から Confirm を
+閉じて Selection に戻るときの閉じるボタンのフォーカスも検査した。
+1eb5bf3f、9359a278 でブラウザとデスクトップを個別に選択可能にし、
+d74d9c0a でエディタの自動選択を該当ウィンドウに限定した。
+
+UI ディレクトリで以下を実行する。各ビルドで Vite からの再リンクにも
+同じ環境変数を渡す。従来の部分移行フラグは不要。
+
+```sh
+sh src/test/js/check-roots.sh
+(
+  export COTOAMI_VDOM_BROWSER_ROOT=1 COTOAMI_VDOM_DESKTOP_ROOT=1
+  sbt test fullLinkJS && node_modules/.bin/vite build --outDir target/roots9-vite
+)
+```
+
+各 Probe の fullLinkJS は別々の main からリンクした。初回に残った React の
+初期化とセレクタへの React 描画関数の受け渡しを分離し、再検査で両方とも
+react と react-dom/client の静的 import はゼロ。両候補の通常の Vite 成果物にも
+react.transitional.element、cotoamiMetrics、TimelineSlice、timelineReplay はなかった。
+片方だけを有効にした場合は他方が React を使う。依存パッケージは保持した。
+
+### WebView の確認
+
+- 110756、110757 は大きなスクリプトを HTML に埋め込んだ WKWebView が
+  読み込みを完了せずタイムアウト。110758 は非永続ストアでページ読み込み後に
+  注入し成功。25ac0ec8 で shell 用に反映して再実行した。WebKit 21624.5.1.11.3。
+  ネイティブ呼び出しを模した購読中の非表示、attach/close 中の再表示、
+  close 再試行と後始末を含む。
+- 110759 は専用 Tauri の BrowserShell。実際の子 WebView で初期表示、
+  リサイズ、履歴パネル、幅変更、ダウンロード、再表示、再開等の10状態で
+  座標と寸法が一致。フォーカス、戻る・進む、選択範囲の取り込みと投稿イベント、
+  スクロール、子の終了と再作成を確認した。
+- 110760 は両候補のデスクトップ。footerMessages、footerPath、restore、
+  pinLayouts、interrupt、menu、repostVisits、cancelDraft、confirmed、shortcuts
+  が成功。履歴と選択範囲、オーバーレイ、350px への復元とアンカー位置
+  −247px、3配置、20件と200件で各330回の Repost 開閉と入力フォーカスを確認。
+- 110761 は同じ両フラグに COTOAMI_VDOM_PATH=0 を追加して再ビルド。
+  上記から repostVisits を除く9項目が成功。過去の配布物の再インストールは未実施。
+- 110762 は両候補で search、scroll、subcoto、inlineImage、markdown、motion、
+  awayPost、crop が成功。通常時のアニメーションは250ms、動きを減らす設定では
+  発生せず、先頭を離れた状態で投稿しても350px を維持。検索は合成イベントで、
+  初回リクエスト数は未計測。
+- 110763 は両候補の Vite 出力にローカルの検査コードを追加し、Main から
+  browserShell=1 と contentLabel、initialUrl を持つ経路で起動した。DB 指定なし。
+  子1個、フォーカス、2ページ目への移動、戻る・進むに成功。ただし新規プロファイルで
+  .recent.json の保存に失敗したため、b5d4d449 で親ディレクトリを作るようにした。
+  110764 で空リストの保存に成功し、同エラーは消えた。戻る操作の1秒後に
+  期待した URL が得られなかった。この回の進む操作は成功扱いにしない。
+  110765 ではボタンの有効化と各 URL への変化をそれぞれ最長10秒待ち、
+  子1個、初期 URL、フォーカス、移動、戻る・進むが成功。110764 の原因は未確定。
+
+### テストと再開地点
+
+両候補、6k のフラグと COTOAMI_VDOM_EDITOR=1 の混在構成、両候補と
+COTOAMI_VDOM_PATH=0、既定で各62スイート341件と fullLinkJS が成功。
+両候補と既定の Vite、切り戻しの Vite、JS 23件が成功。両候補で初回に
+React の遅延処理が jsdom 解放後に window.event を参照してテストプロセスが終了。
+再実行は成功。90c99517 で ReactMount と FooterReadinessSpec の解放前に
+Node の check フェーズも待つようにし、変更後に既定の全件を確認した。
+既定の Vite には React があり、上記の計測用マーカーはない。
+生成設定は既定に復元した。通常データや既存の下書きは使わず、専用識別子と
+使い捨ての DB 複製を使用。Rust の検査用許可リストは毎回復元した。
+target 内の検証用スクリプトは一時物。次の識別子は110766以降を使う。
+
+10F の両ルートは比較用。既定切替と10G、DSL-2 は未完了。
+次は [実機手順](webview-checks.md) の J1–J7 をシステム日本語 IME と物理キーで
+比較し、変換中の別更新と確定後の投稿内容も確認する。専用アプリをプロセス終了
+した試験では通常終了の解放を証明できない。DB を伴うブラウザウィンドウ、
+実アプリでの異常終了処理、通常終了と再起動の反復、旧配布物への復帰も残る。
+RuntimeSpec の例外・購読解放・再マウント試験や子 WebView の解放確認とは区別する。
+両ルートのリリース確認後に React 依存・互換層を除去し、クリーンインストールと
+両ルートの再検証を経て DSL-2 に進む。性能は移行後に P1–P9 と過去の比較を再開する。

@@ -203,6 +203,11 @@ migration boundaries and default switches. Record both DSL batches in
 
 ## 10F. Switch the roots
 
+[Comparison status](step10-results.md#9--両ルートの独立リンクとデスクトップ検証)
+covers the two opt-in roots, isolated linking, Desktop checks and rollback.
+Run `sh src/test/js/check-roots.sh` in the UI directory to repeat the
+individual links. Keep the defaults until the native release checks pass.
+
 Finish deferred parents through AppBody, AppMain and both entry points.
 Audit translated fragments including `ModalNodeIcon_inputImage` for eager
 React construction. Verify each candidate entry can link independently
