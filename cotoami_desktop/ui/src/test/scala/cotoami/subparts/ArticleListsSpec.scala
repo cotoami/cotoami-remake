@@ -34,13 +34,21 @@ class ArticleListsSpec extends MountedContent {
         assert(original.textContent.contains("Post 1"))
         first.querySelector(".select-check-box").asInstanceOf[dom.html.Button].click()
         assert(messages.last == Msg.Select(rows.head.id))
+        val viewport = host.querySelector(".scroll-viewport")
+        def scroll(): Unit = viewport.dispatchEvent(js.Dynamic.newInstance(win.Event)("scroll").asInstanceOf[dom.Event])
+        scroll()
+        assert(messages.last == PaneSearch.Msg.FetchMore.into)
         show(rows.reverse)
+        assert(host.querySelector(".scroll-viewport") == viewport)
         assert(first.textContent.contains("Post 2"))
         if (PanelBuild.lists) assert(host.querySelectorAll(".flow-entry")(1) == original)
         show(Nil)
         assert(first == null && host.querySelector(".more").getAttribute("aria-busy") == "true")
         FlushMarkdown(() => root.render(div()()))
         assert(TimelineObservers.observing == 0)
+        val count = messages.size
+        scroll()
+        assert(messages.size == count)
         val a = rows.head
         val b = rows.last
         val traversal = SectionTraversals.Traversal(a.id, Seq(b.id, Id("missing"), a.id))

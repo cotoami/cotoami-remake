@@ -51,7 +51,9 @@ object ViewMessages {
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
     Option.when(model.open) {
-      section(className := "system-messages")(
+      if (PanelBuild.messages)
+        PanelNodes.sectionHost(("system-messages", content(model)))
+      else section(className := "system-messages")(
         header(className := "tools")(
           button(
             className := "close default",
@@ -62,14 +64,22 @@ object ViewMessages {
       )
     }
 
+  private[subparts] def content(model: Model)(using dispatch: Into[AppMsg] => Unit) =
+    v.group()(
+      v.header(v.className := "tools")(
+        v.button(v.className := "close default", v.onClick := (_ => dispatch(Msg.Toggle)))(
+          PanelNodes.icon("close"))
+      ),
+      v.section(v.className := "entries")(ContentArea.view(model.messages.entries))
+    )
+
   object ContentArea {
     case class Props(
         entries: Seq[SystemMessages.Entry]
     )
 
     def apply(entries: Seq[SystemMessages.Entry]) =
-      if (PanelBuild.messages) candidate(Props(entries))
-      else component(Props(entries))
+      component(Props(entries))
 
     // Multiple notifications can share a millisecond. Keep distinct timestamps
     // stable when the bounded queue drops its oldest entry.
@@ -83,8 +93,8 @@ object ViewMessages {
       }
     }
 
-    private lazy val candidate = FunctionalComponent[Props] { props =>
-      val rows = keyed(props.entries).map { (id, entry) =>
+    def view(entries: Seq[SystemMessages.Entry]) = {
+      val rows = keyed(entries).map { (id, entry) =>
         v.section(v.key := id, v.className := s"entry ${entry.category.name}")(
           v.section(v.className := "category")(
             v.span(v.className := "material-symbols")(entry.category.icon)
@@ -95,15 +105,7 @@ object ViewMessages {
           )
         )
       }
-      val content = VDomHost.useHost[html.Div](
-        v.group()(rows, v.div(v.key := "bottom")())
-      )
-      useEffect(() => {
-        content.value.foreach(_.lastElementChild.scrollIntoView(false))
-      })
-      section(className := "entries")(
-        ScrollArea.component(ScrollArea.Props(contentRef = Some(content))())
-      )
+      ScrollArea.view(v.group()(rows, v.div(v.key := "bottom")()), follow = true)
     }
 
     val component = FunctionalComponent[Props] { props =>

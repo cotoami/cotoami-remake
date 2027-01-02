@@ -197,14 +197,27 @@ object PaneSearch {
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
+    ArticleLists.current match {
+      case Some(lists) => PanelNodes.sectionHost(("search header-and-body fill", content(model, lists)))
+      case None => legacy(model)
+    }
+
+  private[subparts] def content(model: Model, lists: ArticleLists) =
+    v.group()(
+      v.header()(titleView(model)),
+      v.div(v.className := "coto-flow body")(lists.search(model))
+    )
+
+  private def titleView(model: Model) =
+    v.span(v.className := "title")(
+      PanelNodes.icon("search"),
+      v.span(v.className := "query")(model.executedQuery.getOrElse(""))
+    )
+
+  private def legacy(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     section(className := "search header-and-body fill")(
       if (PanelBuild.searchHeader)
-        VDomHost.header(
-          v.span(v.className := "title")(
-            v.span(v.className := "material-symbols")("search"),
-            v.span(v.className := "query")(model.executedQuery.getOrElse(""))
-          )
-        )
+        VDomHost.header(titleView(model))
       else
         header()(
           span(className := "title")(
@@ -213,21 +226,20 @@ object PaneSearch {
           )
         ),
       div(className := "coto-flow body")(
-        ArticleLists.current.map(_.search(model)).getOrElse {
-          ScrollArea(
-            onScrollToBottom = Some(() => dispatch(Msg.FetchMore))
-          )(
-            (
-              model.cotos(context.repo).map(sectionCoto) :+
-                div(
-                  className := "more",
-                  aria - "busy" := model.loading.toString()
-                )()
-            )*
-          )
-        }
+        ScrollArea(
+          onScrollToBottom = Some(() => dispatch(Msg.FetchMore))
+        )(
+          (
+            model.cotos(context.repo).map(sectionCoto) :+
+              div(
+                className := "more",
+                aria - "busy" := model.loading.toString()
+              )()
+          )*
+        )
       )
     )
+  }
 
   private def sectionCoto(
       coto: Coto

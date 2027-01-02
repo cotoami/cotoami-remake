@@ -54,10 +54,7 @@ object PartsNode {
     )
 
   private[subparts] def statusIcon(status: ViewConnectionStatus) =
-    status.symbol match {
-      case Some(name) => PanelNodes.icon(name)
-      case None => v.span(v.className := "busy", v.ariaBusy := "true")()
-    }
+    status.iconView
 
   private[subparts] def statusView(status: ViewConnectionStatus) =
     v.details(v.className := statusClasses(status))(statusContent(status))

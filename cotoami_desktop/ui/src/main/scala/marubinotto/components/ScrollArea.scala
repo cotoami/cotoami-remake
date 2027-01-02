@@ -4,6 +4,7 @@ import scala.scalajs.js
 import org.scalajs.dom
 import org.scalajs.dom.html.Div
 
+import marubinotto.vdom.{Controller, VNode, html as v}
 import marubinotto.react._
 import marubinotto.react.html.*
 import marubinotto.react.Hooks._
@@ -198,54 +199,12 @@ object ScrollArea {
         val root = area.value.get
         val viewport = scrollableNodeRef.value.get
         val inner = content.value.get
-        val bars = Seq(
-          new Bar(vertical.value.get, viewport, true),
-          new Bar(horizontal.value.get, viewport, false)
-        )
-        def refresh(): Unit = bars.foreach(_.refresh())
-        var timer = 0
-        // Entry and scrolling share a timer so a pending hide cannot
-        // interrupt a scroll that started just after the mouse entered.
-        def reveal(): Unit =
-          if (props.autoHide) {
-            root.classList.add("scroll-active")
-            dom.window.clearTimeout(timer)
-            timer = dom.window.setTimeout(
-              () => root.classList.remove("scroll-active"),
-              175
-            )
-          }
-        val enter: js.Function1[dom.Event, Unit] = _ => reveal()
-        val update: js.Function1[dom.Event, Unit] = _ => {
-          bars.foreach(_.position())
-          reveal()
-        }
-        val resize = new dom.ResizeObserver((_, _) => refresh())
-        resize.observe(viewport)
-        resize.observe(inner)
-        // Flex columns can change scrollWidth without resizing their wrapper.
-        val changes = new dom.MutationObserver((_, _) => refresh())
-        changes.observe(inner, new dom.MutationObserverInit {
-          childList = true
-          subtree = true
-        })
-        refresh()
-        root.addEventListener("mouseenter", enter)
-        viewport.addEventListener("scroll", update)
-        () => {
-          drag.current.foreach { d =>
+        observe(root, viewport, inner, vertical.value.get, horizontal.value.get,
+          props.autoHide, () => {
+            val active = drag.current
             drag.current = None
-            root.classList.remove("scroll-dragging")
-            if (d.bar.track.hasPointerCapture(d.id))
-              d.bar.track.releasePointerCapture(d.id)
-          }
-          resize.disconnect()
-          changes.disconnect()
-          root.removeEventListener("mouseenter", enter)
-          viewport.removeEventListener("scroll", update)
-          dom.window.clearTimeout(timer)
-          root.classList.remove("scroll-active")
-        }
+            active
+          })
       },
       Seq(props.autoHide, content)
     )
@@ -306,6 +265,136 @@ object ScrollArea {
       track(vertical, true),
       track(horizontal, false)
     )
+  }
+
+  private def observe(root: Div, viewport: Div, inner: Div, vertical: Div,
+      horizontal: Div, autoHide: Boolean, takeDrag: () => Option[Drag]): () => Unit = {
+    val bars = Seq(
+      new Bar(vertical, viewport, true),
+      new Bar(horizontal, viewport, false)
+    )
+    def refresh(): Unit = bars.foreach(_.refresh())
+    var timer = 0
+    // Entry and scrolling share a timer so a pending hide cannot
+    // interrupt a scroll that started just after the mouse entered.
+    def reveal(): Unit =
+      if (autoHide) {
+        root.classList.add("scroll-active")
+        dom.window.clearTimeout(timer)
+        timer = dom.window.setTimeout(
+          () => root.classList.remove("scroll-active"),
+          175
+        )
+      }
+    val enter: js.Function1[dom.Event, Unit] = _ => reveal()
+    val update: js.Function1[dom.Event, Unit] = _ => {
+      bars.foreach(_.position())
+      reveal()
+    }
+    val resize = new dom.ResizeObserver((_, _) => refresh())
+    resize.observe(viewport)
+    resize.observe(inner)
+    // Flex columns can change scrollWidth without resizing their wrapper.
+    val changes = new dom.MutationObserver((_, _) => refresh())
+    changes.observe(inner, new dom.MutationObserverInit {
+      childList = true
+      subtree = true
+    })
+    refresh()
+    root.addEventListener("mouseenter", enter)
+    viewport.addEventListener("scroll", update)
+    () => {
+      takeDrag().foreach { d =>
+        root.classList.remove("scroll-dragging")
+        if (d.bar.track.hasPointerCapture(d.id))
+          d.bar.track.releasePointerCapture(d.id)
+      }
+      resize.disconnect()
+      changes.disconnect()
+      root.removeEventListener("mouseenter", enter)
+      viewport.removeEventListener("scroll", update)
+      dom.window.clearTimeout(timer)
+      root.classList.remove("scroll-active")
+    }
+  }
+
+  private val port = Controller.Part.div()
+  private val body = Controller.Part.div()
+  private val yTrack = Controller.Part.div()
+  private val xTrack = Controller.Part.div()
+  private val behavior = new Controller.Kind[Boolean, Unit]((host, parts, _) =>
+    new Controller.Instance[Boolean] {
+      private var drag = Option.empty[Drag]
+      private var cleanup: () => Unit = () => ()
+      private var listeners = List.empty[() => Unit]
+
+      private def track(node: Div, viewport: Div, vertical: Boolean): Unit = {
+        def listen(name: String)(handle: dom.PointerEvent => Unit): Unit = {
+          val listener: js.Function1[dom.PointerEvent, Unit] = e => handle(e)
+          node.addEventListener(name, listener)
+          listeners ::= (() => node.removeEventListener(name, listener))
+        }
+        def coordinate(e: dom.PointerEvent) = if (vertical) e.clientY else e.clientX
+        listen("pointerdown") { e =>
+          if (e.button == 0 && drag.isEmpty) {
+            e.preventDefault()
+            val bar = new Bar(node, viewport, vertical)
+            if (e.target == bar.thumb) {
+              node.setPointerCapture(e.pointerId)
+              host.classList.add("scroll-dragging")
+              drag = Some(Drag(e.pointerId, bar, coordinate(e) - bar.thumbStart))
+            } else bar.seek(coordinate(e) - bar.geometry.thumbSize / 2)
+          }
+        }
+        listen("pointermove") { e =>
+          drag.filter(_.id == e.pointerId).foreach(d => d.bar.seek(coordinate(e) - d.offset))
+        }
+        Seq("pointerup", "pointercancel", "lostpointercapture").foreach { event =>
+          listen(event) { e =>
+            if (drag.exists(_.id == e.pointerId)) {
+              drag = None
+              host.classList.remove("scroll-dragging")
+            }
+          }
+        }
+      }
+
+      def mount(follow: Boolean): Unit = {
+        val viewport = parts(port).get
+        val vertical = parts(yTrack).get
+        val horizontal = parts(xTrack).get
+        cleanup = observe(host.asInstanceOf[Div], viewport, parts(body).get,
+          vertical, horizontal, true, () => drag)
+        track(vertical, viewport, true)
+        track(horizontal, viewport, false)
+        update(follow)
+      }
+      def update(follow: Boolean): Unit =
+        if (follow) Option(parts(body).get.lastElementChild).foreach(_.scrollIntoView(false))
+
+      def dispose(): Unit = {
+        listeners.foreach(_())
+        listeners = Nil
+        try cleanup()
+        finally drag = None
+      }
+    })
+
+  def view(children: VNode, fetch: Option[() => Unit] = None, follow: Boolean = false): VNode = {
+    def track(vertical: Boolean) = {
+      val axis = if (vertical) "vertical" else "horizontal"
+      v.div((if (vertical) yTrack else xTrack).bind,
+        v.className := s"scroll-track $axis", v.attr("aria-hidden") := "true"
+      )(v.div(v.className := "scroll-thumb")())
+    }
+    v.div(v.className := "scroll-area auto-hide", behavior.bind(follow)(_ => ()))(
+      v.div(port.bind, v.className := "scroll-viewport", v.tabIndex := 0,
+        v.onScroll := (e => {
+          val node = e.currentTarget.asInstanceOf[Div]
+          if ((node.scrollHeight - node.clientHeight - node.scrollTop.toFloat.round).abs <= DefaultBottomThreshold)
+            fetch.foreach(_())
+        }))(v.div(body.bind, v.className := "scroll-content")(children)),
+      track(true), track(false))
   }
 
   private case class Drag(id: Double, bar: Bar, offset: Double)

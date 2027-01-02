@@ -57,8 +57,8 @@ private[subparts] final class ArticleLists(view: TimelineView)(
     }))
   }
 
-  def search(model: PaneSearch.Model): ReactNode =
-    PanelNodes.scroll(PanelNodes.Scroll(group()(
+  def search(model: PaneSearch.Model): VNode =
+    marubinotto.components.ScrollArea.view(group()(
       model.cotos(repo).map { c =>
         val row = resolve(c, c)
         section(key := c.id.uuid, className := "coto flow-entry")(
@@ -73,7 +73,7 @@ private[subparts] final class ArticleLists(view: TimelineView)(
         )
       },
       div(key := "more", className := "more", ariaBusy := model.loading.toString)()
-    ), Some(() => dispatch(PaneSearch.Msg.FetchMore))))
+    ), Some(() => dispatch(PaneSearch.Msg.FetchMore)))
 
   def preview(c: Coto): VNode = {
     val input = resolve(c, c).body

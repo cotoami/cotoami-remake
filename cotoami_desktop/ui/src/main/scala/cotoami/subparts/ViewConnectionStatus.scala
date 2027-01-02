@@ -1,5 +1,6 @@
 package cotoami.subparts
 
+import marubinotto.vdom.html as v
 import marubinotto.react.ReactNode
 import marubinotto.react.html._
 
@@ -18,6 +19,12 @@ case class ViewConnectionStatus(
   def icon: ReactNode = symbol.map(materialSymbol(_)).getOrElse(
     span(marubinotto.react.html.className := "busy", aria - "busy" := "true")()
   )
+
+  def iconView =
+    symbol match {
+      case Some(name) => PanelNodes.icon(name)
+      case None => v.span(v.className := "busy", v.ariaBusy := "true")()
+    }
 
   def onlyIfNotConnected: Option[ViewConnectionStatus] =
     Option.when(className != ViewConnectionStatus.ConnectedClassName)(this)

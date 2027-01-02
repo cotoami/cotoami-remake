@@ -27,18 +27,7 @@ object AppFooter {
       fullFooter: Boolean
   )(using dispatch: Into[AppMsg] => Unit): ReactNode =
     if (fullFooter)
-      VDomHost.footer(
-        v.group()(
-          v.div(v.className := "browser-nav")(
-            v.div(v.className := "path")(path)
-          ),
-          lastEntry.map { entry =>
-            v.div(v.className := s"message-peek ${entry.category.name}")(
-              messageButton(entry)
-            )
-          }
-        )
-      )
+      VDomHost.footer(content(path, lastEntry))
     else
       footer(
         div(className := "browser-nav")(
@@ -57,6 +46,20 @@ object AppFooter {
           )
         }
       )
+
+  private[subparts] def content(path: String, lastEntry: Option[SystemMessages.Entry])(
+      using Into[AppMsg] => Unit
+  ): VNode =
+    v.group()(
+      v.div(v.className := "browser-nav")(
+        v.div(v.className := "path")(path)
+      ),
+      lastEntry.map { entry =>
+        v.div(v.className := s"message-peek ${entry.category.name}")(
+          messageButton(entry)
+        )
+      }
+    )
 
   private def messageButton(entry: SystemMessages.Entry)(using
       dispatch: Into[AppMsg] => Unit
