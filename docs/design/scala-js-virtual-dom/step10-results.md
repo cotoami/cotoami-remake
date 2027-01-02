@@ -3303,3 +3303,48 @@ target/6k-candidate-vite と target/6k-default-vite の JS で posts motion-list
 は候補のみ。cotoamiMetrics、TimelineSlice、timelineReplay は双方なし。
 同じ候補に COTOAMI_VDOM_PATH=0 を加えた9スイート35件と
 node --test src/test/js/*.test.js の23件も成功。生成設定は既定に復元済み。
+
+## 7 — 10F 両エントリと親の監査、切替保留
+
+0d2c1bab から開始。10F の独立リンク条件は両方とも未達。
+
+- eda1fbf5。Welcome（更新表示、最近の DB、作成と選択）、Clients（見出し、
+  空状態、表、追加取得）、NodeIcon（入力、切り抜き、保存）を Modal.Dialog
+  に統合。タイトルのロゴと本文の追加クラスに対応。候補の共通 close は維持。
+  i18n 配下に React 参照なし。ModalNodeIcon_inputImage は全8言語で
+  文字列の組で、改行は描画時に追加される。
+- 0f0f197e。browser/App の引数欠落時はコンテナ内に空の div を1つ作る。
+  静的な空画面に購読やルートを割り当てない。再表示で古い内容が消えることを検証。
+- 7beb4d27。SplitView は Controller ごとにサイズとドラッグ開始点を保持。
+  ドラッグ中だけ文書を監視。反転、上限、再描画後の通知先、Action の一回性、
+  ドラッグ中の破棄と古い仕切りの無効化を jsdom で確認。
+- 61c6ee62。AppBody.frame、AppMain.frame に子の VNode を渡すと
+  分割を入れ子にできる。NavigationChecks で向き、折り畳み、ブラウザーを
+  開いた場合のボタン、検索が非表示のときの遅延評価を確認。
+  これらの frame はテストから利用。実行経路は子が揃うまで従来の apply。
+
+次の実装箇所と確認順
+
+1. Modal.topDialog は専用フラグ込みで11種。Promote、EditIto、Selection、
+   NewIto、Incorporate、Repost の6種は remaining で描画。Selection の
+   MotionList は React の getSnapshotBeforeUpdate で先行兄弟の変更前に計測する。
+   変更後に計測すると同じ位置を得られない。共通 close の Selection → Confirm
+   と復帰時のフォーカスを維持する。ModelessDialogFrame の位置制約、可変サイズ、
+   フォーカス、Coto、EditCoto、NewCoto、NodeProfile、Subcoto の本文も残る。
+2. PaneFlow の入力と詳細、タイムライン保存位置と並べ替え、PaneStock のピン・
+   辿りの計測とブラウザーを統合し、ナビゲーションとともに frame に渡す。
+   BrowserShell.Props は timeline、cotonomaSelect、履歴・ダウンロードなどに
+   ReactNode を含み、ネイティブ子の監視と BrowserSession の更新もフック経由。
+3. Main.view は ImageViewer.labels.Provider 以下の親とモデルレスを要求し、
+   browser/App の通常経路も Renderer.react を使用。単独で React なしにリンクし、
+   起動、深いリンク、履歴、異常時、再マウント、終了、購読・ネイティブ子の解放を
+   確認した上で各ルートを別々に切り替える。10G の削除と DSL-2 は保留。
+   実機 WebView、物理 J1–7、リリース比較と旧ビルドへの復帰は未確認。
+   性能は全体移行後に再検討。通常データ、既存下書き、Rust 許可リストは未変更。
+   隔離 ID は110755以降が未使用。
+
+検証は6k末尾と同じ候補フラグ（Vite 再リンクにも指定）と既定で各339件、
+fullLinkJS と Vite 成功。target/10f-{candidate,default}-vite の JS では
+posts motion-list は候補のみ。cotoamiMetrics、TimelineSlice、timelineReplay
+は双方なし。候補に COTOAMI_VDOM_PATH=0 を加えた9スイート33件、
+node --test src/test/js/*.test.js の23件も成功。生成設定は既定に復元。
