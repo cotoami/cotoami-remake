@@ -439,6 +439,30 @@ object NavigationChecks {
       require(calls.takeRight(4).map(_._2) == Vector(ModalNewIto.Msg.Reverse.into,
         ModalNewIto.Msg.ClearSelectionToggled.into, ModalNewIto.Msg.Connect.into,
         Modal.Msg.OpenModal(Modal.Selection(false)).into))
+      if (PanelBuild.dialogs && PanelBuild.selection && PanelBuild.lists) {
+        import scala.scalajs.js
+        val both = one.copy(repo = one.repo.copy(cotos = one.repo.cotos.select(source.id)))
+        showDialog(both, 14, Modal.Selection())
+        val close = button("dialog.selection button.close")
+        close.focus()
+        val row = el("[data-flip-id=target]")
+        val rect = row.getBoundingClientRect()
+        var reads = Vector.empty[Boolean]
+        row.asInstanceOf[js.Dynamic].getBoundingClientRect = (() => {
+          reads :+= (el(".selected-cotos [data-flip-id=p]") != null)
+          rect
+        }): js.Function0[js.Any]
+        showDialog(one, 15, Modal.Selection())
+        require(reads.headOption.contains(true) && reads.lastOption.contains(false))
+        require(el("[data-flip-id=target]") eq row)
+        showDialog(one, 16, Modal.Confirm("test", ModalSelection.Msg.Clear))
+        require(button("dialog.confirm button.close") == close && dom.document.activeElement == close)
+        val count = reads.size
+        showDialog(one, 17, Modal.Selection())
+        require(button("dialog.selection button.close") == close && dom.document.activeElement == close)
+        require(reads.size == count)
+        render(ReactNode.empty)
+      }
       val initial = ModalPromote.Model(source)._1
       def promote(m: ModalPromote.Model): Unit = render(ModalPromote(m)(using pin, send(13)))
       promote(initial)

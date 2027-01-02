@@ -380,14 +380,15 @@ object ScrollArea {
       }
     })
 
-  def view(children: VNode, fetch: Option[() => Unit] = None, follow: Boolean = false): VNode = {
+  def view(children: VNode, fetch: Option[() => Unit] = None, follow: Boolean = false,
+      className: String = ""): VNode = {
     def track(vertical: Boolean) = {
       val axis = if (vertical) "vertical" else "horizontal"
       v.div((if (vertical) yTrack else xTrack).bind,
         v.className := s"scroll-track $axis", v.attr("aria-hidden") := "true"
       )(v.div(v.className := "scroll-thumb")())
     }
-    v.div(v.className := "scroll-area auto-hide", behavior.bind(follow)(_ => ()))(
+    v.div(v.className := s"scroll-area auto-hide $className".trim, behavior.bind(follow)(_ => ()))(
       v.div(port.bind, v.className := "scroll-viewport", v.tabIndex := 0,
         v.onScroll := (e => {
           val node = e.currentTarget.asInstanceOf[Div]

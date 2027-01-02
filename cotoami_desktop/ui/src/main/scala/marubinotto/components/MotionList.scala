@@ -4,10 +4,39 @@ import org.scalajs.dom
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSImport
 import marubinotto.react.{React, ReactNode}
-import marubinotto.vdom.{Root, VNode}
+import marubinotto.vdom.{Controller, Root, VNode, html as v}
 
 /** React owns the viewport and empty host. One Root owns all posts inside. */
 object MotionList {
+  private val motion = new Controller.Kind[Vector[String], Unit]((list, _, _) =>
+    new Controller.Instance[Vector[String]] with Controller.LayoutReader {
+      private val animator = new ListAnimator
+      private var order = Vector.empty[String]
+      private var snapshot = Option.empty[(dom.Element, ListAnimator.Layout)]
+      private def viewport = Option(list.closest(".scroll-viewport"))
+        .filter(_ => list.ownerDocument.contains(list))
+
+      def mount(input: Vector[String]): Unit = order = input
+      def beforePatch(): Unit =
+        snapshot = viewport.map(port => port -> animator.measure(list, Some(port)))
+      def update(input: Vector[String]): Unit = {
+        if (input != order) snapshot match {
+          case Some((port, layout)) if viewport.contains(port) =>
+            animator.play(list, layout, Some(port))
+          case _ => animator.cancel()
+        }
+        snapshot = None
+        order = input
+      }
+      def dispose(): Unit = {
+        snapshot = None
+        animator.cancel()
+      }
+    })
+
+  def section(css: String, tree: VNode, order: Vector[String]): VNode =
+    v.section(v.className := css, motion.bind(order)(_ => ()))(tree)
+
   def apply(tree: VNode, order: Vector[String], key: String = "posts",
       sectionClass: Option[String] = None): ReactNode =
     React.createElement(

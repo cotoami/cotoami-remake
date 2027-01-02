@@ -53,6 +53,19 @@ object ModalSelection {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[subparts] def spec(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog = {
+    val cotos = context.repo.cotos
+    val text = context.i18n.text
+    Modal.Dialog("selection", "check_box", s"${text.ModalSelection_title} (${cotos.selectedIds.size})",
+      v.group()(
+        ScrollArea.view(lists.selectionView(cotos.selected), className = "selected-cotos"),
+        Option.when(model.enableClear)(
+          v.div(v.className := "buttons")(clearButton(text.ModalSelection_clear)))
+      ), Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.Selection]))))
+  }
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
@@ -83,13 +96,15 @@ object ModalSelection {
     h1(ref := VDomHost.useHost[org.scalajs.dom.html.Element](view))()
   }
 
-  private def actions(label: String)(using dispatch: Into[AppMsg] => Unit): ReactNode =
-    if (PanelBuild.selection)
-      VDomHost("buttons", v.button(
+  private def clearButton(label: String)(using dispatch: Into[AppMsg] => Unit): marubinotto.vdom.VNode =
+    v.button(
         v.`type` := "button",
         v.className := "cancel contrast outline",
         v.onClick := (_ => dispatch(Msg.Clear.into))
-      )(label))
+      )(label)
+
+  private def actions(label: String)(using dispatch: Into[AppMsg] => Unit): ReactNode =
+    if (PanelBuild.selection) VDomHost("buttons", clearButton(label))
     else
       div(className := "buttons")(
         button(

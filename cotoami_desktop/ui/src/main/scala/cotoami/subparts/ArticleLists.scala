@@ -101,11 +101,17 @@ private[subparts] final class ArticleLists(view: TimelineView)(
     }
 
   def selection(cotos: Seq[Coto]): ReactNode =
-    MotionList(group()(cotos.map { c =>
+    MotionList(selectionRows(cotos), cotos.map(_.id.uuid).toVector, sectionClass = Some("selected-cotos"))
+
+  def selectionView(cotos: Seq[Coto]): VNode =
+    MotionList.section("selected-cotos", selectionRows(cotos), cotos.map(_.id.uuid).toVector)
+
+  private def selectionRows(cotos: Seq[Coto]): VNode =
+    group()(cotos.map { c =>
       article(key := c.id.uuid, attr("data-flip-id") := c.id.uuid, className := "coto")(
         header()(DetailTool("check_box", "deselect", Some("Deselect"), "right",
           action = () => dispatch(Msg.Deselect(c.id))).view), preview(c))
-    }), cotos.map(_.id.uuid).toVector, sectionClass = Some("selected-cotos"))
+    })
 
   private def edgeButton(edge: Ito, pin: Boolean): VNode = {
     val editable = repo.nodes.canEdit(edge)
