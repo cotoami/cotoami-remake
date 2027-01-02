@@ -3108,3 +3108,37 @@ ModelessGeomap のタイトルは PartsNode と ModelessDialogFrame に依存（
 DIALOGS=1 + BROWSER=1 と既定復元の sbt test 各328件、同フラグ + PATH=0 の
 PaneLifetimeSpec / ScrollRestoreSpec / BrowserShellSpec 計8件、JS 23件成功。
 既定 fullLinkJS 成功。次は6h全体。新規の隔離識別子は110753以降を使う。
+
+## 6h — ヘッダーと投稿詳細の部分移行
+
+0b77bf37 から開始。f42c118f を COTOAMI_VDOM_DIALOGS=1 で有効化。
+AppHeader の現在地と検索は既存の section / div 内に描画する。
+検索は入力中の value プロパティへの書き戻しを避け、クリア時だけ
+queryInputKey で input を交換する。SectionNodeTools.view は既に
+NavCotonomas の候補から使用。PartsNode / PartsCotonoma 相当の
+PanelNodes.image / link / label を再利用した。
+
+SectionCotoDetails の主投稿と子投稿は ToolbarCoto / ToolbarReorder の
+操作定義を両経路で共有し、子の Ito 編集も接続。本文には TimelineView の
+renderContent（VMarkdown、Mermaid、VImageViewer、開閉状態）を使用。
+Main.AppDispatch に渡すインスタンスを DIALOGS 単独でも生成し、Local.Work
+を fui に渡す。SectionTimeline の切替条件は引き続き TIMELINE。
+通常投稿のリンクは PaneStock、コトノマ本文は従来の別窓経路を維持。
+ModelessCoto と ModelessGeomap は共通枠の h1 内だけを候補にした。
+
+DetailContentSpec は同一投稿の独立した開閉、訳文と操作対象の更新、
+検索の合成イベントと DOM 交換、並べ替え権限・移動先・処理中、
+Ito 説明クリックを確認。検索メッセージ列の検査は候補のみ。
+
+DIALOGS=1 + TIMELINE=1 と既定で sbt test 各331件、fullLinkJS 成功。
+DIALOGS=1 + PATH=0 の DetailContentSpec 3件、JS 23件成功。
+Vite は DIALOGS=1 単独と既定の順で target/h-{dialog,default}-vite に
+生成、両方成功（500 kB 超のチャンク警告）。生成設定は既定に復元。
+InteractionProbe / MermaidProbe の文字列は両方の JS になし。
+
+AppHeader の Shift 地図ボタン等のツール、記事の親・属性・著者・
+フッター、兄弟グループの Flipper、スクロールとダイアログ外枠は React。
+Modeless のタイトルは候補でも React 側の引数を構築する。
+今回 Desktop 起動なし。物理 IME、ドラッグ、詳細内の実図・画像、
+別窓、実際の並べ替えと保存、P6–8 は未確認。次は6i・6jをまとめて
+10D(5) の再判定から。未達時は一覧を広げない。識別子は110753以降。
