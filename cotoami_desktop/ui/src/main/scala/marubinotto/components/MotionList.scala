@@ -55,7 +55,9 @@ private class MotionHost(initial: MotionProps) extends MotionComponent(initial) 
       @scala.annotation.unused state: js.Any,
       snapshot: Option[(dom.Element, ListAnimator.Layout)]
   ): Unit = {
-    root.render(props.tree)
+    // Timeline local work commits directly through Root.step. Reusing the
+    // same immutable tree does not require replaying the parent commit.
+    if (previous.tree ne props.tree) root.render(props.tree)
     if (previous.order != props.order) snapshot match {
       case Some((v, before)) if viewport.contains(v) =>
         // A pending prefix has order keys but no FLIP targets. The saved

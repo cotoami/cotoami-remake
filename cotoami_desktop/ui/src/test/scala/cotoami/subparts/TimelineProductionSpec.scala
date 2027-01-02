@@ -34,6 +34,15 @@ class TimelineProductionSpec extends MountedContent {
           loading: Boolean = false, handler: Into[Msg] => Unit = send) =
         view.posts(items, Nil, loading, SectionTimeline.Options(), day)(using ctx, handler)
           .asInstanceOf[marubinotto.vdom.VNode.Group].children
+      def tree(loading: Boolean = false, waiting: Seq[WaitingPost] = Nil) =
+        view.posts(posts, waiting, loading, SectionTimeline.Options(), day)(using m, send)
+      val idle = tree()
+      assert(idle eq tree())
+      assert(idle ne tree(true))
+      val pending = WaitingPost("0", Some("incoming"), None, None, false,
+        m.repo.cotonomas.map.values.head)
+      assert(idle ne tree(waiting = Seq(pending)))
+      assert(tree(waiting = Seq(pending)) ne tree(waiting = Seq(pending)))
       val first = draw()
       val busy = draw(m.copy(hasOwnerPassword = true), posts.toList, true)
       assert(first.head eq busy.head)

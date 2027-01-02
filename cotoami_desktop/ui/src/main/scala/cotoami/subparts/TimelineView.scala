@@ -45,7 +45,8 @@ private[cotoami] final class TimelineView(
       val dispatch: Into[Msg] => Unit, val language: I18n, val time: Time,
       val theme: Option[String], val folder: Option[String], val focus: Option[Geolocation],
       val editing: Boolean, val adding: Boolean,
-      val inputs: Vector[Option[TimelineArticle]], val rows: Vector[VNode]
+      val inputs: Vector[Option[TimelineArticle]], val rows: Vector[VNode],
+      val loading: Boolean, val idleTree: Option[VNode]
   ) {
     val nodes = repo.nodes
     val cotonomas = repo.cotonomas
@@ -101,50 +102,58 @@ private[cotoami] final class TimelineView(
     }
     val hit = previous.filter(prev => (prev.cotos eq repo.cotos) && (prev.cotonomas eq repo.cotonomas) &&
       prev.editing == editing && prev.posts.corresponds(posts)(_ eq _))
-    val rows = hit.map(_.rows).getOrElse {
-      val compatible = previous.filter { prev =>
-        prev.cotonomas.focusedId == repo.cotonomas.focusedId &&
-        prev.scope == repo.currentCotonoma.map(r => (r.nodeId, r.cotoId)) &&
-        prev.cotos.selectedIds == repo.cotos.selectedIds &&
-        prev.rootPost == repo.currentNodeRoot.map(_._2.id) &&
-        prev.roomPost == repo.currentCotonomaCoto.map(_.id)
-      }
-      val prior = compatible.iterator.flatMap(_.posts.iterator)
-      val inputs = Vector.newBuilder[Option[TimelineArticle]]
-      val resolve = new TimelineArticle.Resolver(context, dispatch, options, day, editing, adding)
-      def build(post: Coto, input: Option[TimelineArticle]): VNode = {
-        val id = post.id.uuid
-        section(key := s"post:$id", className := "post flow-entry", flipId := id)(
-          input.map(row => articleView(row, Some(row.body.coto.id.uuid)))
-        )
-      }
-      val built = posts.iterator.zipWithIndex.map { (post, i) =>
-        val samePosition = prior.hasNext && (prior.next() eq post)
-        compatible match {
-          case Some(prev) if samePosition && prev.inputs(i).exists(prev.unchanged(_, repo)) =>
-            if (prev.editing == editing) {
-              inputs += prev.inputs(i)
-              prev.rows(i)
-            } else {
-              val next = prev.inputs(i).map(_.copy(editing = editing))
-              inputs += next
-              build(post, next)
-            }
-          case _ =>
-            val next = repo.cotos.getOriginal(post).map(resolve(_, post))
-            inputs += next
-            build(post, next)
-        }
-      }.toVector
-      if (js.typeOf(js.Dynamic.global.WeakRef) != "undefined")
-        recent = Some(new WeakBatch(new Batch(posts, repo, options, day, dispatch,
-          context.i18n, context.time, theme, context.databaseFolder, focus, editing, adding, inputs.result(), built)))
-      built
-    }
-    group()(
+    // Waiting rows also read context outside the article cache. Only share
+    // the complete tree across publications with an empty waiting prefix.
+    def tree(rows: Vector[VNode]): VNode = group()(
       waiting.map(p => waitingRow(p, context)), rows,
       div(key := "more", className := "more", ariaBusy := loading.toString)()
     )
+    hit match {
+      case Some(prev) =>
+        prev.idleTree.filter(_ => waiting.isEmpty && prev.loading == loading)
+          .getOrElse(tree(prev.rows))
+      case None =>
+        val compatible = previous.filter { prev =>
+          prev.cotonomas.focusedId == repo.cotonomas.focusedId &&
+          prev.scope == repo.currentCotonoma.map(r => (r.nodeId, r.cotoId)) &&
+          prev.cotos.selectedIds == repo.cotos.selectedIds &&
+          prev.rootPost == repo.currentNodeRoot.map(_._2.id) &&
+          prev.roomPost == repo.currentCotonomaCoto.map(_.id)
+        }
+        val prior = compatible.iterator.flatMap(_.posts.iterator)
+        val inputs = Vector.newBuilder[Option[TimelineArticle]]
+        val resolve = new TimelineArticle.Resolver(context, dispatch, options, day, editing, adding)
+        def build(post: Coto, input: Option[TimelineArticle]): VNode = {
+          val id = post.id.uuid
+          section(key := s"post:$id", className := "post flow-entry", flipId := id)(
+            input.map(row => articleView(row, Some(row.body.coto.id.uuid)))
+          )
+        }
+        val built = posts.iterator.zipWithIndex.map { (post, i) =>
+          val samePosition = prior.hasNext && (prior.next() eq post)
+          compatible match {
+            case Some(prev) if samePosition && prev.inputs(i).exists(prev.unchanged(_, repo)) =>
+              if (prev.editing == editing) {
+                inputs += prev.inputs(i)
+                prev.rows(i)
+              } else {
+                val next = prev.inputs(i).map(_.copy(editing = editing))
+                inputs += next
+                build(post, next)
+              }
+            case _ =>
+              val next = repo.cotos.getOriginal(post).map(resolve(_, post))
+              inputs += next
+              build(post, next)
+          }
+        }.toVector
+        val result = tree(built)
+        if (js.typeOf(js.Dynamic.global.WeakRef) != "undefined")
+          recent = Some(new WeakBatch(new Batch(posts, repo, options, day, dispatch,
+            context.i18n, context.time, theme, context.databaseFolder, focus, editing, adding, inputs.result(), built,
+            loading, Option.when(waiting.isEmpty)(result))))
+        result
+    }
   }
 
   private def waitingRow(post: WaitingPost, ctx: Context): VNode = {
