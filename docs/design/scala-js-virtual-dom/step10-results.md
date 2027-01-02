@@ -3217,3 +3217,42 @@ Rust 許可リストと生成設定を既定に復元。次は110755以降。
 次の新規セッションで6i・6jの一覧実装をまとめて進め、6k親統合へ。
 性能差、同じ高使用量での比較、累積割当と GC 停止の切り分けは全体移行後に再検討。
 性能を理由に移行を止めない。動作、解放、切戻し、実機確認の状態は個別に記録する。
+
+## 6i・6j — 一覧の候補を接続（2027-01-02）
+
+b114c28b から開始。性能差の再計測は全体移行後。既定は変えず、
+`COTOAMI_VDOM_LISTS=1` を追加。今回の候補は LISTS に加え、同じ接頭辞の
+SEARCH_HEADER、TIMELINE、DIALOGS、NAVIGATION、SELECTION、BROWSER を全て 1。
+Vite にも同じ環境を渡す。PATH=0 で全候補を無効にできる。
+
+- b3300389。Main のローカル作業キューを使い、検索記事・追加取得・読み込み表示を
+  ScrollArea 内で更新。Browser の App は runWith + Renderer.react のまま
+  AppDispatch に TimelineView を渡す。TIMELINE で CotoTimeline の記事列にも
+  既存候補を適用し、ブラウザ固有の showItoTraversalParts=false を維持。
+- 同じ変更でトラバーサルの各段、Document / Masonry / Columns 共通のピン記事、
+  子記事、文書目次に候補を追加。子記事と目次は Ito ID、選択は Coto ID で
+  MotionList を更新。React のスクロール枠、段とピンの外枠、上位 Flipper、
+  Document の監視と Masonry の計測・配置は残る。10F 前にこれらの所有権を移す。
+- d7b7568b。履歴・ダウンロード、SelectCotonoma の選択肢（Browser も共通）、
+  ModalSelection の選択記事、Repost のプレビュー、Clients の空表示を接続。
+  選択肢はポップアップを開いたときだけ Root を持ち、位置・スクロール計算前に描画。
+  入力・popover 本体と作成ボタンはまだ React。NavNodes / NavCotonomas、
+  Clients の行・追加取得、Repost の投稿先一覧は既存候補を使用。
+
+検証は UI 内で sbt test fullLinkJS と node_modules/.bin/vite build
+（出力先は target/lists-vite と target/lists-default-vite）。候補・既定それぞれ
+335件成功、リンク・ビルド成功。生成 JS の posts motion-list は候補だけ。
+両方で cotoamiMetrics / TimelineSlice / timelineReplay は検出なし。
+候補フラグに COTOAMI_VDOM_PATH=0 を加えた関連14件、Node の JS 23件も成功。
+ArticleListsSpec は検索の並び替え・選択・空、欠落段以降の打切り、目次クリック、
+Masonry への切替と ResizeObserver の解除、辿った子の非表示と選択解除を確認。
+jsdom にない HTMLElement と cancelAnimationFrame は試験側で補った。
+初回の候補全件で成功表示後にも出た ScrollRestoreSpec の解放例外は
+ドラッグ試験にも cancelAnimationFrame を用意して再確認。
+候補335件再実行と既定復元時の関連8件に同例外なし。生成設定の復元も確認。
+
+実際のスクロール位置・追加取得、目次ハイライト、並べ替えの動き、別窓での
+タイムライン操作、実機の監視・購読解放、物理 J1–7 は未確認。既定切替の判定は保留。
+通常データ、WebView 下書き、Rust 許可リストには触れず、次の隔離 ID は110755以降。
+次は6k（上の表）。6i・6j の React 外枠を含めて親の移行時に引き継ぎ、
+両ルートの独立リンクと起動・解放を確認するまで React 除去に進まない。
