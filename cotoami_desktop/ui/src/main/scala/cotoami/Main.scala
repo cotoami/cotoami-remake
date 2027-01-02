@@ -46,6 +46,14 @@ object Main {
     def apply(msg: Into[Msg]): Unit = send(msg.into)
   }
 
+  private[cotoami] def runCandidate(container: dom.Element): IO[Unit] =
+    Browser.runWith[Model, Msg, marubinotto.vdom.VNode](container, Renderer.vdom) { enqueue =>
+      val timeline = new TimelineView(enqueue)
+      ViewProgram[Model, Msg, marubinotto.vdom.VNode](init,
+        (model, send) => AppView(model, timeline, send), update, subscriptions,
+        Some(Msg.UrlChanged.apply), skipUnchanged = true)
+    }
+
   def run: IO[Unit] = {
     IO.defer {
       val container = dom.document.getElementById("app")

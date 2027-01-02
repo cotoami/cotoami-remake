@@ -199,10 +199,11 @@ object ModelessDialogFrame {
   private val corners = Seq("top-left" -> ResizeCorner.TopLeft, "top-right" -> ResizeCorner.TopRight,
     "bottom-left" -> ResizeCorner.BottomLeft, "bottom-right" -> ResizeCorner.BottomRight)
 
-  private case class Measurement(size: (String, String), bounds: () => PlacementBounds)
+  private case class Measurement(size: (String, String), bounds: () => PlacementBounds, lock: Boolean)
 
   private val measured = new Controller.Kind[Measurement, Unit]((panel, _, _) =>
     new Controller.Instance[Measurement] {
+      private var lock = true
       private var placement: () => PlacementBounds = () => viewportBounds
       private var rect = Option.empty[(Position, PanelBounds)]
       private var drag = Option.empty[DragState]
@@ -221,9 +222,11 @@ object ModelessDialogFrame {
         rect = Some(p -> size)
         panel.style.left = s"${p.left}px"
         panel.style.top = s"${p.top}px"
-        panel.style.width = s"${size.width}px"
-        panel.style.height = s"${size.height}px"
-        panel.classList.add("size-locked")
+        if (lock) {
+          panel.style.width = s"${size.width}px"
+          panel.style.height = s"${size.height}px"
+          panel.classList.add("size-locked")
+        }
         panel.style.visibility = "visible"
       }
 
@@ -257,8 +260,10 @@ object ModelessDialogFrame {
         resize = None
       }
       private val clamp: js.Function1[dom.Event, Unit] = _ => rect.foreach { (p, size) =>
-        val position = clampPosition(p, size, placement())
-        place(position, clampSize(position, size, minimum, placement()))
+        val bounds = placement()
+        val current = if (lock) size else PanelBounds(panel.offsetWidth, panel.offsetHeight)
+        val position = clampPosition(p, current, bounds)
+        place(position, if (lock) clampSize(position, current, minimum, bounds) else current)
       }
 
       def mount(initial: Measurement): Unit = {
@@ -269,6 +274,7 @@ object ModelessDialogFrame {
         win.addEventListener("resize", clamp)
       }
       def update(initial: Measurement): Unit = {
+        lock = initial.lock
         placement = initial.bounds
         if (rect.nonEmpty) {
           clamp(null)
@@ -293,10 +299,10 @@ object ModelessDialogFrame {
 
   private[subparts] def measuredPanel(css: String, title: VNode, initial: (String, String),
       focus: () => Unit, close: () => Unit,
-      bounds: () => PlacementBounds = () => viewportBounds, error: Option[String] = None)(content: Option[VNode]): VNode =
+      bounds: () => PlacementBounds = () => viewportBounds, error: Option[String] = None, lock: Boolean = true)(content: Option[VNode]): VNode =
     v.div(v.className := s"modeless-dialog $css", v.onMouseDown := (_ => focus()),
-      measured.bind(Measurement(initial, bounds))(_ => ()))(
-      corners.map((name, _) => v.div(v.className := s"resize-handle $name")()),
+      measured.bind(Measurement(initial, bounds, lock))(_ => ()))(
+      (if (lock) corners else Seq.empty).map((name, _) => v.div(v.className := s"resize-handle $name")()),
       v.article()(
         v.header(v.className := "drag-handle")(
           v.h1()(title),
@@ -326,10 +332,10 @@ object ModelessDialogFrame {
 
   private[modeless] def layer(css: String, title: VNode, width: String, id: ModelessDialogId,
       focus: () => Unit, close: () => Unit, error: Option[String],
-      height: String = Defaults.Height)(body: VNode)(using context: Context): VNode =
+      height: String = Defaults.Height, lock: Boolean = true)(body: VNode)(using context: Context): VNode =
     v.div(v.className := "modeless-dialog-layer", v.zIndex := context.modeless.dialogZIndex(id).toString)(
       measuredPanel(css, title, (width, height), focus, close,
-        () => activePlacementBounds, error)(Some(body)))
+        () => activePlacementBounds, error, lock)(Some(body)))
 
   case class Props(
       dialogClasses: Seq[(String, Boolean)],
@@ -396,7 +402,7 @@ object ModelessDialogFrame {
       ref := VDomHost.useHost[dom.html.Element](children))()
   }
 
-  private val component = FunctionalComponent[Props] { props =>
+  private lazy val component = FunctionalComponent[Props] { props =>
     val panelRef = useDomRef[html.Div]()
     val dragRef = useRef(Option.empty[DragState])
     val resizeRef = useRef(Option.empty[ResizeState])

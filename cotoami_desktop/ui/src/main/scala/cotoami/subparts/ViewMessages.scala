@@ -108,7 +108,7 @@ object ViewMessages {
       ScrollArea.view(v.group()(rows, v.div(v.key := "bottom")()), follow = true)
     }
 
-    val component = FunctionalComponent[Props] { props =>
+    lazy val component = FunctionalComponent[Props] { props =>
       val bottomRef = useDomRef[html.Div]()
 
       useEffect(() => {

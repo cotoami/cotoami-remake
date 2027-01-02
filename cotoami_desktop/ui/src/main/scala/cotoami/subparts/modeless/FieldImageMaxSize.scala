@@ -145,7 +145,7 @@ object FieldImageMaxSize {
       else fieldImageMaxSize(model)
     }
 
-  private def view(model: Model)(using
+  private[modeless] def view(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): VNode = {

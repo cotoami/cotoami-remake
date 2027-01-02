@@ -154,7 +154,7 @@ object SectionSelfNodeServer {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    if (PanelBuild.dialogs) serverFields(config, model)
+    if (PanelBuild.dialogs) PanelNodes.sectionHost(("field-group self-node-server", serverFields(config, model)))
     else section(className := "field-group self-node-server")(
       h2()(context.i18n.text.SelfNodeServer_title),
       fieldServerUrl(config),
@@ -177,12 +177,19 @@ object SectionSelfNodeServer {
         )
       )
 
+  private[modeless] def view(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit
+  ): Option[marubinotto.vdom.VNode] =
+    Option.when(context.repo.nodes.isSelf(model.nodeId))(model).flatMap(_.selfNodeServer).flatMap(_.activeConfig).map(value =>
+      v.section(v.className := "field-group self-node-server")(serverFields(value, model))
+    ).orElse(Option.when(model.loading && context.repo.nodes.isSelf(model.nodeId))(
+      v.section(v.className := "field-group self-node-server", v.ariaBusy := "true")()))
+
   private def serverFields(config: ServerConfig, model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     val text = context.i18n.text
     val enabled = context.repo.nodes.selfSettings.exists(_.anonymousReadEnabled)
-    PanelNodes.sectionHost(("field-group self-node-server", v.group()(
+    v.group()(
       v.h2()(text.SelfNodeServer_title),
       PanelNodes.field("self-node-server-url", text.SelfNodeServer_url)(
         v.input(
@@ -209,7 +216,7 @@ object SectionSelfNodeServer {
           )
         )
       )
-    )))
+    )
   }
 
   private def fieldServerUrl(config: ServerConfig)(using

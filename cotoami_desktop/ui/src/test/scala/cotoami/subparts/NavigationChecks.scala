@@ -6,6 +6,12 @@ import cotoami.subparts.modals.*
 import marubinotto.react.{ReactNode, html}
 import org.scalajs.dom
 
+private class PanelObserver extends scala.scalajs.js.Object {
+  def observe(element: scala.scalajs.js.Any): Unit = ()
+  def unobserve(element: scala.scalajs.js.Any): Unit = ()
+  def disconnect(): Unit = ()
+}
+
 object NavigationChecks {
   def run(base: Model, host: dom.Element, render: ReactNode => Unit): Unit = {
     val date = "2026-01-01T00:00:00"
@@ -533,6 +539,67 @@ object NavigationChecks {
         require(el(".flow-input textarea") != null)
         button(".new-coto").click()
         render(ReactNode.empty)
+      }
+      locally {
+        import scala.scalajs.js
+        import SectionPins.Layout
+        val g = js.Dynamic.global.globalThis
+        val previous = g.IntersectionObserver
+        val resize = g.ResizeObserver
+        val raf = g.window.requestAnimationFrame
+        val cancel = g.window.cancelAnimationFrame
+        val container = dom.document.createElement("div")
+        host.appendChild(container)
+        val root = new marubinotto.vdom.Root(container)
+        val graph = pin.copy(repo = pin.repo.copy(nodes = nodes, itos = pin.repo.itos.put(edge)))
+        var received = Vector.empty[Msg]
+        def draw(state: Model): Unit =
+          root.render(AppView(state, timeline, msg => received :+= msg))
+        def desktop(layout: SectionPins.Layout) =
+          graph.copy(uiState = Some(UiState().setPaneOpen(PaneStock.PaneName, true).setPinsLayout(a.id, layout)))
+        try {
+          g.IntersectionObserver = js.constructorOf[PanelObserver]
+          g.ResizeObserver = js.constructorOf[PanelObserver]
+          g.window.requestAnimationFrame = ((_: js.Any) => 1): js.Function1[js.Any, Int]
+          g.window.cancelAnimationFrame = ((_: Int) => ()): js.Function1[Int, Unit]
+          draw(base)
+          require(container.querySelector("#app-body main") == null)
+          val document = desktop(Layout.Document)
+          draw(document)
+          require(container.querySelector("nav.nodes") != null)
+          require(container.querySelector("#pin-edge").textContent.contains("target"))
+          container.querySelector("#toc-pin-edge button").asInstanceOf[dom.html.Button].click()
+          require(received.last == SectionPins.Msg.ScrollToPin(edge).into, received.toString)
+          draw(desktop(Layout.Columns))
+          require(container.querySelector(".columns-layout .scrollable-sub-cotos") != null)
+          draw(desktop(Layout.Masonry(250)))
+          require(container.querySelector(".masonry-item #pin-edge") != null)
+          val traversal = new SectionTraversals.Traversal(source.id, Seq(edge.targetCotoId), "fixture")
+          draw(document.copy(traversals = SectionTraversals.Model(Seq(traversal))))
+          require(container.querySelector("#traversal-0-step-0").textContent.contains("target"))
+          container.querySelector(".close-traversal").asInstanceOf[dom.html.Button].click()
+          require(received.last == SectionTraversals.Msg.CloseTraversal(0).into)
+          val settings = ModelessNodeProfile.Model(other.id)(using graph)._1
+          draw(document.copy(modeless = document.modeless.copy(nodeProfile = Some(settings))))
+          require(container.querySelector(".modeless-node-profile .server-url") != null)
+          require(container.querySelector(".modeless-node-profile .resize-handle") == null)
+          val selected = document.copy(modalStack = Modal.Stack().open(Modal.Selection()))
+          draw(selected)
+          val close = container.querySelector("dialog .close").asInstanceOf[dom.html.Button]
+          close.focus()
+          draw(selected.copy(modalStack = selected.modalStack.open(Modal.Confirm("test", ModalSelection.Msg.Clear))))
+          require(dom.document.activeElement == close)
+          draw(selected)
+          require(dom.document.activeElement == close)
+          draw(base)
+        } finally {
+          root.unmount()
+          container.remove()
+          g.IntersectionObserver = previous
+          g.ResizeObserver = resize
+          g.window.requestAnimationFrame = raf
+          g.window.cancelAnimationFrame = cancel
+        }
       }
       val initial = ModalPromote.Model(source)._1
       def promote(m: ModalPromote.Model): Unit =

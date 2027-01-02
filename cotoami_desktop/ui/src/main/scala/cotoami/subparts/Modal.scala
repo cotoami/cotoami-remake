@@ -472,14 +472,14 @@ object Modal {
   def spanTitleIcon(iconName: String): ReactNode =
     span(className := "title-icon")(materialSymbol(iconName))
 
-  private[subparts] def topDialog(model: AppModel)(using Context, Into[AppMsg] => Unit): Option[Dialog] =
+  private[subparts] def topDialog(model: AppModel, standalone: Option[ArticleLists] = None)(using Context, Into[AppMsg] => Unit): Option[Dialog] =
     model.modalStack.top.flatMap {
-      case Promote(m) if PanelBuild.editor => ArticleLists.current.map(ModalPromote.spec(m, _))
-      case Repost(m) => ArticleLists.current.map(ModalRepost.spec(m, _))
-      case Selection(m) if PanelBuild.selection => ArticleLists.current.map(ModalSelection.spec(m, _))
-      case EditIto(m) => ArticleLists.current.map(ModalEditIto.spec(m, _))
-      case NewIto(m) => ArticleLists.current.map(ModalNewIto.spec(m, _))
-      case Incorporate(m) => ArticleLists.current.map(ModalIncorporate.spec(m, _))
+      case Promote(m) if standalone.isDefined || PanelBuild.editor => standalone.orElse(ArticleLists.current).map(ModalPromote.spec(m, _))
+      case Repost(m) => standalone.orElse(ArticleLists.current).map(ModalRepost.spec(m, _))
+      case Selection(m) if standalone.isDefined || PanelBuild.selection => standalone.orElse(ArticleLists.current).map(ModalSelection.spec(m, _))
+      case EditIto(m) => standalone.orElse(ArticleLists.current).map(ModalEditIto.spec(m, _))
+      case NewIto(m) => standalone.orElse(ArticleLists.current).map(ModalNewIto.spec(m, _))
+      case Incorporate(m) => standalone.orElse(ArticleLists.current).map(ModalIncorporate.spec(m, _))
       case Welcome(m) => model.systemInfo.map(info => ModalWelcome.spec(m, info.recent_databases.toSeq))
       case Clients(m) => Some(ModalClients.spec(m))
       case NodeIcon(m) => Some(ModalNodeIcon.spec(m))
@@ -488,7 +488,7 @@ object Modal {
       case ParentSync(_) => Some(ModalParentSync.spec(model.parentSync))
       case SwitchNode(m) => Some(ModalSwitchNode.spec(m))
       case NewClient(m) => Some(ModalNewClient.spec(m))
-      case NewPassword(m) if PanelBuild.newPassword => Some(ModalNewPassword.spec(m))
+      case NewPassword(m) if standalone.isDefined || PanelBuild.newPassword => Some(ModalNewPassword.spec(m))
       case InputPassword(m) => Some(ModalInputPassword.spec(m))
       case SetOwnerPassword(m) => Some(ModalSetOwnerPassword.spec(m))
       case _ => None

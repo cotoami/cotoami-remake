@@ -14,9 +14,16 @@ import marubinotto.vdom.html as v
 object SectionAsServer {
 
   def apply(server: Server)(using context: Context): ReactNode =
-    if (PanelBuild.dialogs) {
+    if (PanelBuild.dialogs) PanelNodes.sectionHost(("field-group as-server", view(server)))
+    else section(className := "field-group as-server")(
+      h2()(context.i18n.text.AsServer_title),
+      fieldUrl(server),
+      fieldConnection(server)
+    )
+
+  private[modeless] def view(server: Server)(using context: Context): marubinotto.vdom.VNode = {
       val text = context.i18n.text
-      PanelNodes.sectionHost(("field-group as-server", v.group()(
+      v.group()(
         v.h2()(text.AsServer_title),
         PanelNodes.field("server-url", text.AsServer_url)(
           v.input(v.`type` := "text", v.readOnly := true, v.value := server.server.urlPrefix),
@@ -25,12 +32,8 @@ object SectionAsServer {
         PanelNodes.field("server-connection", text.AsServer_connection)(
           PartsNode.statusView(ViewConnectionStatus(server))
         )
-      )))
-    } else section(className := "field-group as-server")(
-      h2()(context.i18n.text.AsServer_title),
-      fieldUrl(server),
-      fieldConnection(server)
-    )
+      )
+  }
 
   private def fieldUrl(
       server: Server

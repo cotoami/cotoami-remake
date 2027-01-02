@@ -31,7 +31,7 @@ object FixedAspectCrop {
   ) =
     component(Props(image, onChange, busy, labels)).withKey(image)
 
-  private val component = FunctionalComponent[Props] { props =>
+  private lazy val component = FunctionalComponent[Props] { props =>
     val (crop, setCrop) = useState(Option.empty[SquareCrop])
     val drag = useRef(Option.empty[Drag])
 

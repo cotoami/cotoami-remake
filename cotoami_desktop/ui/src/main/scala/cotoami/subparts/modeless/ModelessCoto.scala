@@ -92,6 +92,17 @@ object ModelessCoto {
     }
   }
 
+  private[subparts] def view(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    val coto = context.repo.cotos.get(model.cotoId).getOrElse(model.coto)
+    val (icon, label) = titleParts(coto)
+    ModelessDialogFrame.layer("modeless-coto", ModelessDialogFrame.title(icon, label),
+      ModelessDialogFrame.ArticleWidth, dialogId(model.instanceId), () => dispatch(Msg.Focus(model.instanceId)),
+      () => dispatch(Msg.Close(model.instanceId)), None, "auto")(
+      lists.details(coto, c => Msg.Show(model.instanceId, c)))
+  }
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
@@ -101,11 +112,7 @@ object ModelessCoto {
     val (icon, label) = titleParts(coto)
     if (PanelBuild.dialogs) {
       val candidate = cotoami.subparts.ArticleLists.current.map { lists =>
-        val layer = ModelessDialogFrame.layer("modeless-coto", ModelessDialogFrame.title(icon, label),
-          ModelessDialogFrame.ArticleWidth, id, () => dispatch(Msg.Focus(model.instanceId)),
-          () => dispatch(Msg.Close(model.instanceId)), None, "auto")(
-          lists.details(coto, c => Msg.Show(model.instanceId, c)))
-        marubinotto.react.VDomHost("modeless-host", layer).withKey(model.instanceId)
+        marubinotto.react.VDomHost("modeless-host", view(model, lists)).withKey(model.instanceId)
       }
       if (candidate.nonEmpty) return candidate.get
     }

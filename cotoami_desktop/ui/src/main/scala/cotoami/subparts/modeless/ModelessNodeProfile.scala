@@ -163,6 +163,52 @@ object ModelessNodeProfile {
     }
   }
 
+  private[subparts] def view(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode = {
+    import cotoami.subparts.{Modal, modals}
+    val nodes = context.repo.nodes
+    val text = context.i18n.text
+    val child = model.asChild
+    def content(node: Node) = {
+      val root = context.repo.rootOf(model.nodeId).map(_._2)
+      val switch = !nodes.isSelfRemote && nodes.childPrivilegesTo(node.id).exists(_.asOwner)
+      v.group()(v.div(v.className := "sidebar")(sidebar(node, model)),
+        v.div(v.className := "main")(
+          v.section(v.className := "tool-buttons")(
+            nodes.self.filter(_ => switch).map(self => PanelNodes.tool("switch-node", Node.SwitchIconName,
+              text.ModalSwitchNode_title, placement = "left")(dispatch(Modal.Msg.OpenModal(Modal.SwitchNode(self, node)))))),
+          v.div(v.className := "fields")(ScrollArea.view(v.group()(
+            PanelNodes.field("node-id", text.Id)(
+              v.input(v.`type` := "text", v.readOnly := true, v.ariaInvalid := "", v.value := node.id.uuid)),
+            PanelNodes.field("node-name", text.Name)(
+              v.input(v.`type` := "text", v.name := "nodeName", v.readOnly := true, v.value := node.name),
+              root.filter(_ => model.isSelf).map(editRoot)),
+            root.map(c => PanelNodes.field("node-description", text.ModelessNodeProfile_description)(
+              v.section(v.className := "node-description")(lists.roomDescription(c)),
+              Option.when(model.isSelf)(editRoot(c)))),
+            Option.when(model.imageMaxSize.isSelf)(
+              v.div(v.className := "field image-max-size")(FieldImageMaxSize.view(model.imageMaxSize))),
+            Option.when(nodes.isSelf(model.nodeId) && nodes.isLocal(model.nodeId) && context.hasOwnerPassword)(
+              PanelNodes.field("owner-password", text.FieldOwnerPassword)(
+                v.button(v.`type` := "button", v.className := "contrast outline",
+                  v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.SetOwnerPassword(
+                    modals.ModalSetOwnerPassword.Model(changing = true))))))(text.Owner_change))),
+            SectionSelfNodeServer.view(model.selfNodeServer),
+            model.asServer.map(server => v.section(v.className := "field-group as-server")(SectionAsServer.view(server))),
+            SectionAsClient.view(model.asClient),
+            child.child.map(_ => v.section(v.className := "field-group as-child")(
+              v.h2()(text.AsChild_title), v.div(v.className := "field privileges")(SectionAsChild.privileges(child))))
+              .orElse(Option.when(child.loading)(v.section(v.className := "field-group as-child",
+                v.ariaBusy := "true")()))
+          ), className = "scroll-fields"))))
+    }
+    ModelessDialogFrame.layer("modeless-node-profile",
+      ModelessDialogFrame.title(Node.IconName, text.ModelessNodeProfile_title), "600px", DialogId,
+      () => dispatch(Msg.Focus), () => dispatch(Msg.Close), model.error, "auto", lock = false)(
+      nodes.get(model.nodeId).map(content).getOrElse(marubinotto.vdom.VNode.Text(s"Node ${model.nodeId} not found.")))
+  }
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
@@ -217,7 +263,7 @@ object ModelessNodeProfile {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    if (PanelBuild.dialogs) sidebar(node, model)
+    if (PanelBuild.dialogs) marubinotto.react.VDomHost("sidebar", sidebar(node, model))
     else div(className := "sidebar")(
       section(
         className := optionalClasses(
@@ -254,9 +300,9 @@ object ModelessNodeProfile {
 
   private def sidebar(node: Node, model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     val nodes = context.repo.nodes
-    marubinotto.react.VDomHost("sidebar", v.group()(
+    v.group()(
       v.section(v.className := (if (node.hasIcon) "node-icon" else "node-icon empty"))(
         if (node.hasIcon)
           v.group()(
@@ -285,7 +331,7 @@ object ModelessNodeProfile {
           )
         )
       }
-    ))
+    )
   }
 
   private def sectionNodeRelationship(

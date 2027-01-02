@@ -124,7 +124,7 @@ object SectionAsClient {
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
     model.client.map { client =>
-      if (PanelBuild.dialogs) clientFields(client, model)
+      if (PanelBuild.dialogs) PanelNodes.sectionHost(("field-group as-client", clientFields(client, model)))
       else section(className := "field-group as-client")(
         h2()(context.i18n.text.AsClient_title),
         fieldPassword(client, model),
@@ -140,9 +140,16 @@ object SectionAsClient {
       }
     )
 
+  private[modeless] def view(model: Model)(using context: Context, dispatch: Into[AppMsg] => Unit
+  ): Option[marubinotto.vdom.VNode] =
+    model.client.map(value =>
+      v.section(v.className := "field-group as-client")(clientFields(value, model))
+    ).orElse(Option.when(model.loading)(
+      v.section(v.className := "field-group as-client", v.ariaBusy := "true")()))
+
   private def clientFields(client: Client, model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     val text = context.i18n.text
     val blocked = model.isLocal || model.resettingPassword
     def readOnlyField(css: String, label: String, value: String) =
@@ -152,7 +159,7 @@ object SectionAsClient {
           v.readOnly := true, v.ariaInvalid := "", v.value := value
         )
       )
-    PanelNodes.sectionHost(("field-group as-client", v.group()(
+    v.group()(
       v.h2()(text.AsClient_title),
       PanelNodes.field("password", text.Password)(
         v.button(
@@ -169,7 +176,7 @@ object SectionAsClient {
       readOnlyField("last-login", text.AsClient_lastLogin,
         client.client.lastSessionCreatedAt.map(context.time.formatDateTime).getOrElse("-")),
       client.active.map(a => readOnlyField("remote-address", text.AsClient_remoteAddress, a.remoteAddr))
-    )))
+    )
   }
 
   private def fieldPassword(client: Client, model: Model)(using

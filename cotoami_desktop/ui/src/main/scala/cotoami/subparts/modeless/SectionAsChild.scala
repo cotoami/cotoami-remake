@@ -158,7 +158,7 @@ object SectionAsChild {
       }
     )
 
-  private def privileges(model: Model)(using
+  private[modeless] def privileges(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): VNode = {
