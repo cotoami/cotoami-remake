@@ -102,6 +102,23 @@ object PartsCoto {
         )*
     )
 
+  private[subparts] def detailContent(coto: Coto, expanded: Boolean)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): ReactNode = dispatch match {
+    case cotoami.Main.AppDispatch(_, Some(view)) if PanelBuild.dialogs =>
+      import marubinotto.vdom.html as v
+      val room = context.repo.cotonomas.asCotonoma(coto)
+      val dark = context.uiState.fold(UiState.DefaultTheme == UiState.DarkMode)(_.isDarkMode)
+      marubinotto.react.VDomHost("content", v.group()(
+        room.map(r => v.section(v.className := "cotonoma-label")(PanelNodes.link(r))),
+        Option.when(room.isEmpty || coto.mediaUrl.isDefined || coto.content.exists(!_.isBlank))(
+          view.renderContent(coto, room.isDefined, expanded, dark, context.i18n.text.imageViewer,
+            if (room.isDefined) openExternal else url => dispatch(PaneStock.Msg.OpenBrowser(url)))
+        )
+      ))
+    case _ => divContent(coto, expanded)
+  }
+
   def divContent(
       coto: Coto,
       collapsibleContentOpened: Boolean = false
@@ -278,18 +295,20 @@ object PartsCoto {
         dark = context.uiState.fold(
           UiState.DefaultTheme == UiState.DarkMode
         )(_.isDarkMode),
-        openUrl = onBrowserUrl.getOrElse(url =>
-          cotoami.browser.openUrlInBrowser(
-            url,
-            Some(context.i18n.locale.toLanguageTag()),
-            context.databaseFolder,
-            context.repo.nodes.focusedId.map(_.uuid),
-            context.repo.cotonomas.focusedId.map(_.uuid),
-            context.uiState.map(_.theme)
-          )
-        )
+        openUrl = onBrowserUrl.getOrElse(openExternal)
       )
     )
+
+  private def openExternal(using context: Context): String => Unit =
+    url =>
+      cotoami.browser.openUrlInBrowser(
+        url,
+        Some(context.i18n.locale.toLanguageTag()),
+        context.databaseFolder,
+        context.repo.nodes.focusedId.map(_.uuid),
+        context.repo.cotonomas.focusedId.map(_.uuid),
+        context.uiState.map(_.theme)
+      )
 
   def sectionMediaContent(urlAndType: (String, String)): ReactNode = {
     val (url, mediaType) = urlAndType

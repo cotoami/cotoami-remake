@@ -184,7 +184,7 @@ private[cotoami] final class TimelineView(
     )
   }
 
-  private def renderContent(c: CotoContent, room: Boolean, expanded: Boolean,
+  private[subparts] def renderContent(c: CotoContent, room: Boolean, expanded: Boolean,
       dark: Boolean, labels: ImageViewer.Labels, openUrl: String => Unit): VNode = {
     def text = section(className := "text-content")(
       markdown(c.content.getOrElse(""), dark, labels, openUrl)

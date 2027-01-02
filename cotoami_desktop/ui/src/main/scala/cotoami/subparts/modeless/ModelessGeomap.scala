@@ -6,6 +6,8 @@ import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
 import marubinotto.components.materialSymbol
+import marubinotto.vdom.html as v
+import cotoami.subparts.{PanelBuild, PanelNodes}
 import marubinotto.fui.{Browser, Cmd}
 
 import cotoami.{Context, Into, Msg => AppMsg}
@@ -55,6 +57,15 @@ object ModelessGeomap {
     ModelessDialogFrame(
       dialogClasses = Seq("modeless-geomap" -> true),
       title = dialogTitle,
+      titleView = Option.when(PanelBuild.dialogs) {
+        focused match {
+          case Some((room, node)) => v.group()(
+            v.span(v.className := "title-icon")(PanelNodes.image(node)),
+            v.span(v.className := "cotonoma-name")(room.name)
+          )
+          case None => v.span(v.className := "title-icon")(PanelNodes.icon("public"))
+        }
+      },
       onClose = () => dispatch(Msg.Close),
       onFocus = () => dispatch(Msg.Focus),
       zIndex = context.modeless.dialogZIndex(DialogId),
@@ -64,10 +75,13 @@ object ModelessGeomap {
       SectionGeomap(context.geomap)
     )
 
-  private def dialogTitle(using context: Context): ReactNode =
+  private def focused(using context: Context) =
     context.repo.cotonomas.focused.flatMap(cotonoma =>
       context.repo.nodes.get(cotonoma.nodeId).map(node => (cotonoma, node))
-    ) match {
+    )
+
+  private def dialogTitle(using context: Context): ReactNode =
+    focused match {
       case Some((cotonoma, node)) =>
         Fragment(
           span(className := "title-icon")(PartsNode.imgNode(node)),

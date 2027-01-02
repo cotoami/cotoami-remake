@@ -3,7 +3,7 @@ package cotoami.subparts
 import marubinotto.react.ReactNode
 import marubinotto.react.html._
 
-import marubinotto.components.toolButton
+import marubinotto.vdom.html as v
 import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.{Coto, Ito}
 import cotoami.repository.Root
@@ -13,7 +13,8 @@ import cotoami.subparts.modeless.ModelessSubcoto
 object ToolbarCoto {
 
   def apply(
-      coto: Coto
+      coto: Coto,
+      detail: Boolean = false
   )(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
@@ -27,32 +28,30 @@ object ToolbarCoto {
           !repo.cotos.isSelecting(coto.id) &&
           repo.canEditItos
       ) {
-        toolButton(
+        DetailTool(
           classes = "new-ito",
           symbol = Ito.NewIconName,
           tip = Some(context.i18n.text.Ito),
           tipPlacement = "left",
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(Modal.Msg.OpenModal(Modal.NewIto(coto.id)))
           }
         )
       },
       Option.when(repo.canPin(coto.id)) {
-        toolButton(
+        DetailTool(
           classes = "pin-coto",
           symbol = "push_pin",
           tip = Some(context.i18n.text.Pin),
           tipPlacement = "left",
           disabled = repo.beingPinned(coto.id),
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(AppMsg.Pin(coto.id))
           }
         )
       },
       Option.when(repo.nodes.canEdit(coto)) {
-        toolButton(
+        DetailTool(
           classes = "edit-coto",
           symbol = "edit",
           tip = Option.when(
@@ -60,14 +59,13 @@ object ToolbarCoto {
           )(context.i18n.text.Edit),
           tipPlacement = "left",
           disabled = context.modeless.isOpen(ModelessEditCoto.DialogId),
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(ModelessEditCoto.Msg.Open(coto))
           }
         )
       },
       Option.when(repo.canEditItos || repo.nodes.canEditItosIn(coto.nodeId)) {
-        toolButton(
+        DetailTool(
           classes = "add-sub-coto",
           symbol = "add",
           tip = Option.when(!context.modeless.isOpen(ModelessSubcoto.DialogId))(
@@ -75,20 +73,18 @@ object ToolbarCoto {
           ),
           tipPlacement = "left",
           disabled = context.modeless.isOpen(ModelessSubcoto.DialogId),
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(ModelessSubcoto.Msg.Open(coto.id, None, None))
           }
         )
       },
       Option.when(repo.canRepost(coto.id)) {
-        toolButton(
+        DetailTool(
           classes = "repost-coto",
           symbol = Coto.RepostIconName,
           tip = Some(context.i18n.text.Repost),
           tipPlacement = "left",
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             Modal.Repost(coto, repo) match {
               case Some(modal) => dispatch(Modal.Msg.OpenModal(modal))
               case None        => () // should be unreachable
@@ -97,25 +93,23 @@ object ToolbarCoto {
         )
       },
       Option.when(repo.nodes.canPromote(coto)) {
-        toolButton(
+        DetailTool(
           classes = "promote-to-cotonoma",
           symbol = "drive_folder_upload",
           tip = Some(context.i18n.text.Promote),
           tipPlacement = "left",
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(Modal.Msg.OpenModal(Modal.Promote(coto)))
           }
         )
       },
       Option.when(repo.nodes.canDelete(coto) && !coto.isCotonoma) {
-        toolButton(
+        DetailTool(
           classes = "delete-coto",
           symbol = "delete",
           tip = Some(context.i18n.text.Delete),
           tipPlacement = "left",
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(
               Modal.Msg.OpenModal(
                 Modal.Confirm(
@@ -133,37 +127,34 @@ object ToolbarCoto {
         )
       },
       Option.when(repo.itos.anyIto(coto.id)) {
-        toolButton(
+        DetailTool(
           classes = "traverse",
           symbol = "arrow_forward",
           tip = Some(context.i18n.text.Traverse),
           tipPlacement = "left",
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(SectionTraversals.Msg.OpenTraversal(coto.id))
           }
         )
       },
       Some(
         if (repo.cotos.isSelecting(coto.id))
-          toolButton(
+          DetailTool(
             classes = "select-check-box",
             symbol = "check_box",
             tip = Some(context.i18n.text.Deselect),
             tipPlacement = "left",
-            onClick = e => {
-              e.stopPropagation()
+            action = () => {
               dispatch(AppMsg.Deselect(coto.id))
             }
           )
         else
-          toolButton(
+          DetailTool(
             classes = "select-check-box",
             symbol = "check_box_outline_blank",
             tip = Some(context.i18n.text.Select),
             tipPlacement = "left",
-            onClick = e => {
-              e.stopPropagation()
+            action = () => {
               dispatch(AppMsg.Select(coto.id))
             }
           )
@@ -171,7 +162,9 @@ object ToolbarCoto {
     ).flatten
 
     Option.when(!buttons.isEmpty) {
-      section(className := "coto-toolbar")(buttons*)
+      if (detail && PanelBuild.dialogs)
+        PanelNodes.sectionHost(("coto-toolbar", v.group()(buttons.map(_.view))))
+      else section(className := "coto-toolbar")(buttons.map(_.react)*)
     }
   }
 }

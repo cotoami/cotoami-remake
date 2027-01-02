@@ -3,7 +3,7 @@ package cotoami.subparts
 import marubinotto.react.ReactNode
 import marubinotto.react.html._
 
-import marubinotto.components.toolButton
+import marubinotto.vdom.html as v
 import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.{Ito, OrderContext}
 import cotoami.repository.Root
@@ -12,57 +12,61 @@ object ToolbarReorder {
 
   def apply(
       ito: Ito,
-      order: OrderContext
+      order: OrderContext,
+      detail: Boolean = false
   )(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): Option[ReactNode] =
     Option.when(context.repo.nodes.canEditItosIn(ito.nodeId)) {
       val reordering = context.repo.reordering.contains(ito.sourceCotoId)
-      section(className := "reorder-toolbar")(
-        toolButton(
+      val buttons = Seq(
+        DetailTool(
           classes = "move-to-top",
           symbol = "vertical_align_top",
           disabled = order.isFirst || reordering,
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(Root.Msg.ChangeOrder(ito, 1))
           }
         ),
-        toolButton(
+        DetailTool(
           classes = "move-up",
           symbol = "arrow_upward",
           disabled = order.isFirst || reordering,
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             order.previous.map(previous =>
               dispatch(Root.Msg.ChangeOrder(ito, previous))
             )
           }
         ),
-        toolButton(
+        DetailTool(
           classes = "move-down",
           symbol = "arrow_downward",
           disabled = order.isLast || reordering,
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             order.next.map(next =>
               dispatch(Root.Msg.ChangeOrder(ito, next + 1))
             )
           }
         ),
-        toolButton(
+        DetailTool(
           classes = "move-to-bottom",
           symbol = "vertical_align_bottom",
           disabled = order.isLast || reordering,
-          onClick = e => {
-            e.stopPropagation()
+          action = () => {
             dispatch(Root.Msg.ChangeOrder(ito, order.max + 1))
           }
         ),
-        Option.when(reordering) {
+      )
+      if (detail && PanelBuild.dialogs)
+        PanelNodes.sectionHost(("reorder-toolbar", v.group()(
+          buttons.map(_.view),
+          Option.when(reordering)(v.span(v.className := "reordering", v.ariaBusy := "true")())
+        )))
+      else section(className := "reorder-toolbar")(
+        (buttons.map(_.react) ++ Option.when(reordering)(
           span(className := "reordering", aria - "busy" := "true")()
-        }
+        ))*
       )
     }
 }

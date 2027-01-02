@@ -205,7 +205,8 @@ object ModelessDialogFrame {
       initialWidth: String = Defaults.Width,
       initialHeight: String = Defaults.Height,
       placementBounds: () => PlacementBounds = () => viewportBounds,
-      error: Option[String] = None
+      error: Option[String] = None,
+      titleView: Option[marubinotto.vdom.VNode] = None
   )(children: ReactNode*) {
     def body: Seq[ReactNode] = children
   }
@@ -220,7 +221,8 @@ object ModelessDialogFrame {
       lockMeasuredSize: Boolean = true,
       initialWidth: String = Defaults.Width,
       initialHeight: String = Defaults.Height,
-      error: Option[String] = None
+      error: Option[String] = None,
+      titleView: Option[marubinotto.vdom.VNode] = None
   )(children: ReactNode*)(using context: Context): ReactNode =
     component(
       Props(
@@ -234,9 +236,14 @@ object ModelessDialogFrame {
         initialWidth,
         initialHeight,
         () => activePlacementBounds,
-        error
+        error,
+        titleView
       )(children*)
     )
+
+  private lazy val heading = FunctionalComponent[marubinotto.vdom.VNode] { view =>
+    h1(ref := VDomHost.useHost[dom.html.Element](view))()
+  }
 
   private val component = FunctionalComponent[Props] { props =>
     val panelRef = useDomRef[html.Div]()
@@ -478,7 +485,7 @@ object ModelessDialogFrame {
             className := "drag-handle",
             onMouseDown := (startDragging(_))
           )(
-            h1()(props.title),
+            props.titleView.fold[ReactNode](h1()(props.title))(view => heading(view)),
             button(
               `type` := "button",
               className := "close default",

@@ -59,47 +59,32 @@ object PartsIto {
   }
 
   def buttonSubcotoIto(
-      ito: Ito
+      ito: Ito,
+      detail: Boolean = false
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
-    val canEditIto = context.repo.nodes.canEdit(ito)
-    div(
-      className := optionalClasses(
-        Seq(
-          ("ito-container", true),
-          ("with-description", ito.description.isDefined)
-        )
-      )
-    )(
-      div(
-        className := optionalClasses(
-          Seq(
-            ("subcoto-ito", true),
-            ("ito", true),
-            ("editable", canEditIto)
-          )
-        )
-      )(
-        toolButton(
-          classes = "edit-ito",
-          symbol = "subdirectory_arrow_right",
-          tip = Option.when(canEditIto)(context.i18n.text.Ito_editIto),
-          tipPlacement = "right",
-          disabled = !canEditIto,
-          onClick = e => {
-            e.stopPropagation()
-            dispatch(Modal.Msg.OpenModal(Modal.EditIto(ito)))
-          }
-        ),
-        ito.description.map(phrase =>
-          section(
-            className := "description",
-            onClick := (e => {
-              e.stopPropagation()
-              if (canEditIto)
-                dispatch(Modal.Msg.OpenModal(Modal.EditIto(ito)))
-            })
-          )(phrase)
-        )
+    import marubinotto.vdom.html as v
+    val editable = context.repo.nodes.canEdit(ito)
+    val outer = optionalClasses(Seq("ito-container" -> true, "with-description" -> ito.description.isDefined))
+    val inner = optionalClasses(Seq("subcoto-ito" -> true, "ito" -> true, "editable" -> editable))
+    def edit(): Unit =
+      if (editable) dispatch(Modal.Msg.OpenModal(Modal.EditIto(ito)))
+    val tool = DetailTool("subdirectory_arrow_right", "edit-ito",
+      Option.when(editable)(context.i18n.text.Ito_editIto), "right", !editable, () => edit())
+    if (detail && PanelBuild.dialogs)
+      marubinotto.react.VDomHost(outer, v.div(v.className := inner)(
+        tool.view,
+        ito.description.map(phrase => v.section(
+          v.className := "description",
+          v.onClick := (e => { e.stopPropagation(); edit() })
+        )(phrase))
+      ))
+    else div(className := outer)(
+      div(className := inner)(
+        tool.react,
+        ito.description.map(phrase => section(
+          className := "description",
+          onClick := (e => { e.stopPropagation(); edit() })
+        )(phrase))
       )
     )
   }

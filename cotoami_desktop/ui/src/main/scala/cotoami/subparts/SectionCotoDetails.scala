@@ -30,7 +30,7 @@ object SectionCotoDetails {
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
     PartsCoto.article(coto, dispatch, Seq(("main-coto", true)))(
-      ToolbarCoto(coto),
+      ToolbarCoto(coto, detail = true),
       PartsCoto.ulParents(
         context.repo.parentsOf(coto.id),
         onNavigate
@@ -40,7 +40,7 @@ object SectionCotoDetails {
         PartsCoto.addressAuthor(coto)
       ),
       div(className := "body")(
-        PartsCoto.divContent(coto, true)
+        PartsCoto.detailContent(coto, true)
       ),
       PartsCoto.articleFooter(coto)
     )
@@ -63,9 +63,9 @@ object SectionCotoDetails {
         divInsertSubCoto(ito.sourceCotoId, Some(ito.order), addSubCotoTo),
         div(className := "sub-coto")(
           PartsCoto.article(coto, dispatch, Seq(("sub-coto", true)))(
-            ToolbarCoto(coto),
-            ToolbarReorder(ito, order),
-            PartsIto.buttonSubcotoIto(ito),
+            ToolbarCoto(coto, detail = true),
+            ToolbarReorder(ito, order, detail = true),
+            PartsIto.buttonSubcotoIto(ito, detail = true),
             PartsCoto.ulParents(
               repo.parentsOf(coto.id).filter(_._2.id != ito.id),
               onNavigate
@@ -75,7 +75,7 @@ object SectionCotoDetails {
               PartsCoto.addressAuthor(coto)
             ),
             div(className := "body")(
-              PartsCoto.divContent(coto)
+              PartsCoto.detailContent(coto, false)
             ),
             PartsCoto.articleFooter(coto),
             div(className := "padding-bottom")(

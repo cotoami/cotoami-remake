@@ -4,6 +4,8 @@ import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
 import marubinotto.components.materialSymbol
+import marubinotto.vdom.html as v
+import cotoami.subparts.{PanelBuild, PanelNodes}
 import marubinotto.fui.{Browser, Cmd}
 
 import cotoami.{Context, Into, Msg => AppMsg}
@@ -96,9 +98,13 @@ object ModelessCoto {
   ): ReactNode = {
     val coto = context.repo.cotos.get(model.cotoId).getOrElse(model.coto)
     val id = dialogId(model.instanceId)
+    val (icon, label) = titleParts(coto)
     ModelessDialogFrame(
       dialogClasses = Seq("modeless-coto" -> true),
-      title = dialogTitle(coto),
+      title = Fragment(span(className := "title-icon")(materialSymbol(icon)), label),
+      titleView = Option.when(PanelBuild.dialogs)(
+        v.group()(v.span(v.className := "title-icon")(PanelNodes.icon(icon)), label)
+      ),
       onClose = () => dispatch(Msg.Close(model.instanceId)),
       onFocus = () => dispatch(Msg.Focus(model.instanceId)),
       zIndex = context.modeless.dialogZIndex(id),
@@ -113,21 +119,8 @@ object ModelessCoto {
     )
   }
 
-  private def dialogTitle(coto: Coto)(using context: Context): ReactNode =
-    if (coto.isCotonoma)
-      if (context.repo.isNodeRoot(coto.id))
-        Fragment(
-          span(className := "title-icon")(materialSymbol(Node.IconName)),
-          context.i18n.text.Node_root
-        )
-      else
-        Fragment(
-          span(className := "title-icon")(materialSymbol(Cotonoma.IconName)),
-          context.i18n.text.Cotonoma
-        )
-    else
-      Fragment(
-        span(className := "title-icon")(materialSymbol(Coto.IconName)),
-        context.i18n.text.Coto
-      )
+  private def titleParts(coto: Coto)(using context: Context): (String, String) =
+    if (!coto.isCotonoma) (Coto.IconName, context.i18n.text.Coto)
+    else if (context.repo.isNodeRoot(coto.id)) (Node.IconName, context.i18n.text.Node_root)
+    else (Cotonoma.IconName, context.i18n.text.Cotonoma)
 }

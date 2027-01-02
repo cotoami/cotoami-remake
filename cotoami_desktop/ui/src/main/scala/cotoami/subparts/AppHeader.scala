@@ -4,6 +4,7 @@ import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
 import marubinotto.optionalClasses
+import marubinotto.vdom.html as v
 import marubinotto.components.{materialSymbol, shiftToolButton, toolButton}
 
 import cotoami.{Context, Into, Model, Msg => AppMsg}
@@ -37,14 +38,39 @@ object AppHeader {
       focus: (Node, Option[Cotonoma])
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode = {
     val (node, cotonoma) = focus
-    section(
-      className := optionalClasses(
-        Seq(
-          ("current-focus", true),
-          ("cotonoma-focused", cotonoma.isDefined)
+    val css = optionalClasses(Seq(
+      "current-focus" -> true,
+      "cotonoma-focused" -> cotonoma.isDefined
+    ))
+    if (PanelBuild.dialogs)
+      PanelNodes.sectionHost((css, v.group()(
+        v.a(
+          v.className := "node-home",
+          v.title := node.name,
+          v.onClick := (e => { e.preventDefault(); dispatch(AppMsg.FocusNode(node.id)) })
+        )(PanelNodes.image(node), v.span(v.className := "node-name")(node.name)),
+        cotonoma.map(room => v.group()(
+          v.span(v.className := "material-symbols arrow")("chevron_right"),
+          v.h1(v.className := "current-cotonoma")(room.name),
+          context.repo.cotonomas.totalPostsInFocus.map(posts => v.group()(
+            v.span(v.className := "total-posts")(s"(${context.i18n.format(posts.max(0))})"),
+            Option.when(posts <= 0 && context.repo.canDeleteEmpty(room))(
+              PanelNodes.tool("delete-cotonoma", "delete", context.i18n.text.DeleteCotonoma)(
+                confirmDelete(room)
+              )
+            )
+          ))
+        )),
+        Option.when(context.repo.geolocationInFocus.isDefined)(
+          v.button(
+            v.className := "default tool geolocation",
+            v.dataPlacement := "bottom",
+            v.onMouseOver := (_.stopPropagation()),
+            v.onClick := (_ => dispatch(PaneStock.Msg.DisplayGeolocationInFocus))
+          )(PanelNodes.icon("location_on"))
         )
-      )
-    )(
+      )))
+    else section(className := css)(
       a(
         className := "node-home",
         title := node.name,
@@ -93,22 +119,41 @@ object AppHeader {
       classes = "delete-cotonoma",
       symbol = "delete",
       tip = Some(context.i18n.text.DeleteCotonoma),
-      onClick = _ =>
-        dispatch(
-          Modal.Msg.OpenModal(
-            Modal.Confirm(
-              context.i18n.text.ConfirmDeleteCotonoma,
-              Root.Msg.DeleteCotonoma(cotonoma)
-            )
-          )
-        )
+      onClick = _ => confirmDelete(cotonoma)
     )
+
+  private def confirmDelete(cotonoma: Cotonoma)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Unit =
+    dispatch(Modal.Msg.OpenModal(Modal.Confirm(
+      context.i18n.text.ConfirmDeleteCotonoma,
+      Root.Msg.DeleteCotonoma(cotonoma)
+    )))
 
   private def divSearch(
       search: PaneSearch.Model
   )(using dispatch: Into[AppMsg] => Unit): ReactNode = {
     import PaneSearch.Msg._
-    div(className := "search")(
+    if (PanelBuild.dialogs) {
+      def query(e: org.scalajs.dom.Event) =
+        e.target.asInstanceOf[org.scalajs.dom.html.Input].value
+      marubinotto.react.VDomHost("search", v.group()(
+        v.input(
+          v.`type` := "search",
+          v.name := "query",
+          v.key := search.queryInputKey.toString,
+          v.valueAttr := search.queryInput,
+          v.onInput := (e => dispatch(QueryInput(query(e)))),
+          v.onCompositionStart := (_ => dispatch(ImeCompositionStart)),
+          v.onCompositionEnd := (e => dispatch(ImeCompositionEnd(query(e))))
+        ),
+        Option.when(!search.queryInput.isBlank)(
+          v.button(v.className := "clear default", v.onClick := (_ => dispatch(ClearQuery)))(
+            PanelNodes.icon("close")
+          )
+        )
+      ))
+    } else div(className := "search")(
       input(
         `type` := "search",
         name := "query",
