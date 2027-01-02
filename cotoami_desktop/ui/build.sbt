@@ -87,7 +87,7 @@ Compile / sourceGenerators += Def.task {
   val browser = enabled && sys.env.get("COTOAMI_VDOM_BROWSER").contains("1")
   val browserRoot = enabled && sys.env.get("COTOAMI_VDOM_BROWSER_ROOT").contains("1")
   val desktopRoot = enabled && sys.env.get("COTOAMI_VDOM_DESKTOP_ROOT").contains("1")
-  val editor = desktopRoot || browserRoot || (enabled && sys.env.get("COTOAMI_VDOM_EDITOR").contains("1"))
+  val editor = enabled && sys.env.get("COTOAMI_VDOM_EDITOR").contains("1")
   IO.write(file, s"""package cotoami.subparts
 object FooterBuild {
   @inline def useVDom: Boolean = $enabled
@@ -97,7 +97,11 @@ object PanelBuild {
   @inline def desktopRoot: Boolean = $desktopRoot
   @inline def browserRoot: Boolean = $browserRoot
   @inline def browser: Boolean = $browser
-  @inline def editor: Boolean = $editor
+  private lazy val browserWindow = cotoami.browser.App.isCurrentWindow(
+    new org.scalajs.dom.URL(org.scalajs.dom.window.location.href))
+  @inline def editor: Boolean =
+    $editor || (if (desktopRoot == browserRoot) desktopRoot
+                else if (browserWindow) browserRoot else desktopRoot)
   @inline def lists: Boolean = $lists
   @inline def timeline: Boolean = $timeline
   @inline def flowHeader: Boolean = $flowHeader

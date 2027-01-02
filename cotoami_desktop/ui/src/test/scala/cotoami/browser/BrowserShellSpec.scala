@@ -39,6 +39,16 @@ private class EmptyBrowserDOM(@scala.annotation.unused markup: String) extends s
 }
 
 class EmptyBrowserSpec extends AnyFunSuite {
+  test("only a labeled browser shell deep link selects the browser entry") {
+    def browser(query: String) =
+      App.isCurrentWindow(new org.scalajs.dom.URL("https://app.cotoami.local/?" + query))
+    assert(browser("browserShell=1&contentLabel=child&initialUrl=https%3A%2F%2Fexample.org%2F"))
+    assert(!browser("browserShell=1"))
+    assert(!browser("browserShell=0&contentLabel=child"))
+    assert(!browser("contentLabel=child"))
+    assert(!browser("initialUrl=browserShell%3D1%26contentLabel%3Dchild"))
+  }
+
   test("an empty browser entry replaces stale content on each mount") {
     val window = new EmptyBrowserDOM("<main>old</main>").window
     try {
