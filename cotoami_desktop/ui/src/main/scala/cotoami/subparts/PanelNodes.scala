@@ -75,6 +75,9 @@ private[subparts] object PanelNodes {
       })
     )
 
+  def paneToggle(setOpen: Boolean => Unit): VNode =
+    v.div(v.className := "pane-toggle")(toggleButtons(setOpen))
+
   def toggleButtons(setOpen: Boolean => Unit): VNode = {
     def toggle(css: String, label: String, arrow: String, open: Boolean) =
       v.button(

@@ -8,7 +8,8 @@ import marubinotto.react.html._
 import marubinotto.optionalClasses
 import marubinotto.fui.Cmd
 import marubinotto.libs.tauri
-import marubinotto.components.SplitPane
+import marubinotto.components.{SplitPane, SplitView}
+import marubinotto.vdom.{VNode, html as v}
 
 import cotoami.{Context, Into, Model, Msg => AppMsg}
 import cotoami.models.UiState
@@ -187,4 +188,34 @@ object AppMain {
 
   private[subparts] def stockPaneToggle(using dispatch: AppMsg => Unit): ReactNode =
     paneButtons(open => dispatch(Msg.SetPaneStockOpen(open).into))
+
+  private[subparts] def frame(ui: UiState, browserOpen: Boolean, flow: VNode, stock: VNode)(
+      using send: AppMsg => Unit
+  ): VNode = {
+    val flowOpen = ui.paneOpened(PaneFlow.PaneName)
+    val stockOpen = ui.paneOpened(PaneStock.PaneName)
+    def setFlow(open: Boolean): Unit = send(Msg.SetPaneFlowOpen(open).into)
+    def setStock(open: Boolean): Unit = send(Msg.SetPaneStockOpen(open).into)
+    v.main(v.className := "fill")(
+      v.group(Some(paneStateAsString(ui)))(
+        SplitView(
+          SplitView.Layout(vertical = true,
+            initialPrimarySize = ui.paneSizes.getOrElse(PaneFlow.PaneName, PaneFlow.DefaultWidth),
+            reverse = ui.reverseMainPanes, resizable = flowOpen && stockOpen, css = "main",
+            onPrimarySizeChanged = n => send(AppMsg.ResizePane(PaneFlow.PaneName, n))),
+          SplitView.Pane(v.group()(
+            Option.when(stockOpen)(PanelNodes.paneToggle(setFlow)), flow
+          ), optionalClasses(Seq("flow pane" -> true, "folded" -> !flowOpen,
+            "occupying" -> (flowOpen && !stockOpen))), Option.when(!flowOpen)(() => setFlow(true))),
+          SplitView.Pane(v.group()(
+            Option.when(flowOpen && !browserOpen)(PanelNodes.paneToggle(setStock)), stock
+          ), optionalClasses(Seq("stock pane" -> true, "folded" -> !stockOpen,
+            "map-opened" -> ui.geomapOpened,
+            "map-opened-vert" -> (ui.geomapOpened && ui.mapVertical),
+            "map-opened-hor" -> (ui.geomapOpened && !ui.mapVertical))),
+            Option.when(!stockOpen)(() => setStock(true)))
+        )
+      )
+    )
+  }
 }

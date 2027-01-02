@@ -4,7 +4,8 @@ import marubinotto.react.{Fragment, ReactNode}
 import marubinotto.react.html._
 
 import marubinotto.optionalClasses
-import marubinotto.components.SplitPane
+import marubinotto.components.{SplitPane, SplitView}
+import marubinotto.vdom.{VNode, html as v}
 
 import cotoami.{Context, Into, Model, Msg => AppMsg}
 import cotoami.models.UiState
@@ -70,6 +71,33 @@ object AppBody {
       ),
       Option.when(model.search.active) {
         PaneSearch(model.search)
+      }
+    )
+
+  private[subparts] def frame(model: Model)(
+      nodes: => VNode, rooms: => VNode, mainView: => VNode, search: => VNode
+  )(using send: AppMsg => Unit): VNode =
+    v.div(v.id := "app-body",
+      v.className := (if (model.search.active) "body search-active" else "body"))(
+      model.uiState.filter(_ => model.repo.nodes.self.isDefined).map { ui =>
+        val name = NavCotonomas.PaneName
+        val open = ui.paneOpened(name)
+        def toggle(value: Boolean): Unit = send(AppMsg.SetPaneOpen(name, value))
+        v.group()(
+          nodes,
+          SplitView(
+            SplitView.Layout(vertical = true,
+              initialPrimarySize = ui.paneSizes.getOrElse(name, NavCotonomas.DefaultWidth),
+              resizable = open, css = "main-split-pane",
+              onPrimarySizeChanged = n => send(AppMsg.ResizePane(name, n))),
+            SplitView.Pane(v.group()(
+              PanelNodes.paneToggle(toggle),
+              model.repo.nodes.current.map(_ => rooms)
+            ), if (open) "pane" else "pane folded", Option.when(!open)(() => toggle(true))),
+            SplitView.Pane(mainView)
+          ),
+          Option.when(model.search.active)(search)
+        )
       }
     )
 }

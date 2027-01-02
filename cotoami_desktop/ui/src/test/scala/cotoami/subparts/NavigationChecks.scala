@@ -131,6 +131,30 @@ object NavigationChecks {
         servers = base.repo.nodes.servers.put(server))
       val model = base.copy(repo = base.repo.copy(nodes = nodes))
       locally {
+        import marubinotto.vdom.{Root, html as v}
+        val container = dom.document.createElement("div")
+        val root = new Root(container)
+        var events = Vector.empty[Msg]
+        given (Msg => Unit) = msg => events :+= msg
+        def showFrame(ui: UiState, browserOpen: Boolean): Unit =
+          root.render(AppBody.frame(model.copy(uiState = Some(ui)))(
+            v.div()("nodes"), v.div()("rooms"),
+            AppMain.frame(ui, browserOpen, v.div()("flow"), v.div()("stock")),
+            sys.error("inactive search was evaluated")
+          ))
+        try {
+          showFrame(UiState(), false)
+          assert(container.querySelectorAll(".split-pane").length == 2)
+          assert(container.querySelector(".stock .pane-toggle") != null)
+          showFrame(UiState().swapPane, true)
+          assert(container.querySelector(".stock .pane-toggle") == null)
+          assert(container.querySelector(".flow.split-pane-right") != null)
+          showFrame(UiState().setPaneOpen(PaneFlow.PaneName, false), false)
+          container.querySelector(".flow.folded").asInstanceOf[dom.HTMLElement].click()
+          assert(events == Vector(AppMain.Msg.SetPaneFlowOpen(true).into))
+        } finally root.unmount()
+      }
+      locally {
         given Model = model
         var events = Vector.empty[Msg]
         given (Into[Msg] => Unit) = msg => events :+= msg.into
