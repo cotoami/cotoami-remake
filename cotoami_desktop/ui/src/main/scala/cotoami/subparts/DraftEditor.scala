@@ -23,6 +23,30 @@ private[subparts] object DraftEditor {
 
   def apply(p: Props): ReactNode = host(p)
 
+  private val controller = new marubinotto.vdom.Controller.Kind[Props, Unit]((host, _, _) =>
+    new marubinotto.vdom.Controller.Instance[Props] {
+      private var current = Option.empty[(Long, Session)]
+      def mount(p: Props): Unit = update(p)
+      def update(p: Props): Unit = current match {
+        case Some((id, session)) if id == visit(p) => session.receive(p)
+        case _ =>
+          val focus = current.flatMap(_._2.focused)
+          dispose()
+          val session = new Session(host.asInstanceOf[dom.html.Div], p)
+          current = Some(visit(p) -> session)
+          session.receive(p)
+          focus.foreach(session.focus)
+      }
+      def dispose(): Unit = {
+        current.foreach(_._2.dispose())
+        current = None
+      }
+    }
+  )
+
+  def view(p: Props): marubinotto.vdom.VNode =
+    v.div(v.className := "draft-host", controller.bind(p)(_ => ()))()
+
   private val host = FunctionalComponent[Props] { p =>
     val element = useDomRef[dom.html.Div]()
     val current = useRef(Option.empty[Session])

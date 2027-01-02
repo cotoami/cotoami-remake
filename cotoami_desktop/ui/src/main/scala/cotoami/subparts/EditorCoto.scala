@@ -354,6 +354,60 @@ object EditorCoto {
       )
     }
 
+    private val previewImage = new marubinotto.vdom.Controller.Kind[dom.Blob, Unit]((img, _, _) =>
+      new marubinotto.vdom.Controller.Instance[dom.Blob] {
+        private var current = Option.empty[(dom.Blob, String)]
+        def mount(blob: dom.Blob): Unit = update(blob)
+        def update(blob: dom.Blob): Unit = if (!current.exists(_._1 eq blob)) {
+          dispose()
+          val url = dom.URL.createObjectURL(blob)
+          current = Some(blob -> url)
+          img.setAttribute("src", url)
+        }
+        def dispose(): Unit = {
+          current.foreach(pair => dom.URL.revokeObjectURL(pair._2))
+          current = None
+        }
+      }
+    )
+
+    private[subparts] def view(form: Model, lists: ArticleLists,
+        onCtrlEnter: Option[() => Unit] = None, onFocus: Option[() => Unit] = None,
+        vertical: Boolean = false, promoting: Boolean = false
+    )(using context: Context, dispatch: Msg => Unit): marubinotto.vdom.VNode = {
+      import marubinotto.vdom.{VNode, html as v}
+      import marubinotto.components.SplitView
+      val text = context.i18n.text
+      val content =
+        if (form.inPreview)
+          v.section(v.className := "coto-preview fill")(ScrollArea.view(v.group()(
+            form.summary.filter(_ => !form.isCotonoma).map(s => v.section(v.className := "summary")(s)),
+            v.div(v.className := "content")(lists.editorPreview(form.content))
+          )))
+        else
+          v.section(v.className := "coto-editor fill")(
+            DraftEditor.view(LocalDraftTextInputs.Props(form, text.EditorCoto_placeholder_summary,
+              if (form.isCotonoma) text.EditorCoto_placeholder_cotonomaContent else text.EditorCoto_placeholder_coto,
+              onCtrlEnter, onFocus, None, true, dispatch)),
+            Option.when(!promoting)(v.div(v.className := "input-image")(
+              InputFile.view(VNode.Text(text.EditorCoto_inputImage), file => dispatch(Msg.FileInput(file)))))
+          )
+      val editor = v.group()(content,
+        if (promoting) None else attributeView(form).map(rows => v.ul(v.className := "attributes")(rows)),
+        form.validate.firstError.map(e => v.section(v.className := "validation-error")(e.defaultMessage)))
+      v.div(v.className := "coto-form")(form.mediaBlob match {
+        case None => editor
+        case Some(blob) =>
+          val media = v.section(v.className := "media-preview fill")(
+            v.div(v.className := "media-content")(
+              v.img(previewImage.bind(blob)(_ => ()))(),
+              Option.when(!promoting)(PanelNodes.tool("delete", "close", "Delete", form.encodingMedia)(
+                dispatch(Msg.DeleteMediaContent)))
+            ))
+          SplitView(SplitView.Layout(vertical, 300), SplitView.Pane(media), SplitView.Pane(editor))
+      })
+    }
+
     def sectionEditorOrPreview(
         form: Model,
         onCtrlEnter: Option[() => Unit] = None,

@@ -22,6 +22,12 @@ private[cotoami] final class TimelineView(
     onTools: () => Unit = () => ()
 ) {
   private val flipId = attr("data-flip-id")
+  private[subparts] def editorPreview(source: String)(using context: Context): VNode =
+    section(className := "text-content")(
+      markdown(source, context.uiState.fold(UiState.DefaultTheme == UiState.DarkMode)(_.isDarkMode),
+        context.i18n.text.imageViewer, PartsCoto.openExternal)
+    )
+
   private val markdown = new VMarkdown(enqueue)
   private val disclosure = Local.Kind[Boolean]()
   private[subparts] val content = Memo.Kind[TimelineBody](TimelineArticle.sameBody)(body)

@@ -495,7 +495,9 @@ object NavigationChecks {
         field.click()
       }
       val initial = ModalPromote.Model(source)._1
-      def promote(m: ModalPromote.Model): Unit = render(ModalPromote(m)(using pin, send(13)))
+      def promote(m: ModalPromote.Model): Unit =
+        if (PanelBuild.editor && PanelBuild.dialogs && PanelBuild.lists) showDialog(pin, 13, Modal.Promote(m))
+        else render(ModalPromote(m)(using pin, send(13)))
       promote(initial)
       require(el(".promote h1").textContent.contains(text.ModalPromote_title))
       require(el(".cotonoma-form input") != null && el(".coto-form textarea") != null)
@@ -514,6 +516,19 @@ object NavigationChecks {
       require(calls.takeRight(2).map(_._2) == Vector(
         ModalPromote.Msg.CotoFormMsg(EditorCoto.CotoForm.Msg.TogglePreview).into,
         Modal.Msg.OpenModal(Modal.Confirm(text.ModalPromote_confirm, ModalPromote.Msg.Promote)).into))
+      if (PanelBuild.editor && PanelBuild.dialogs && PanelBuild.lists) {
+        val name = el(".cotonoma-form input")
+        val media = ready.cotoForm.copy(mediaBlob = Some(new dom.Blob(scala.scalajs.js.Array("test"))))
+        promote(ready.copy(cotoForm = media))
+        val image = el(".media-content img")
+        val url = image.getAttribute("src")
+        require(url.nonEmpty && el(".cotonoma-form input") == name)
+        promote(ready.copy(cotoForm = media.copy(inPreview = true)))
+        require(el(".coto-preview .text-content").textContent.contains("body"))
+        require(el(".media-content img").getAttribute("src") == url)
+        promote(ready)
+        require(el(".media-content img") == null && el(".coto-form textarea") != null)
+      }
       render(ReactNode.empty)
       val icon = ModalNodeIcon.Model()
       def showIcon(state: ModalNodeIcon.Model, lang: String): Unit = {

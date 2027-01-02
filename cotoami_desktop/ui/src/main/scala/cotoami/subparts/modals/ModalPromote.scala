@@ -138,6 +138,28 @@ object ModalPromote {
   // View
   /////////////////////////////////////////////////////////////////////////////
 
+  private[subparts] def spec(model: Model, lists: cotoami.subparts.ArticleLists)(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog = {
+    import cotoami.subparts.{DraftEditor, PanelNodes}
+    val text = context.i18n.text
+    val name = model.cotonomaForm
+    def edit(msg: CotoForm.Msg): Unit = dispatch(Msg.CotoFormMsg(msg))
+    Modal.Dialog("promote" + (if (model.cotoForm.mediaBlob.isDefined) " with-media-content" else ""),
+      "", text.ModalPromote_title, v.group()(
+        v.div(v.className := "cotonoma-form")(
+          DraftEditor.view(CotonomaForm.LocalDraftNameInput.Props(name,
+            if (name.isNew) text.EditorCoto_placeholder_newCotonomaName else text.EditorCoto_placeholder_cotonomaName,
+            None, None, None, msg => dispatch(Msg.CotonomaFormMsg(msg)))),
+          name.validation.firstError.map(e => v.section(v.className := "validation-error")(e.defaultMessage))
+        ),
+        CotoForm.view(model.cotoForm, lists, promoting = true)(using context, edit),
+        v.div(v.className := "buttons")(actions(model))
+      ), Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.Promote]))), model.error,
+      identity = Some("promote"), prefix = Some(v.span(v.className := "title-icon")(
+        PanelNodes.icon(Coto.IconName), PanelNodes.icon("arrow_right_alt"), PanelNodes.icon(Cotonoma.IconName))))
+  }
+
   def apply(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
@@ -173,29 +195,39 @@ object ModalPromote {
       buttons(model)
     )
 
-  private def buttons(model: Model)(using
+  private def actions(model: Model)(using
       context: Context,
       dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): marubinotto.vdom.VNode = {
     val text = context.i18n.text
     def edit(msg: CotoForm.Msg): Unit = dispatch(Msg.CotoFormMsg(msg))
     def confirm(): Unit =
       dispatch(Modal.Msg.OpenModal(Modal.Confirm(text.ModalPromote_confirm, Msg.Promote)))
 
-    if (PanelBuild.dialogs)
-      VDomHost("buttons", v.group()(
-        CotoForm.previewButtonView(model.cotoForm)(using context, edit),
-        v.button(
-          v.`type` := "button",
-          v.className := "promote",
-          v.disabled := !model.readyToPromote,
-          v.ariaBusy := model.promoting.toString,
-          v.onClick := (_ => confirm())
-        )(text.Promote)
-      ))
+    v.group()(
+      CotoForm.previewButtonView(model.cotoForm)(using context, edit),
+      v.button(
+        v.`type` := "button",
+        v.className := "promote",
+        v.disabled := !model.readyToPromote,
+        v.ariaBusy := model.promoting.toString,
+        v.onClick := (_ => confirm())
+      )(text.Promote)
+    )
+  }
+
+  private def buttons(model: Model)(using
+      context: Context,
+      dispatch: Into[AppMsg] => Unit
+  ): ReactNode = {
+    val text = context.i18n.text
+    def confirm(): Unit =
+      dispatch(Modal.Msg.OpenModal(Modal.Confirm(text.ModalPromote_confirm, Msg.Promote)))
+
+    if (PanelBuild.dialogs) VDomHost("buttons", actions(model))
     else
       div(className := "buttons")(
-        CotoForm.buttonPreview(model.cotoForm)(using context, edit),
+        CotoForm.buttonPreview(model.cotoForm)(using context, msg => dispatch(Msg.CotoFormMsg(msg))),
         button(
           className := "promote",
           disabled := !model.readyToPromote,

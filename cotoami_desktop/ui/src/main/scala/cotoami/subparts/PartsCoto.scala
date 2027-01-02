@@ -299,7 +299,7 @@ object PartsCoto {
       )
     )
 
-  private def openExternal(using context: Context): String => Unit =
+  private[subparts] def openExternal(using context: Context): String => Unit =
     url =>
       cotoami.browser.openUrlInBrowser(
         url,

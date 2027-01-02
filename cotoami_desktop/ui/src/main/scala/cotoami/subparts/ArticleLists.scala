@@ -87,6 +87,8 @@ private[subparts] final class ArticleLists(view: TimelineView)(
     )
   }
 
+  def editorPreview(source: String): VNode = view.editorPreview(source)
+
   def embedded(c: Coto, withAuthor: Boolean = true): VNode =
     article(className := "coto embedded")(
       Option.when(withAuthor)(header()(author(resolve(c, c)))),
