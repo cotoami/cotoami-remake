@@ -1079,13 +1079,13 @@ and WebKit reclaimability before attributing a difference to rendering.
 MotionList now closes its root permanently on disposal to cut the path
 from cleanup closures through Root to the detached host. Reusable
 unmount still supports rendering again. All three marked old hosts
-cleared in the follow-up heap recording. Keep Timeline opt-in and
-defer Search pending matched high-state evidence after cleanup
-and better allocation and GC pause attribution.
+cleared in the follow-up heap recording. Keep Timeline opt-in during the transition. Proceed with Search and
+other lists. Revisit matched high-state runs, allocation and GC pauses
+after the full migration (2027-01-02 priority update).
 [Desktop P7](scala-js-virtual-dom/step10-results.md#10d--desktop-p7-bursts)
 met the 50 ms budget across three fresh launches per list. At 200 posts
-candidate p95 was 12 ms versus 6–8 ms. Investigate the extra commit
-work before expanding the list renderer.
+candidate p95 was 12 ms versus 6–8 ms. Track extra commit work
+for the post-migration review.
 Browser still requires its own dispatch, visibility and navigation tests.
 
 The [10E editor comparison](scala-js-virtual-dom/step10-results.md#10e--editorcoto-and-sectionflowinput)

@@ -11,6 +11,14 @@ fallback. The [article experiments](article-followup.md) provide test cases
 for 10D. Neither synthetic composition nor a timed article slice establishes
 release parity.
 
+**Priority update, 2027-01-02.** After the 6i/6j comparison, defer further
+performance tuning and performance decisions until the migration is complete.
+This supersedes timing gates throughout this plan, including list expansion,
+root integration, dependency removal and DSL cleanup. Preserve measurements
+and rollback points. Continue checking behavior, ownership, cleanup, native
+integration and release builds. Record gaps and revisit performance after
+migration before deciding release readiness.
+
 | Batch | First deliverable | Condition for enabling it |
 | --- | --- | --- |
 | 10A | Footer path | Run the reversible trial now, then verify it in Desktop |
@@ -172,8 +180,8 @@ migration boundaries and default switches. Record both DSL batches in
    deletion and reuse. Skip invalid snapshots and reduced motion. Cancel
    animations on disposal. Keep the scheduler unchanged during comparison.
 5. Compare the full release list including bridge cost, P3–P5 and affected
-   P7/P8 paths. Expand to remaining lists only after correctness, cleanup
-   and timing pass. Keep the prior list selectable as a unit.
+   P7/P8 paths. Check correctness and cleanup as the remaining lists
+   migrate. Carry timing findings into the final review. Keep the prior list selectable as a unit.
 
 ## 10E. Verify editors and BrowserShell independently
 

@@ -3142,3 +3142,78 @@ Modeless のタイトルは候補でも React 側の引数を構築する。
 今回 Desktop 起動なし。物理 IME、ドラッグ、詳細内の実図・画像、
 別窓、実際の並べ替えと保存、P6–8 は未確認。次は6i・6jをまとめて
 10D(5) の再判定から。未達時は一覧を広げない。識別子は110753以降。
+
+## 6i・6j — 10D(5) の再判定と一覧の監査
+
+e33c5dc6 から開始。75ff8037 で TimelineView の既存の弱参照がヒットし、
+前後とも待機投稿がなく loading が同じとき、記事群と末尾を含む同じ
+VNode を返す。MotionHost は直前に渡されたツリーと参照が同じ場合に限り
+Root.render を省く。順序比較と FLIP は維持。ローカル更新は Root.step で独立して
+実行する。キャッシュ失効時は再構築。待機行は記事とは別の Context を読むため
+毎回作る。読み込み中だけ変わった場合も末尾を更新する。
+
+### 同一入力の切り分け
+
+UI で変更前後に sh src/test/js/timeline-heap.sh と
+`node src/test/js/timeline-unchanged.cjs "$PWD/target/timeline-heap/probe.cjs"`。
+前版にも同じ測定スクリプトを使用。Node 22.23.4、jsdom、fullLinkJS、
+React production。200件の同一モデルを選択なしで再提示し flushSync まで。
+マウントごとに20回準備、100回計測、先頭 DOM と件数を確認。
+[各回の生データと回収結果](step10-results/75ff8037/10D/unchanged/)。
+
+|ms|1回目 中央値 / p95|2回目|3回目|
+|---|---|---|---|
+|変更前|0.083 / 0.185|0.110 / 0.162|0.077 / 0.113|
+|変更後|0.019 / 0.035|0.011 / 0.013|0.011 / 0.020|
+
+同期ループ中は弱参照が生きやすい。実際の通知間隔でのヒット率や描画は測れない。
+別試験の各3周×20編集で、ローカル作業が残った解放直後と消化後に強制 GC を
+挟み、監視した旧モデル、行、ホスト等の生存数はいずれも0。
+
+### 6j の独立確認
+
+a9ce01e7。BrowserListsSpec は履歴の現在グループの削除抑止、子を開く際の
+保存座標 (17, 350)、空表示、同一 URL の別ダウンロードで処理中・失敗時の
+無効化、成功時の open と失敗行の削除メッセージを検証。実ファイルは開かない。
+SelectCotonomaSpec に古い検索失敗の無視と最新失敗時の待機解除を追加。
+Browser の検索失敗は現状、候補なしで query が残り、専用エラー表示はない。
+
+- PaneSearch は見出しのみ。記事と FetchMore の ScrollArea は React。
+  browser/CotoTimeline は SectionTimeline を使うが Main.AppDispatch を通らない。
+  SectionTraversals は親リンク、SectionPins はレイアウト選択等まで。
+  記事列と DocumentLayout / MasonryLayout は未移行。
+- NavNodes / NavCotonomas の既存候補は NavigationChecks でフォーカス、追加取得、
+  読み込みを確認。ModalClients は行、処理中の無効化、重複行とスクロール枠が
+  部分候補で、空表示は React。ModalRepost の投稿済み行は逆順、ModalSelection
+  の選択記事列は React。SelectCotonoma のキーボード選択と無効行は既存試験あり。
+  実スクロールでの追加取得、通信失敗からの再試行、実ダウンロードは未確認。
+
+COTOAMI_VDOM_ 接頭辞で TIMELINE、NAVIGATION、SEARCH_HEADER、SELECTION、
+DIALOGS を全て1にした構成と既定で sbt test 各333件、fullLinkJS と Vite 成功
+（500 kB 超の警告）。同じ候補指定に PATH=0 を加えて BrowserListsSpec、
+SelectCotonomaSpec、TimelineProductionSpec、PaneHeaderSpec 計20件成功。
+Node の *.test.js 23件成功。
+
+### Desktop P7 再測定と優先順位変更
+
+a9ce01e7。前述の連続入力専用手順（UI の一時 target/ij-run.sh、
+editor-release.sh、VITE_P7_BURSTS=1）。新規識別子と別々の baseline コピー。
+候補だけ TIMELINE=1、生成物の posts motion-list も候補だけ。
+各1起動、各セルは通知から一致 commit までの中央値 / p95 / 最大 ms。
+
+|起動順|20件|200件|
+|---|---|---|
+|[候補 110753](step10-results/a9ce01e7/10D/110753/report.csv)|4 / 6 / 12|5 / 11 / 16|
+|[既定 110754](step10-results/a9ce01e7/10D/110754/report.csv)|4 / 6 / 8|4 / 6 / 11|
+
+p7-bursts.py で準備40回と測定400回の各20入力・1同期、revision 一致を確認。
+除外0。測定時の最終入力から通知まで p95 約305 ms。記事・Markdown 構築0。
+missed frames は候補200件で2、他は0。200件で候補の中央値は前回8から5 ms、
+p95 は12から11 ms。50 ms 予算内だが今回の既定との差は残る。単発比較で
+因果や実ヒット率は確定できない。初回描画、P3–5、P8 は今回未再測定。
+Rust 許可リストと生成設定を既定に復元。次は110755以降。
+
+**2027-01-02 ユーザー指示で従来の一覧保留を解除。** 今回は性能改善と監査まで。
+次の新規セッションで6i・6jの一覧実装をまとめて進め、6k親統合へ。
+性能差、同じ高使用量での比較、累積割当と GC 停止の切り分けは全体移行後に再検討。
+性能を理由に移行を止めない。動作、解放、切戻し、実機確認の状態は個別に記録する。
