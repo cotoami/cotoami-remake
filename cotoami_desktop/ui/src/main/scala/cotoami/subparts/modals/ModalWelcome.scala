@@ -5,7 +5,7 @@ import cats.syntax.all.*
 
 import scala.util.chaining._
 import scala.scalajs.js
-import marubinotto.react.{ReactNode, VDomHost}
+import marubinotto.react.ReactNode
 import org.scalajs.dom
 import marubinotto.react.html._
 
@@ -327,7 +327,8 @@ object ModalWelcome {
       model: Model,
       recentDatabases: Seq[DatabaseOpenedJson]
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    Modal.view(
+    if (cotoami.subparts.PanelBuild.dialogs) Modal.shell(spec(model, recentDatabases))
+    else Modal.view(
       dialogClasses = "welcome",
       error = model.error
     )(
@@ -341,8 +342,7 @@ object ModalWelcome {
       model.appUpdate.map(sectionAppUpdate),
       div(className := "database")(
         sectionRecent(model, recentDatabases),
-        if (PanelBuild.dialogs) VDomHost("create-or-open", formsView(model))
-        else div(className := "create-or-open")(
+        div(className := "create-or-open")(
           sectionNewDatabase(model),
           sectionOpenDatabase(model)
         )
@@ -353,22 +353,7 @@ object ModalWelcome {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    if (PanelBuild.dialogs)
-      PanelNodes.sectionHost(("app-update", v.group()(
-        PanelNodes.icon("info"),
-        v.div(v.className := "message")(
-          v.span()(
-            context.i18n.text.ModalWelcome_update_beforeVersion,
-            v.span(v.className := "version")(appUpdate.version),
-            context.i18n.text.ModalWelcome_update_afterVersion
-          )
-        ),
-        v.button(
-          v.className := "update contrast outline",
-          v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.AppUpdate(appUpdate))))
-        )(context.i18n.text.ModalWelcome_update_updateNow)
-      )))
-    else section(className := "app-update")(
+    section(className := "app-update")(
       materialSymbol("info"),
       div(className := "message")(
         span()(
@@ -393,26 +378,7 @@ object ModalWelcome {
       section(className := "recent-databases")(
         h2()(context.i18n.text.ModalWelcome_recent),
         if (PanelBuild.dialogs)
-          PanelNodes.scroll(PanelNodes.Scroll(v.ul()(
-            databases.map { db =>
-              v.li(v.key := db.folder)(
-                v.button(
-                  v.className := "database default",
-                  v.title := db.name,
-                  v.disabled := model.processing,
-                  v.onClick := (_ => if (!model.processing) dispatch(Msg.OpenDatabaseIn(db.folder)))
-                )(
-                  v.img(
-                    v.className := "node-icon",
-                    v.alt := db.name,
-                    v.src := s"data:image/png;base64,${db.icon}"
-                  )(),
-                  db.name,
-                  v.section(v.className := "database-path")(db.folder)
-                )
-              )
-            }
-          )))
+          PanelNodes.scroll(PanelNodes.Scroll(recentView(model, databases)))
         else ScrollArea()(
           ul()(
             databases.map(db =>
@@ -590,5 +556,63 @@ object ModalWelcome {
         )
       )
     )
+  }
+
+  private def recentView(model: Model, databases: Seq[DatabaseOpenedJson])(using
+      dispatch: Into[AppMsg] => Unit
+  ): marubinotto.vdom.VNode =
+    v.ul()(
+      databases.map { db =>
+        v.li(v.key := db.folder)(
+          v.button(
+            v.className := "database default",
+            v.title := db.name,
+            v.disabled := model.processing,
+            v.onClick := (_ => if (!model.processing) dispatch(Msg.OpenDatabaseIn(db.folder)))
+          )(
+            v.img(
+              v.className := "node-icon",
+              v.alt := db.name,
+              v.src := s"data:image/png;base64,${db.icon}"
+            )(),
+            db.name,
+            v.section(v.className := "database-path")(db.folder)
+          )
+        )
+      }
+    )
+
+  private[subparts] def spec(model: Model, databases: Seq[DatabaseOpenedJson])(using
+      context: Context, dispatch: Into[AppMsg] => Unit
+  ): Modal.Dialog = {
+    val text = context.i18n.text
+    Modal.Dialog("welcome", "", text.ModalWelcome_title, v.group()(
+      model.appUpdate.map { appUpdate =>
+        v.section(v.className := "app-update")(
+          PanelNodes.icon("info"),
+          v.div(v.className := "message")(
+            v.span()(
+              text.ModalWelcome_update_beforeVersion,
+              v.span(v.className := "version")(appUpdate.version),
+              text.ModalWelcome_update_afterVersion
+            )
+          ),
+          v.button(
+            v.className := "update contrast outline",
+            v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.AppUpdate(appUpdate))))
+          )(text.ModalWelcome_update_updateNow)
+        )
+      },
+      v.div(v.className := "database")(
+        Option.when(databases.nonEmpty)(
+          v.section(v.className := "recent-databases")(
+            v.h2()(text.ModalWelcome_recent),
+            ScrollArea.view(recentView(model, databases))
+          )
+        ),
+        v.div(v.className := "create-or-open")(formsView(model))
+      )
+    ), error = model.error, prefix = Some(v.img(v.className := "app-icon",
+      v.alt := "Cotoami", v.src := "/images/logo/logomark.svg")()))
   }
 }

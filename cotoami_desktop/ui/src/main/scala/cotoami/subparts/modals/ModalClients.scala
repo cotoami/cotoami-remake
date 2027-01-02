@@ -18,7 +18,7 @@ import cotoami.backend.{ClientNodeBackend, ErrorJson}
 import cotoami.subparts.{sectionClientNodesCount, Modal, PartsNode}
 import cotoami.subparts.modeless.ModelessNodeProfile
 
-import cotoami.subparts.{PanelBuild, PanelNodes}
+import cotoami.subparts.PanelNodes
 import marubinotto.vdom.html as v
 
 object ModalClients {
@@ -129,7 +129,8 @@ object ModalClients {
       context: Context,
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
-    Modal.view(
+    if (cotoami.subparts.PanelBuild.dialogs) Modal.shell(spec(model))
+    else Modal.view(
       dialogClasses = "clients",
       closeButton = Some((classOf[Modal.Clients], dispatch)),
       error = model.error,
@@ -137,8 +138,7 @@ object ModalClients {
     )(
       context.i18n.text.ModalClients_title
     )(
-      if (PanelBuild.dialogs) clientHeader(model)
-      else header()(
+      header()(
         button(
           className := "add contrast outline",
           onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.NewClient())))
@@ -161,9 +161,6 @@ object ModalClients {
       dispatch: Into[AppMsg] => Unit
   ): ReactNode =
     model.clients(context.repo.nodes) match {
-      case Seq() if PanelBuild.dialogs =>
-        PanelNodes.sectionHost(("client-nodes empty",
-          v.group()(context.i18n.text.ModalClients_noClients)))
       case Seq() =>
         section(className := "client-nodes empty")(
           context.i18n.text.ModalClients_noClients
@@ -186,16 +183,7 @@ object ModalClients {
             div(className := "column settings")()
           ),
           div(className := "table-body")(
-            if (PanelBuild.dialogs)
-              PanelNodes.scroll(PanelNodes.Scroll(
-                v.group()(
-                  clientRows(clients, model),
-                  v.div(v.key := "more", v.className := "more",
-                    v.ariaBusy := model.loading.toString)()
-                ),
-                Some(() => dispatch(Msg.FetchMore))
-              ))
-            else ScrollArea(
+            ScrollArea(
               onScrollToBottom = Some(() => dispatch(Msg.FetchMore))
             )(
               (
@@ -280,17 +268,40 @@ object ModalClients {
       )
     )
   }
-  private def clientHeader(model: Model)(using
+  private[subparts] def spec(model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): Modal.Dialog = {
     val text = context.i18n.text
-    marubinotto.react.VDomHost.header(v.group()(
+    val table = model.clients(context.repo.nodes) match {
+      case Seq() => v.section(v.className := "client-nodes empty")(text.ModalClients_noClients)
+      case clients =>
+        v.section(v.className := "client-nodes table")(
+          v.div(v.className := "table-header")(
+            v.div(v.className := "column name")(text.ModalClients_column_name),
+            v.div(v.className := "column last-login")(text.ModalClients_column_lastLogin),
+            v.div(v.className := "column status")(text.ModalClients_column_status),
+            v.div(v.className := "column enabled")(text.ModalClients_column_enabled),
+            v.div(v.className := "column settings")()
+          ),
+          v.div(v.className := "table-body")(
+            ScrollArea.view(v.group()(
+              clientRows(clients, model),
+              v.div(v.key := "more", v.className := "more", v.ariaBusy := model.loading.toString)()
+            ), Some(() => dispatch(Msg.FetchMore)))
+          )
+        )
+    }
+    val heading = v.header()(
       v.button(
         v.className := "add contrast outline",
         v.onClick := (_ => dispatch(Modal.Msg.OpenModal(Modal.NewClient())))
       )(PanelNodes.icon("add"), text.ModalClients_add),
       PanelNodes.clientNodesCount(model.clientNodes.totalItems)
-    ))
+    )
+    Modal.Dialog("clients", "", text.ModalClients_title,
+      v.group()(heading, v.div(v.className := "body")(table)),
+      Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.Clients]))), model.error,
+      bodyClass = "dialog-body header-and-body")
   }
 
   // PaginatedItems appends pages as received. A moving page boundary can

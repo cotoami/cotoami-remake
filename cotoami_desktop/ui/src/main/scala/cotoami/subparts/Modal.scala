@@ -432,10 +432,11 @@ object Modal {
     )
 
   case class Dialog(css: String, icon: String, title: String, content: VNode,
-      close: Option[() => Unit] = None, error: Option[String] = None, identity: Option[String] = None) {
+      close: Option[() => Unit] = None, error: Option[String] = None, identity: Option[String] = None,
+      prefix: Option[VNode] = None, bodyClass: String = "dialog-body") {
     def dialogKey: String = identity.getOrElse(css)
     def heading: VNode =
-      v.group()(Option.when(icon.nonEmpty)(v.span(v.className := "title-icon")(PanelNodes.icon(icon))), title)
+      v.group()(prefix, Option.when(icon.nonEmpty)(v.span(v.className := "title-icon")(PanelNodes.icon(icon))), title)
     def articleView: VNode =
       v.article()(
         v.header()(
@@ -443,7 +444,7 @@ object Modal {
           v.h1()(heading)
         ),
         error.map(message => v.section(v.className := "error")(message)),
-        v.div(v.key := dialogKey, v.className := "dialog-body")(content)
+        v.div(v.key := dialogKey, v.className := bodyClass)(content)
       )
     def view: VNode =
       v.dialog(v.className := css, v.open := true,
@@ -464,7 +465,7 @@ object Modal {
           titleHost(spec.heading)
         ),
         spec.error.map(message => section(className := "error")(message)),
-        VDomHost("dialog-body", spec.content).withKey(spec.dialogKey)
+        VDomHost(spec.bodyClass, spec.content).withKey(spec.dialogKey)
       )
     )
 
@@ -473,6 +474,9 @@ object Modal {
 
   private[subparts] def topDialog(model: AppModel)(using Context, Into[AppMsg] => Unit): Option[Dialog] =
     model.modalStack.top.flatMap {
+      case Welcome(m) => model.systemInfo.map(info => ModalWelcome.spec(m, info.recent_databases.toSeq))
+      case Clients(m) => Some(ModalClients.spec(m))
+      case NodeIcon(m) => Some(ModalNodeIcon.spec(m))
       case Confirm(m) => Some(ModalConfirm.spec(m))
       case AppUpdate(m) => Some(ModalAppUpdate.spec(m))
       case ParentSync(_) => Some(ModalParentSync.spec(model.parentSync))

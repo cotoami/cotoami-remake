@@ -18,7 +18,7 @@ import cotoami.{Context, Into, Msg => AppMsg}
 import cotoami.models.Node
 import cotoami.repository.Nodes
 import cotoami.backend.{ErrorJson, NodeBackend}
-import cotoami.subparts.{InputFile, Modal, PanelBuild}
+import cotoami.subparts.{InputFile, Modal}
 import marubinotto.vdom.html as v
 
 object ModalNodeIcon {
@@ -115,15 +115,15 @@ object ModalNodeIcon {
   def apply(
       model: Model
   )(using context: Context, dispatch: Into[AppMsg] => Unit): ReactNode =
-    Modal.view(
+    if (cotoami.subparts.PanelBuild.dialogs) Modal.shell(spec(model))
+    else Modal.view(
       dialogClasses = "image",
       closeButton = Some((classOf[Modal.NodeIcon], dispatch)),
       error = model.error
     )(
       context.i18n.text.ModalNodeIcon_title
     )(
-      if (PanelBuild.dialogs) candidate(model)
-      else model.sourceImage.map(image => divPreview(image, model))
+      model.sourceImage.map(image => divPreview(image, model))
         .getOrElse(
           InputFile(
             message = {
@@ -167,7 +167,7 @@ object ModalNodeIcon {
       dispatch: Into[AppMsg] => Unit
   )
 
-  private val sectionCrop = FunctionalComponent[CropProps] { props =>
+  private lazy val sectionCrop = FunctionalComponent[CropProps] { props =>
     val (url, setUrl) = useState(Option.empty[String])
     useLayoutEffect(() => {
       val preview = dom.URL.createObjectURL(props.blob)
@@ -182,19 +182,19 @@ object ModalNodeIcon {
     ))
   }
 
-  private def candidate(model: Model)(using
+  private[subparts] def spec(model: Model)(using
       context: Context, dispatch: Into[AppMsg] => Unit
-  ): ReactNode = {
+  ): Modal.Dialog = {
     val text = context.i18n.text
-    model.sourceImage match {
+    val content = model.sourceImage match {
       case None =>
         val (drop, select) = text.ModalNodeIcon_inputImage
-        VDomHost("dialog-body", InputFile.view(
+        InputFile.view(
           v.group()(drop, v.br()(), select),
           file => dispatch(Msg.ImageInput(file))
-        ))
+        )
       case Some(blob) =>
-        VDomHost("preview", v.group()(
+        v.div(v.className := "preview")(
           FixedAspectCrop.view(blob, area => dispatch(Msg.CropChanged(area)),
             model.saving, text.iconCrop),
           v.div(v.className := "buttons")(
@@ -210,7 +210,9 @@ object ModalNodeIcon {
               v.onClick := (_ => if (model.readyToSave) dispatch(Msg.Save))
             )("OK")
           )
-        ))
+        )
     }
+    Modal.Dialog("image", "", text.ModalNodeIcon_title, content,
+      Some(() => dispatch(Modal.Msg.CloseModal(classOf[Modal.NodeIcon]))), model.error)
   }
 }
